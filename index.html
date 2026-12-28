@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff3f6">
+  <title>Two Worlds — A private diary for two</title>
+  <style>
+    :root{--ink:#432b39;--muted:#927786;--pink:#e88ca9;--rose:#c85f83;--paper:#fffafb;--line:#f2dce4;--shadow:0 18px 55px #8c49601a}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 12% 10%,#ffe0e9 0,transparent 35%),radial-gradient(ellipse at 90% 80%,#f8e6f0 0,transparent 32%),#fff8fa}
+    button,input,textarea{font:inherit}button{cursor:pointer}.shell{width:min(1080px,92vw);margin:auto;min-height:100vh;display:flex;flex-direction:column}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}.brand{font-family:Georgia,serif;font-size:25px;letter-spacing:.3px}.brand span{color:var(--rose)}.top-note{font-size:12px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+    main{flex:1;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:7%;padding:35px 0 70px}.intro h1{font:clamp(42px,6vw,70px)/1.04 Georgia,serif;margin:0 0 22px;letter-spacing:-1.8px}.intro h1 em{color:var(--rose);font-weight:400}.intro p{font-size:16px;line-height:1.8;color:#866d7a;max-width:440px}.ornament{font-size:28px;color:#d98ba5;margin-bottom:22px}.card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px;padding:clamp(24px,4vw,40px);backdrop-filter:blur(14px)}
+    .tabs{display:flex;gap:8px;padding:5px;background:#fff1f5;border-radius:14px;margin-bottom:27px}.tabs button{flex:1;border:0;background:transparent;padding:12px;border-radius:10px;color:#9a7b89;font-weight:600}.tabs button.active{background:white;color:var(--rose);box-shadow:0 3px 12px #8c496012}
+    h2{font:30px Georgia,serif;margin:0 0 8px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px;line-height:1.6}.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#806574;margin-bottom:8px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fffdfd;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #e88ca91c}.primary{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 8px 18px #d77d9b36;margin-top:8px}.switch{border:0;background:none;color:var(--rose);font-weight:700;padding:12px 0 0;width:100%;font-size:13px}.hidden{display:none!important}.welcome{display:none;text-align:center}.welcome.show{display:block}.welcome .heart{font-size:42px;margin:4px}.welcome h2{font-size:34px}.diary-list{display:grid;gap:10px;margin:18px 0}.entry{padding:14px;border:1px solid var(--line);border-radius:13px;text-align:left;background:#fff}.entry strong{font-family:Georgia,serif;font-size:17px}.entry small{display:block;color:var(--muted);margin-top:5px}.empty{padding:20px;border:1px dashed #e8c5d2;border-radius:14px;color:var(--muted);font-size:13px}.foot{text-align:center;color:#b39aa6;font-size:11px;padding:0 0 22px}.toast{font-size:12px;color:var(--rose);min-height:18px;margin-top:10px}
+    @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header><div class="brand">two<span>worlds</span>.</div><div class="top-note">A little place for your memories</div></header>
+  <main>
+    <section class="intro">
+      <div class="ornament">✧ ♡ ✧</div>
+      <h1>Some moments<br>belong to <em>just two.</em></h1>
+      <p>A quiet little space to keep the words, photographs, and moments you never want to lose. Start with a name. Let your story unfold.</p>
+    </section>
+    <section class="card" aria-live="polite">
+      <div id="auth">
+        <div class="tabs"><button id="loginTab" class="active" type="button">Log in</button><button id="signupTab" type="button">Sign up</button></div>
+        <h2 id="formTitle">Welcome back</h2><p class="sub" id="formSub">Your memories are waiting right where you left them.</p>
+        <form id="authForm">
+          <label class="field hidden" id="nameField"><span>Your name</span><input id="name" autocomplete="name" placeholder="What should we call you?"></label>
+          <label class="field"><span>Email address</span><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+          <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required></label>
+          <button class="primary" id="submitAuth" type="submit">Log in</button><div class="toast" id="authMessage"></div>
+        </form>
+        <button class="switch" id="switchMode" type="button">New here? Create an account</button>
+      </div>
+      <div id="diary" class="welcome">
+        <div class="heart">♡</div><h2 id="hello">Your little universe</h2><p class="sub">A memory doesn't have to be grand to be worth keeping.</p>
+        <form id="entryForm">
+          <label class="field"><span>Memory title</span><input id="entryTitle" placeholder="The day we..." required></label>
+          <label class="field"><span>Your memory</span><textarea id="entryText" rows="3" placeholder="Write it down, before the little details fade..." required></textarea></label>
+          <button class="primary" type="submit">Save this memory ♡</button><div class="toast" id="entryMessage"></div>
+        </form>
+        <div class="diary-list" id="entries"></div>
+        <button class="switch" id="logout" type="button">Log out</button>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">A small beginning · Made with care</footer>
+</div>
+<script>
+  const $=id=>document.getElementById(id);let mode='login';
+  const readUsers=()=>JSON.parse(localStorage.getItem('tw_users')||'{}');
+  const readEntries=()=>JSON.parse(localStorage.getItem('tw_entries')||'{}');
+  function setMode(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode==='login');$('formTitle').textContent=mode==='login'?'Welcome back':'Begin your story';$('formSub').textContent=mode==='login'?'Your memories are waiting right where you left them.':'Create a little home for the moments that matter.';$('submitAuth').textContent=mode==='login'?'Log in':'Create account';$('switchMode').textContent=mode==='login'?'New here? Create an account':'Already have an account? Log in';$('authMessage').textContent='';}
+  $('loginTab').onclick=()=>setMode('login');$('signupTab').onclick=()=>setMode('signup');$('switchMode').onclick=()=>setMode(mode==='login'?'signup':'login');
+  $('authForm').onsubmit=e=>{e.preventDefault();const email=$('email').value.trim().toLowerCase(),password=$('password').value;let users=readUsers();if(mode==='signup'){if(!$('name').value.trim()){ $('authMessage').textContent='Please add your name.';return;}if(users[email]){$('authMessage').textContent='An account with this email already exists.';return;}users[email]={name:$('name').value.trim(),password};localStorage.setItem('tw_users',JSON.stringify(users));openDiary(email);}else{if(!users[email]||users[email].password!==password){$('authMessage').textContent='Email or password does not match this demo account.';return;}openDiary(email);}};
+  function openDiary(email){sessionStorage.setItem('tw_session',email);$('auth').classList.add('hidden');$('diary').classList.add('show');$('hello').textContent='Hello, '+(readUsers()[email]?.name||'friend');renderEntries(email);}
+  function renderEntries(email){const all=readEntries(),items=all[email]||[];$('entries').innerHTML=items.length?items.slice().reverse().map(x=>'<div class="entry"><strong>'+escapeHtml(x.title)+'</strong><small>'+new Date(x.date).toLocaleDateString()+'</small><p>'+escapeHtml(x.body)+'</p></div>').join(''):'<div class="empty">Your first memory will live here. ♡</div>';}
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  $('entryForm').onsubmit=e=>{e.preventDefault();const email=sessionStorage.getItem('tw_session'),all=readEntries();all[email]=all[email]||[];all[email].push({title:$('entryTitle').value.trim(),body:$('entryText').value.trim(),date:new Date().toISOString()});localStorage.setItem('tw_entries',JSON.stringify(all));$('entryForm').reset();$('entryMessage').textContent='Saved on this device. ♡';renderEntries(email);};
+  $('logout').onclick=()=>{sessionStorage.removeItem('tw_session');$('diary').classList.remove('show');$('auth').classList.remove('hidden');$('authForm').reset();setMode('login');};
+  const active=sessionStorage.getItem('tw_session');if(active&&readUsers()[active])openDiary(active);
+</script>
+</body>
+</html>
