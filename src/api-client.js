@@ -108,9 +108,13 @@ export function takeInviteTokenFromUrl(urlString = globalThis.location?.href) {
       !/^[A-Za-z0-9_-]{43}$/.test(inviteToken || "")) {
     throw new Error("This invitation link is invalid.");
   }
+  return { inviteId, inviteToken };
+}
+
+export function clearInviteTokenFromUrl(urlString = globalThis.location?.href) {
+  const url = new URL(urlString);
   url.hash = "";
   globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
-  return { inviteId, inviteToken };
 }
 
 export async function uploadPrivateSpacePhoto(user, pairId, file) {
