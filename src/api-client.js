@@ -151,3 +151,9 @@ export async function restorePrivateSpaceKey(backupText, passphrase, expectedPai
   await storePairSecret(restored.pairId, restored.pairSecret);
   return { pairId: restored.pairId };
 }
+
+export async function deletePrivateSpaceRecord(user, pairId, entryId) {
+  return apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/entries/" + encodeURIComponent(entryId),
+    { method: "DELETE" });
+}
