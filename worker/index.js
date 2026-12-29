@@ -1,0 +1,300 @@
+const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const ALLOWED_ORIGINS = new Set([
+  "https://laveshrawal05-hub.github.io",
+  "http://localhost:8000",
+  "http://127.0.0.1:5500"
+]);
+const encoder = new TextEncoder();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+function json(data, status = 200, origin = "") {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  });
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("vary", "Origin");
+    headers.set("access-control-allow-headers", "Authorization, Content-Type");
+    headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
+    headers.set("access-control-max-age", "600");
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function decodeBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid base64url");
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function decodeJsonSegment(segment) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(segment)));
+}
+
+async function loadJwks(fetcher) {
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(FIREBASE_JWKS_URL);
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached.json();
+  }
+  const response = await fetcher(FIREBASE_JWKS_URL, { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error("Unable to retrieve Firebase signing keys");
+  const jwks = await response.json();
+  if (!Array.isArray(jwks.keys) || !jwks.keys.length) throw new Error("Firebase signing keys are unavailable");
+  if (cache) {
+    const cachedResponse = new Response(JSON.stringify(jwks), {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" }
+    });
+    await cache.put(cacheKey, cachedResponse);
+  }
+  return jwks;
+}
+
+// Verifies the Firebase ID token signature and the standard Firebase issuer,
+// audience, subject and time claims. No client-supplied UID is trusted.
+export async function verifyFirebaseIdToken(token, projectId, fetcher = globalThis.fetch) {
+  if (typeof token !== "string" || token.length > 8192) throw new Error("Invalid bearer token");
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Malformed bearer token");
+  const header = decodeJsonSegment(parts[0]);
+  const claims = decodeJsonSegment(parts[1]);
+  if (header.alg !== "RS256" || typeof header.kid !== "string") throw new Error("Unsupported token signature");
+  const jwks = await loadJwks(fetcher);
+  const jwk = jwks.keys.find(key => key.kid === header.kid && key.kty === "RSA" && key.use === "sig");
+  if (!jwk) throw new Error("Unknown Firebase signing key");
+  const publicKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const valid = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5",
+    publicKey,
+    decodeBase64Url(parts[2]),
+    encoder.encode(parts[0] + "." + parts[1])
+  );
+  if (!valid) throw new Error("Invalid bearer token signature");
+
+  const now = Math.floor(Date.now() / 1000);
+  const issuer = "https://securetoken.google.com/" + projectId;
+  if (claims.aud !== projectId || claims.iss !== issuer ||
+      typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 128 ||
+      !Number.isFinite(claims.exp) || claims.exp <= now - 60 ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 300 ||
+      !Number.isFinite(claims.auth_time) || claims.auth_time > now + 300) {
+    throw new Error("Invalid Firebase token claims");
+  }
+  return { uid: claims.sub };
+}
+
+function validateKeyEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{40,256}$/.test(value.ciphertext);
+}
+
+function validateRecordEnvelope(value) {
+  return validateKeyEnvelope(value) &&
+    value.ciphertext.length <= 40_000;
+}
+
+async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function readJson(request, maxBytes = 16_384) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > maxBytes) throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  const text = await request.text();
+  if (encoder.encode(text).length > maxBytes) throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  try { return JSON.parse(text); }
+  catch { throw Object.assign(new Error("Invalid JSON body"), { status: 400 }); }
+}
+
+async function authenticate(request, env) {
+  const value = request.headers.get("authorization") || "";
+  const match = /^Bearer (.+)$/.exec(value);
+  if (!match) throw Object.assign(new Error("Sign-in is required"), { status: 401 });
+  try {
+    return await verifyFirebaseIdToken(match[1], env.FIREBASE_PROJECT_ID);
+  } catch {
+    throw Object.assign(new Error("Your sign-in session is invalid or expired"), { status: 401 });
+  }
+}
+
+function rateLimitStatement(uid, action, windowStart) {
+  return {
+    sql: `INSERT INTO rate_limits (uid, action, window_start, count)
+      VALUES (?, ?, ?, 1)
+      ON CONFLICT(uid, action) DO UPDATE SET
+        count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.count + 1 ELSE 1 END,
+        window_start = excluded.window_start`,
+    params: [uid, action, windowStart]
+  };
+}
+
+function requireDb(env) {
+  if (!env.DB || !env.FIREBASE_PROJECT_ID) throw new Error("Service configuration is incomplete");
+}
+
+async function createInvitation(request, env, uid) {
+  const body = await readJson(request);
+  const pairId = body?.pairId;
+  const inviteToken = body?.inviteToken;
+  const keyEnvelope = body?.keyEnvelope;
+  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteToken || "") || !validateKeyEnvelope(keyEnvelope) ||
+      Object.keys(body).sort().join(",") !== "inviteToken,keyEnvelope,pairId") {
+    return json({ error: "Invalid invitation request" }, 400, request.headers.get("origin") || "");
+  }
+
+  const now = Date.now();
+  const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
+  const expiresAt = now + 24 * 60 * 60 * 1000;
+  const tokenHash = await sha256Hex(inviteToken);
+  const results = await env.DB.batch([
+    env.DB.prepare(rateLimitStatement(uid, "invite_create", windowStart).sql)
+      .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
+    env.DB.prepare(`INSERT INTO pairs (pair_id, owner_uid, partner_uid, status, created_at, activated_at)
+      SELECT ?, ?, NULL, 'pending', ?, NULL
+      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
+      .bind(pairId, uid, now, uid),
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope)
+      SELECT ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), pairId, uid)
+  ]);
+  if ((results[1]?.meta?.changes || 0) !== 1) {
+    return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
+  }
+  if ((results[2]?.meta?.changes || 0) !== 1) throw new Error("Invitation could not be stored");
+  return json({ pairId, expiresAt }, 201, request.headers.get("origin") || "");
+}
+
+async function redeemInvitation(request, env, uid) {
+  const body = await readJson(request, 4096);
+  const inviteToken = body?.inviteToken;
+  if (!TOKEN_RE.test(inviteToken || "") || Object.keys(body || {}).join(",") !== "inviteToken") {
+    return json({ error: "Invalid invitation" }, 400, request.headers.get("origin") || "");
+  }
+  const now = Date.now();
+  const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
+  const tokenHash = await sha256Hex(inviteToken);
+  const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
+  const results = await env.DB.batch([
+    env.DB.prepare(rate.sql).bind(...rate.params),
+    env.DB.prepare(`UPDATE pairs
+      SET partner_uid = ?, status = 'active', activated_at = ?
+      WHERE pair_id = (
+        SELECT pair_id FROM invitations
+        WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
+      )
+      AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
+      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
+      .bind(uid, now, tokenHash, now, uid, uid, uid),
+    env.DB.prepare(`UPDATE invitations
+      SET consumed_at = ?, consumed_by_uid = ?
+      WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?
+      AND EXISTS (
+        SELECT 1 FROM pairs
+        WHERE pairs.pair_id = invitations.pair_id AND pairs.status = 'active' AND pairs.partner_uid = ?
+      )
+      RETURNING pair_id, owner_uid, key_envelope, expires_at`)
+      .bind(now, uid, tokenHash, now, uid)
+  ]);
+  const rows = results[2]?.results || [];
+  if (!rows.length) {
+    const count = results[0]?.meta?.changes || 0;
+    return json({ error: count > 20 ? "Invitation attempts are temporarily limited." : "Invitation is invalid, expired, already used, or belongs to this account." },
+      count > 20 ? 429 : 400, request.headers.get("origin") || "");
+  }
+  let keyEnvelope;
+  try { keyEnvelope = JSON.parse(rows[0].key_envelope); }
+  catch { throw new Error("Stored invitation is malformed"); }
+  return json({
+    pairId: rows[0].pair_id,
+    ownerUid: rows[0].owner_uid,
+    keyEnvelope,
+    expiresAt: rows[0].expires_at
+  }, 200, request.headers.get("origin") || "");
+}
+
+async function listPairs(request, env, uid) {
+  const result = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid, status, created_at, activated_at
+    FROM pairs WHERE owner_uid = ? OR partner_uid = ? ORDER BY created_at DESC LIMIT 100`)
+    .bind(uid, uid).all();
+  return json({ pairs: result.results || [] }, 200, request.headers.get("origin") || "");
+}
+
+async function pairMembership(env, pairId, uid) {
+  return env.DB.prepare(`SELECT pair_id FROM pairs WHERE pair_id = ? AND status = 'active'
+    AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
+}
+
+async function pairEntries(request, env, uid, pairId) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (request.method === "GET") {
+    const result = await env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+      FROM entries WHERE pair_id = ? ORDER BY created_at ASC, entry_id ASC LIMIT 200`).bind(pairId).all();
+    return json({ entries: result.results || [] }, 200, request.headers.get("origin") || "");
+  }
+
+  const body = await readJson(request, 48_000);
+  if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
+    return json({ error: "Invalid encrypted record" }, 400, request.headers.get("origin") || "");
+  }
+  const entryId = crypto.randomUUID();
+  const createdAt = Date.now();
+  await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
+    VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
+    .bind(entryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
+  return json({ entryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("origin") || "";
+    if (request.method === "OPTIONS") {
+      if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+      return json({ ok: true }, 204, origin);
+    }
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ ok: true, service: "project-two-api", version: 1 }, 200, origin);
+    }
+
+    try {
+      requireDb(env);
+      const { uid } = await authenticate(request, env);
+      if (request.method === "POST" && url.pathname === "/v1/invitations") {
+        return await createInvitation(request, env, uid);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/invitations/redeem") {
+        return await redeemInvitation(request, env, uid);
+      }
+      if (request.method === "GET" && url.pathname === "/v1/pairs") {
+        return await listPairs(request, env, uid);
+      }
+      const entriesMatch = /^\/v1\/pairs\/([^/]+)\/entries$/.exec(url.pathname);
+      if (entriesMatch && (request.method === "GET" || request.method === "POST")) {
+        return await pairEntries(request, env, uid, entriesMatch[1]);
+      }
+      return json({ error: "Not found" }, 404, origin);
+    } catch (error) {
+      const status = error?.status || 500;
+      // Deliberately do not log request bodies, tokens, ciphertext or private content.
+      return json({ error: status < 500 ? error.message : "Service temporarily unavailable" }, status, origin);
+    }
+  }
+};
