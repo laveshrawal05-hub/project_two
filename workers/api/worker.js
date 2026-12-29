@@ -263,6 +263,28 @@ async function pairMembership(env, pairId, uid) {
     AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
 }
 
+async function revokePendingInvitation(request, env, uid, pairId) {
+  const origin = request.headers.get("origin") || "";
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, origin);
+  const pending = await env.DB.prepare(`SELECT pair_id FROM pairs
+    WHERE pair_id = ? AND owner_uid = ? AND status = 'pending' AND partner_uid IS NULL LIMIT 1`)
+    .bind(pairId, uid).first();
+  if (!pending) return json({ error: "Pending invitation not found or already accepted." }, 404, origin);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM invitations
+      WHERE pair_id = ? AND owner_uid = ? AND consumed_at IS NULL`).bind(pairId, uid),
+    env.DB.prepare(`DELETE FROM pairs
+      WHERE pair_id = ? AND owner_uid = ? AND status = 'pending' AND partner_uid IS NULL
+      AND NOT EXISTS (SELECT 1 FROM invitations WHERE pair_id = ? AND consumed_at IS NOT NULL)`)
+      .bind(pairId, uid, pairId)
+  ]);
+  if ((results[1]?.meta?.changes || 0) !== 1) {
+    return json({ error: "The invitation was accepted before it could be cancelled." }, 409, origin);
+  }
+  return json({ revoked: true }, 200, origin);
+}
+
 
 export function validateMediaEnvelope(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -502,6 +524,10 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, uid);
+      }
+      const invitationRevokeMatch = /^\/v1\/pairs\/([^/]+)\/invitation$/.exec(url.pathname);
+      if (invitationRevokeMatch && request.method === "DELETE") {
+        return await revokePendingInvitation(request, env, uid, invitationRevokeMatch[1]);
       }
       const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
       if (deletionMatch) {
