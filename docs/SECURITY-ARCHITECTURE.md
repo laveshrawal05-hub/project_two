@@ -17,16 +17,16 @@ A private shared space for exactly two authenticated participants. Diary text, c
 - Pair creation and invitation acceptance require a 12+ character recovery passphrase. The pair secret is exported in a separate JSON backup encrypted client-side with PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM. The backup file and passphrase must be kept separately. The service cannot reconstruct the key.
 - Users can delete their own diary/chat records and their own photos. Whole-space deletion requires one participant to request and the other to confirm; the second participant can decline, and the requester can cancel. A member-only export endpoint provides an encrypted snapshot of the most recent 200 text records and 15 photos; it contains ciphertext only and reports when older content was not included.
 - Input validation rejects unknown payload fields, empty values and oversized fields.
-- GitHub Actions runs Firestore/Storage baseline tests, cryptographic tests, invitation-key tests, and Firebase ID-token verification tests.
+- GitHub Actions runs Firestore/Storage baseline tests, cryptographic tests, invitation-key tests, Firebase ID-token verification tests, and frontend DOM/API smoke tests. Run #136 passed the Firestore, Storage and Worker suites; the added UI smoke suite is running on the latest branch head.
 
 ## Important remaining work
 
-- The page UI now uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Text records refresh periodically while the page is visible. The browser can restore the pair key from its encrypted recovery file.
-- The implementation branch and Cloudflare backend have been provisioned, but the latest Worker deployment and deployed end-to-end two-account flow still need verification.
+- The feature-branch page UI uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Records currently refresh when the user presses Refresh memories; realtime subscriptions and automatic live updates are not implemented. The browser can restore the pair key from its encrypted recovery file.
+- The Worker deployment is verified. Deployment ID: `a06e7448dd084a748e49e92943afee41`. Its live `/health` endpoint returned HTTP 200; unauthenticated `/v1/pairs` and pair-deletion requests returned HTTP 401. The feature-branch frontend has not yet been published to the public GitHub Pages URL.
 - Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
 - A two-person deletion request/confirm/decline flow now exists for whole shared spaces. Complete paginated export, account-wide deletion and pending-invite revocation/rotation remain unfinished. Browser/device adversarial testing is still a launch gate. Photo storage is intentionally capped for the free D1 starter architecture.
 - The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
-- The initial Worker endpoint is `https://project-two-api.twoworlds.workers.dev`. Confirm its health from a browser and perform authenticated integration tests before relying on it.
+- Worker endpoint: `https://project-two-api.twoworlds.workers.dev`. Its public health response is verified, but authenticated integration tests using two real Google accounts are still required before relying on the pair lifecycle.
 
 ## Threat model and boundaries
 
@@ -41,4 +41,4 @@ A private shared space for exactly two authenticated participants. Diary text, c
 
 ## Launch gates
 
-Do not describe the product as production-ready or fully end-to-end encrypted until the UI is connected, the Worker is health-checked, two-account pairing and replay/expiry attacks are exercised against the deployed service, all private content paths use client-side encryption, and recovery/deletion/export have been tested.
+Do not describe the product as production-ready until the feature-branch UI is published to a preview, two-account pairing and replay/expiry attacks are exercised against the deployed service, all private content paths are verified in browsers, and recovery/deletion/export have been tested. The current code uses client-side authenticated encryption for text and photo payloads, but real-device verification is still a launch gate.
