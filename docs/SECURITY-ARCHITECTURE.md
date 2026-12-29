@@ -5,10 +5,11 @@ The product should feel simple: sign in, create a private pair, invite one perso
 
 ## Implemented foundation
 - Firebase Authentication uses Google sign-in.
-- The browser crypto helper provides AES-256-GCM encryption for JSON records, with a random 256-bit pair secret and fresh salt/IV per record.
+- The browser crypto helper provides AES-256-GCM encryption for JSON records. It uses a random 256-bit pair secret, HKDF-SHA-256 key derivation, and a fresh salt/IV per record.
 - Firestore rules restrict reads to active pair members and enforce a strict encrypted-entry envelope.
-- Pair creation and invitation redemption are deliberately denied to clients until a trusted backend can validate and consume one-time invitations atomically. This avoids a weaker client-only invitation rule.
+- Pair creation and invitation redemption are deliberately denied to clients until a trusted backend can validate and consume one-time invitations atomically.
 - Storage rules restrict active-pair access and enforce size/content-type guardrails. These checks do not prove uploaded bytes are encrypted.
+- Automated tests cover core Firestore rules and cryptographic round trips, wrong keys/context, and tampering.
 
 ## Not implemented yet
 The website still stores diary entries in this browser's localStorage. It is not shared, cloud-synced, or end-to-end encrypted. The crypto helper is not connected to the diary form. Invitation UI, backend redemption, pair-secret transfer, encrypted photo handling, chat, and key recovery/export are not implemented. Do not store sensitive memories in this prototype.
