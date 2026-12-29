@@ -67,6 +67,10 @@ export async function listPrivateSpaces(user) {
   return (await apiRequest(user, "/v1/pairs")).pairs;
 }
 
+export async function revokePrivateSpaceInvite(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/invitation", { method: "DELETE" });
+}
+
 export async function addPrivateSpaceRecord(user, pairId, type, payload) {
   validatePrivatePayload(type, payload);
   const key = await getPairSecretKey(pairId);
