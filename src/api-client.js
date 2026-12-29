@@ -2,6 +2,7 @@ import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptByte
 import { preparePhoto } from "./media.js";
 import { generateInviteToken, generateInviteId, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable } from "./key-store.js";
+import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
 import { validatePrivatePayload } from "./record-validation.js";
 
 export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
@@ -25,11 +26,12 @@ async function apiRequest(user, path, options = {}) {
   return result;
 }
 
-export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href) {
+export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, backupPassphrase) {
   const pairId = crypto.randomUUID();
   const pairSecret = generatePairSecret();
   const inviteToken = generateInviteToken();
   const inviteId = generateInviteId();
+  const keyBackup = await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase);
   const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
   await storePairSecret(pairId, pairSecret);
   try {
@@ -39,7 +41,7 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
     });
     const inviteUrl = new URL(pageUrl);
     inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
-    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt };
+    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt, keyBackup };
   } catch (error) {
     // Remove a local key if server-side invitation creation did not complete.
     const { removePairSecret } = await import("./key-store.js");
@@ -48,15 +50,16 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   }
 }
 
-export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken) {
+export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase) {
   await ensureKeyStoreAvailable();
   const result = await apiRequest(user, "/v1/invitations/redeem", {
     method: "POST",
     body: { inviteId }
   });
   const pairSecret = await decryptPairSecretFromInvite(result.keyEnvelope, inviteToken, result.pairId);
+  const keyBackup = await createEncryptedKeyBackup(result.pairId, pairSecret, backupPassphrase);
   await storePairSecret(result.pairId, pairSecret);
-  return { pairId: result.pairId, ownerUid: result.ownerUid };
+  return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup };
 }
 
 export async function listPrivateSpaces(user) {
@@ -137,4 +140,10 @@ export async function deletePrivateSpacePhoto(user, pairId, mediaId) {
   return apiRequest(user,
     "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId),
     { method: "DELETE" });
+}
+
+export async function restorePrivateSpaceKey(backupText, passphrase, expectedPairId) {
+  const restored = await restoreEncryptedKeyBackup(backupText, passphrase, expectedPairId);
+  await storePairSecret(restored.pairId, restored.pairSecret);
+  return { pairId: restored.pairId };
 }
