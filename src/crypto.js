@@ -18,12 +18,23 @@ function fromBase64Url(value) {
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
 async function deriveKey(secret, salt, pairId) {
-  if (typeof secret !== "string" || fromBase64Url(secret).length !== 32) {
+  let material;
+  if (typeof secret === "string") {
+    if (fromBase64Url(secret).length !== 32) throw new Error("The pair secret is invalid.");
+    material = await crypto.subtle.importKey(
+      "raw", fromBase64Url(secret), "HKDF", false, ["deriveKey"]
+    );
+  } else if (
+    secret && typeof secret === "object" &&
+    secret.type === "secret" &&
+    secret.algorithm?.name === "HKDF" &&
+    secret.extractable === false &&
+    Array.from(secret.usages || []).includes("deriveKey")
+  ) {
+    material = secret;
+  } else {
     throw new Error("The pair secret is invalid.");
   }
-  const material = await crypto.subtle.importKey(
-    "raw", fromBase64Url(secret), "HKDF", false, ["deriveKey"]
-  );
   return crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode("project-two:v1:" + pairId) },
     material,
