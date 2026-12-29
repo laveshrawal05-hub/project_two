@@ -166,6 +166,8 @@
   let currentUser = null;
   let activePair = null;
   let activeTab = "diary";
+  let pendingInvite = null;
+  let inviteCaptureError = "";
   let photoObjectUrls = [];
   let recordsLoading = false;
 
@@ -176,10 +178,30 @@
   }
   function setStatus(message) { $("appStatus").textContent = message || ""; }
 
+  // Keep an invitation fragment locally across Firebase redirect sign-in.
+  // sessionStorage is same-origin and short-lived; neither value is sent to the API.
+  try {
+    const fromUrl = takeInviteTokenFromUrl();
+    if (fromUrl) {
+      sessionStorage.setItem("tw_pending_invite", JSON.stringify(fromUrl));
+      pendingInvite = fromUrl;
+      clearInviteTokenFromUrl();
+    } else {
+      const saved = sessionStorage.getItem("tw_pending_invite");
+      if (saved) pendingInvite = JSON.parse(saved);
+    }
+  } catch (error) {
+    inviteCaptureError = error.message || "This invitation link is invalid.";
+  }
+
   function requestRecoveryPassphrase() {
     const passphrase = window.prompt("Create a recovery passphrase of at least 12 characters. You will need it with the downloaded recovery file to restore this private space on another device.");
     if (!passphrase || passphrase.length < 12) {
       throw new Error("A recovery passphrase of at least 12 characters is required before pairing.");
+    }
+    const confirmation = window.prompt("Enter the same recovery passphrase again to confirm it.");
+    if (confirmation !== passphrase) {
+      throw new Error("The recovery passphrases did not match. Please try again.");
     }
     return passphrase;
   }
@@ -293,7 +315,8 @@
     updateProfile(user);
     setStatus("Preparing your private space…");
     try {
-      const invite = takeInviteTokenFromUrl();
+      if (inviteCaptureError) throw new Error(inviteCaptureError);
+      const invite = pendingInvite;
       if (invite) {
         setStatus("Checking invitation and securely joining the space…");
         await redeemPrivateSpaceInvite(user, invite.inviteId, invite.inviteToken);
