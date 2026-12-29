@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS invitations (
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   key_envelope TEXT NOT NULL,
+  invite_proof_hash TEXT NOT NULL CHECK (length(invite_proof_hash) = 64),
   consumed_at INTEGER,
   consumed_by_uid TEXT,
   CHECK (
