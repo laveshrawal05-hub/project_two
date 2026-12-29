@@ -82,6 +82,7 @@
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
           <div id="backupNotice" class="space-state" role="status"></div>
+          <div id="exportNotice" class="space-state" role="status"></div>
           <div id="noPair" class="space-panel hidden">
             <strong>Start your private space</strong>
             <p>Create a secure space and invite exactly one person. Your shared key is generated on this device.</p>
@@ -209,6 +210,7 @@
   }
 
   function offerKeyBackup(pairId, backupText) {
+    sessionStorage.setItem("tw_key_backup_" + pairId, backupText);
     const blob = new Blob([backupText], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     $("backupNotice").replaceChildren();
@@ -217,14 +219,24 @@
     anchor.download = "project-two-" + pairId + "-key-backup.json";
     anchor.textContent = "Download encrypted key backup";
     anchor.className = "secondary";
+    anchor.dataset.pairId = pairId;
     anchor.style.display = "inline-block";
     anchor.style.textDecoration = "none";
     anchor.style.margin = "8px 0";
+    anchor.addEventListener("click", () => {
+      setTimeout(() => { URL.revokeObjectURL(url); anchor.remove(); }, 1000);
+    }, { once: true });
     $("backupNotice").append(anchor);
     const note = document.createElement("span");
     note.textContent = " Save the file and keep its passphrase separately.";
     $("backupNotice").append(note);
-    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+  }
+
+  function restoreKeyBackupLink(pairId) {
+    const existing = $("backupNotice").querySelector("a[data-pair-id]");
+    if (existing?.dataset.pairId === pairId) return;
+    const saved = sessionStorage.getItem("tw_key_backup_" + pairId);
+    if (saved) offerKeyBackup(pairId, saved);
   }
   function hideSpacePanels() {
     ["noPair", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
@@ -256,6 +268,7 @@
     activePair = null;
     hideSpacePanels();
     $("pendingPair").classList.remove("hidden");
+    restoreKeyBackupLink(pair.pair_id);
     const stored = sessionStorage.getItem("tw_invite_" + pair.pair_id);
     if (stored) {
       try {
@@ -272,6 +285,7 @@
     activePair = pair;
     hideSpacePanels();
     $("activePair").classList.remove("hidden");
+    restoreKeyBackupLink(pair.pair_id);
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
     $("pairSummary").textContent = role + " Only the two members can access its encrypted records.";
     await renderRecords();
@@ -529,17 +543,28 @@
       const archive = await exportPrivateSpaceArchive(currentUser, activePair.pair_id);
       const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
+      $("exportNotice").replaceChildren();
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = "project-two-" + activePair.pair_id + "-encrypted-export.json";
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      anchor.textContent = "Download encrypted data export";
+      anchor.className = "secondary";
+      anchor.style.display = "inline-block";
+      anchor.style.textDecoration = "none";
+      anchor.style.margin = "8px 0";
+      anchor.addEventListener("click", () => {
+        setTimeout(() => { URL.revokeObjectURL(url); anchor.remove(); }, 1000);
+      }, { once: true });
+      $("exportNotice").append(anchor);
       const limits = [];
       if (archive.truncated?.entries) limits.push("older diary/chat records were not included");
       if (archive.truncated?.photos) limits.push("older photos were not included");
-      setStatus(limits.length
-        ? "Encrypted export downloaded, but " + limits.join(" and ") + "."
-        : "Encrypted export downloaded. Keep it with your separate key backup.");
+      const note = document.createElement("span");
+      note.textContent = limits.length
+        ? " Some older content is not included: " + limits.join(" and ") + "."
+        : " This file contains encrypted data only; keep it with your key backup.";
+      $("exportNotice").append(note);
+      setStatus("Encrypted export is ready. Use the download link above.");
     } catch (error) {
       setStatus(error.message || "Could not create the encrypted export.");
     } finally {
