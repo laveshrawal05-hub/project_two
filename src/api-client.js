@@ -1,6 +1,6 @@
 import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
 import { preparePhoto } from "./media.js";
-import { generateInviteToken, generateInviteId, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
+import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable } from "./key-store.js";
 import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
 import { validatePrivatePayload } from "./record-validation.js";
@@ -33,11 +33,12 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   const inviteId = generateInviteId();
   const keyBackup = await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase);
   const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
+  const inviteProofHash = await deriveInviteProofHash(inviteToken);
   await storePairSecret(pairId, pairSecret);
   try {
     const result = await apiRequest(user, "/v1/invitations", {
       method: "POST",
-      body: { pairId, inviteId, keyEnvelope }
+      body: { pairId, inviteId, inviteProofHash, keyEnvelope }
     });
     const inviteUrl = new URL(pageUrl);
     inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
@@ -54,7 +55,7 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
   await ensureKeyStoreAvailable();
   const result = await apiRequest(user, "/v1/invitations/redeem", {
     method: "POST",
-    body: { inviteId }
+    body: { inviteId, inviteProof: await deriveInviteProof(inviteToken) }
   });
   const pairSecret = await decryptPairSecretFromInvite(result.keyEnvelope, inviteToken, result.pairId);
   const keyBackup = await createEncryptedKeyBackup(result.pairId, pairSecret, backupPassphrase);
