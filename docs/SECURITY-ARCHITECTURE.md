@@ -1,86 +1,46 @@
-# Project Two — Security architecture (foundation draft)
+# Project Two — security architecture (reviewed foundation)
 
-## Product security invariant
+## Product promise
+The product should feel simple: sign in, create a private pair, invite one person, and write memories. Security complexity stays behind the scenes. A pair has exactly two distinct participants. Diary text, chat messages, and private photos must be encrypted on the participant's device before upload. Firebase stores ciphertext and limited operational metadata; it must never receive the pair secret or plaintext private content.
 
-A pair has exactly two participants. Diary text, chat messages, and private photos
-must be encrypted in the browser before leaving the participant's device. Firebase
-may store ciphertext and operational metadata, but must not receive plaintext or
-the pair secret. Firebase Authentication proves account identity; it does not
-provide end-to-end encryption.
-
-## Current foundation
-
+## Implemented foundation
 - Firebase Authentication uses Google sign-in.
-- Firestore rules define a pair as an owner plus one invited partner. A pending
-  pair can be activated once by assigning the second participant and presenting
-  its high-entropy bearer invite token; membership cannot subsequently be changed
-  through client rules. The token must be shared privately and must not appear in
-  public logs, analytics, or support messages.
-- Pair entries accept only a versioned encryption envelope and author/timestamp
-  metadata. Reads are restricted to active pair members.
-- Storage rules allow only small `application/octet-stream` uploads under an
-  active pair path. The client must encrypt photo bytes before upload.
-- `src/crypto.js` provides AES-256-GCM authenticated encryption for JSON records.
-  Each record gets a fresh random salt and IV; the pair ID is authenticated as
-  additional data. The AES key is derived locally with PBKDF2-HMAC-SHA-256.
+- The browser crypto helper provides AES-256-GCM encryption for JSON records, with a random 256-bit pair secret and fresh salt/IV per record.
+- Firestore rules restrict reads to active pair members and enforce a strict encrypted-entry envelope.
+- Pair creation and invitation redemption are deliberately denied to clients until a trusted backend can validate and consume one-time invitations atomically. This avoids a weaker client-only invitation rule.
+- Storage rules restrict active-pair access and enforce size/content-type guardrails. These checks do not prove uploaded bytes are encrypted.
 
-## Pair secret and recovery
+## Not implemented yet
+The website still stores diary entries in this browser's localStorage. It is not shared, cloud-synced, or end-to-end encrypted. The crypto helper is not connected to the diary form. Invitation UI, backend redemption, pair-secret transfer, encrypted photo handling, chat, and key recovery/export are not implemented. Do not store sensitive memories in this prototype.
 
-The 256-bit pair secret is generated client-side. It must be transferred to the
-second participant through a trusted channel (for example, a QR code shown only
-to the two people while together). It must never be written to Firestore,
-Storage, analytics, logs, or application telemetry.
+## Simple invitation experience
+1. Person A taps Create private space.
+2. The backend creates a one-time invite with a short expiry and random secret.
+3. Person A shares a QR code or private link.
+4. Person B signs in and accepts. The backend validates and consumes the invite atomically, rejects expired/replayed invites, and binds one distinct second account.
+5. The pair secret transfers end-to-end (prefer QR/local transfer) and is confirmed on both devices. It is never sent to Firebase.
 
-Both participants need a safe way to retain the secret. If it is lost and no
-encrypted recovery copy exists, old content cannot be decrypted. This is an
-intentional consequence of server-blind encryption. A future recovery design
-must be explicit and must not create an administrator backdoor. Do not silently
-weaken this invariant for convenience.
+The backend stores only a hash of the invite secret, enforces expiry/revocation and rate limits, and never logs the raw token. Ordinary users should never need Firebase Console or command-line steps.
 
-## Important implementation work still required
+## Key safety and recovery
+The pair secret is generated locally and never stored in Firebase, analytics, logs, or telemetry. If it is lost without a secure recovery copy, old content cannot be decrypted. Recovery must be explicit and must not create an administrator backdoor. A simple encrypted export/recovery flow is required before launch.
 
-This is a security foundation, not a launch-ready E2EE product. Before enabling
-real shared memories, implement and test all of the following:
+## Data model
+- pairs/{pairId}: owner UID, partner UID, status, creation timestamp; writable only by trusted backend.
+- pairs/{pairId}/entries/{entryId}: version, salt, IV, ciphertext, author UID, server timestamp.
+- pairs/{pairId}/media/{mediaId}: encrypted binary object in Storage; metadata must not contain private plaintext.
 
-1. A complete invitation flow that generates a cryptographically random token,
-   keeps it private, expires/revokes it, and prevents replay. The current rules
-   treat the token as a bearer capability; production should add a trusted
-   server-side redemption/expiry mechanism. Never rely on a pair ID alone.
-2. A safe pair-secret transfer UX (prefer QR/local transfer), confirmation that
-   both participants derived the same secret, and encrypted local persistence.
-3. Client encryption/decryption integration for every diary, chat, and photo
-   path. No plaintext fallback to local storage or cloud writes for shared data.
-4. Encrypted export/import and a clear lost-device/key-recovery procedure.
-5. Firestore and Storage Emulator tests for unauthorized users, pending pairs,
-   third users, membership mutation, oversized uploads, and plaintext rejection.
-6. Review rules for query behavior, rate limiting/abuse, account deletion,
-   retention, backup deletion, and metadata minimization.
-7. Independent security review before representing the service as end-to-end
-   encrypted or inviting users to store sensitive content.
+## Deployment and verification
+- Firebase project ID: project-two-904b3. User confirmed Firestore database creation; exact region not independently verified.
+- Rules are separate from GitHub Pages deployment. Deploy only after Emulator tests and review pass.
+- Never commit service-account keys, API secrets, or pair secrets.
+- GitHub Actions Emulator tests are a baseline, not an independent security audit. Storage rules and production invitation backend need separate tests.
 
-## Data model proposal
-
-- `pairs/{pairId}`: owner UID, partner UID, status, creation timestamp.
-- `pairs/{pairId}/entries/{entryId}`: version, salt, IV, ciphertext, author UID,
-  server timestamp. The encrypted plaintext may contain title, body, and client
-  creation time.
-- `pairs/{pairId}/media/{mediaId}`: encrypted binary object in Storage; the
-  corresponding metadata record contains only ciphertext-safe metadata.
-
-## Deployment notes
-
-The repository is a GitHub Pages static site. GitHub Pages does not execute
-Firebase CLI deployment commands. Firebase rules must be deployed separately
-from a trusted local environment or CI using a properly scoped Firebase service
-account. Never commit service-account keys or other secrets.
-
-The Firebase project ID is `project-two-904b3`. The Firestore database has not
-yet been confirmed as created. The suggested region is `asia-south2` (Delhi),
-but verify availability and choose the location before creating the default
-database; Firestore database location cannot be changed afterward.
+## Four review lenses
+1. Product simplicity: users see sign-in, create, invite, write, view.
+2. Access control: only two distinct authenticated accounts can access an active pair; membership is server-managed and immutable from clients.
+3. Cryptography: encrypt before cloud write; keys stay client-side; no plaintext fallback for shared data.
+4. Operations and recovery: test expiry/replay, account loss, export/import, deletion, backups, and rate limits before launch.
 
 ## Launch gate
-
-Do not claim that Project Two is private, shared, or end-to-end encrypted until
-the invitation flow, key handling, complete client encryption, rules tests,
-and two-account adversarial tests have passed.
+Do not describe the product as shared-private or end-to-end encrypted until invitation redemption, key transfer/recovery, encryption integration for every content path, Firestore and Storage tests, and two-account adversarial tests pass.
