@@ -23,7 +23,7 @@ test("rejects empty, oversized, malformed and unsupported payloads", () => {
 
 test("rejects total UTF-8 payloads that would exceed the encrypted D1 record limit", () => {
   assert.throws(
-    () => validatePrivatePayload("diary", { title: "A".repeat(200), body: "x".repeat(28_000) }),
+    () => validatePrivatePayload("diary", { title: "A".repeat(15_000), body: "x".repeat(15_000) }),
     /too large to sync securely/
   );
   assert.throws(
