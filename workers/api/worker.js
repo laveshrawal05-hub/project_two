@@ -503,7 +503,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, uid);
       }
-      const deletionMatch = /^\\/v1\\/pairs\\/([^/]+)\\/deletion(?:\\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
+      const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
       if (deletionMatch) {
         const action = deletionMatch[2] || "get";
         return await pairDeletion(request, env, uid, deletionMatch[1], action);
