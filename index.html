@@ -131,6 +131,30 @@
               <div class="photo-grid" id="photoGrid"></div>
             </div>
             <div class="key-note">Private text and photos are encrypted in this browser before upload. Keep your devices and browser accounts secure.</div>
+            <section class="space-panel" aria-labelledby="spaceToolsTitle">
+              <div class="space-topline"><strong id="spaceToolsTitle">Your keys and data</strong><span>⌁</span></div>
+              <p>Restore this space on a new browser with your encrypted key backup. The recovery passphrase is not stored by the service.</p>
+              <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
+              <label class="field"><span>Recovery passphrase</span><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"></label>
+              <button class="secondary" id="restoreKey" type="button">Restore private key</button>
+              <div class="space-state" id="recoveryStatus" role="status"></div>
+              <div class="action-row">
+                <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
+              </div>
+            </section>
+            <section class="space-panel" aria-labelledby="deleteSpaceTitle">
+              <div class="space-topline"><strong id="deleteSpaceTitle">Delete shared space</strong><span>⌑</span></div>
+              <p>Deletion requires agreement from both participants. One person requests it; the other can confirm or decline. The requester can cancel.</p>
+              <div class="space-state" id="deleteSpaceStatus" role="status">Checking deletion status…</div>
+              <div class="action-row">
+                <button class="secondary" id="refreshDeleteState" type="button">Refresh status</button>
+                <button class="secondary" id="requestDeleteSpace" type="button">Request deletion</button>
+                <button class="secondary" id="cancelDeleteSpace" type="button">Cancel my request</button>
+                <button class="secondary" id="declineDeleteSpace" type="button">Decline request</button>
+                <button class="primary" id="confirmDeleteSpace" type="button">Confirm permanent deletion</button>
+              </div>
+              <p class="key-note">This removes the shared cloud records and space. Previously downloaded recovery files, exports, and copies already stored on an individual device cannot be remotely erased.</p>
+            </section>
           </div>
         </div>
         <button class="switch" id="logout" type="button">Log out</button>
