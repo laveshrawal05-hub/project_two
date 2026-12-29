@@ -303,6 +303,34 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
   return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
 }
 
+
+async function exportPair(request, env, uid, pairId) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  const [entryResult, mediaResult] = await Promise.all([
+    env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+      FROM entries WHERE pair_id = ? ORDER BY created_at DESC, entry_id DESC LIMIT 201`).bind(pairId).all(),
+    env.DB.prepare(`SELECT media_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at
+      FROM media WHERE pair_id = ? ORDER BY created_at DESC, media_id DESC LIMIT 16`).bind(pairId).all()
+  ]);
+  const entries = entryResult.results || [];
+  const photos = mediaResult.results || [];
+  return json({
+    format: "project-two-encrypted-export",
+    version: 1,
+    pairId,
+    exportedAt: Date.now(),
+    entries: entries.slice(0, 200),
+    photos: photos.slice(0, 15),
+    truncated: {
+      entries: entries.length > 200,
+      photos: photos.length > 15
+    }
+  }, 200, request.headers.get("origin") || "");
+}
+
 async function pairEntries(request, env, uid, pairId, entryId = null) {
   if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
   const member = await pairMembership(env, pairId, uid);
@@ -373,6 +401,10 @@ export default {
       const mediaItemMatch = /^\/v1\/pairs\/([^/]+)\/media\/([^/]+)$/.exec(url.pathname);
       if (mediaItemMatch && (request.method === "GET" || request.method === "DELETE")) {
         return await pairMedia(request, env, uid, mediaItemMatch[1], mediaItemMatch[2]);
+      }
+      const exportMatch = /^\/v1\/pairs\/([^/]+)\/export$/.exec(url.pathname);
+      if (exportMatch && request.method === "GET") {
+        return await exportPair(request, env, uid, exportMatch[1]);
       }
       const entryItemMatch = /^\/v1\/pairs\/([^/]+)\/entries\/([^/]+)$/.exec(url.pathname);
       if (entryItemMatch && request.method === "DELETE") {
