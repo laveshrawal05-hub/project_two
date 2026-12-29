@@ -6,10 +6,10 @@ import * as api from "../src/api-client.js";
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("every script-referenced element ID exists exactly once in the page", () => {
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const idSet = new Set(ids);
   const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
-  const referencedIds = [...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+  const referencedIds = [...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(match => match[1]);
   const missingIds = [...new Set(referencedIds)].filter(id => !idSet.has(id));
   assert.deepEqual(duplicateIds, []);
   assert.deepEqual(missingIds, []);
@@ -26,7 +26,7 @@ test("pairing, recovery, export and deletion controls are present", () => {
     assert.match(html, new RegExp('\\bid="' + id + '"'));
   }
   assert.doesNotMatch(html, /localStorage/);
-  assert.match(html, /redeemPrivateSpaceInvite\\(\\s*currentUser,\\s*pendingInvite\\.inviteId,\\s*pendingInvite\\.inviteToken,\\s*passphrase/);
+  assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
 });
 
 test("the page's imported API surface exists and is callable", () => {
