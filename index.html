@@ -568,6 +568,7 @@
   });
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
+  $("refreshDeleteState").addEventListener("click", refreshPairDeletionState);
   $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
   $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));
   $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
@@ -701,8 +702,9 @@
   // Poll text records while the shared space is visible. Hidden tabs stop
   // making requests, and the single-flight guard prevents overlapping loads.
   setInterval(() => {
-    if (document.visibilityState === "visible" && activePair && activeTab !== "photos") {
-      renderRecords();
+    if (document.visibilityState === "visible" && activePair) {
+      refreshPairDeletionState();
+      if (activeTab !== "photos") renderRecords();
     }
   }, 7000);
 </script>
