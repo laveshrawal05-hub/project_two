@@ -47,6 +47,22 @@
 
     @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
     .google{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;color:#493743;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}.google:disabled{opacity:.6;cursor:wait}.google img{width:19px;height:19px}
+    .guide-steps{display:grid;gap:11px;margin:14px 0;padding:0;list-style:none;counter-reset:guide}
+    .guide-steps li{position:relative;padding-left:38px;color:#765d6b;font-size:12px;line-height:1.65;counter-increment:guide}
+    .guide-steps li:before{content:counter(guide);position:absolute;left:0;top:0;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#fff0f5;color:var(--rose);font-weight:800}
+    .guide-steps strong{color:var(--ink)}
+    .guide-heading{font:17px Georgia,serif;color:var(--ink);margin:2px 0 8px}
+    .field-hint{display:block;color:var(--muted);font-size:11px;line-height:1.55;margin-top:6px}
+    .guide-note{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff8fa;color:#795e6e;font-size:11px;line-height:1.65;margin:12px 0}
+    .guide-note strong{color:var(--ink)}
+    .help-details{margin:12px 0;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+    .help-details summary{cursor:pointer;color:var(--rose);font-size:12px;font-weight:700}
+    .help-details p{font-size:11px;line-height:1.65;color:#806574;margin:10px 0 2px}
+    .backup-guide{padding:13px;border:1px solid #eecfda;border-radius:14px;background:#fff8fa;margin:0 0 12px}
+    .backup-guide h3{font:17px Georgia,serif;margin:0 0 7px;color:var(--ink)}
+    .backup-guide p{font-size:11px;line-height:1.65;color:#806574;margin:7px 0}
+    .backup-guide .secondary{display:inline-block;margin:5px 0;text-decoration:none}
+    .guide-status{font-size:11px;color:var(--rose);line-height:1.5;margin-top:7px}
   </style>
 </head>
 <body>
@@ -84,32 +100,63 @@
           <div id="backupNotice" class="space-state" role="status"></div>
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
-            <strong>You have a private invitation ♡</strong>
-            <p>Choose a recovery passphrase for this shared space. Use at least 12 characters and keep it separate from the downloaded recovery file.</p>
-            <label class="field"><span>Recovery passphrase</span><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
-            <label class="field"><span>Confirm recovery passphrase</span><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+            <h3 class="guide-heading">You've been invited to a private space ♡</h3>
+            <ol class="guide-steps">
+              <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
+              <li><strong>Create your own recovery passphrase.</strong> It protects your encrypted recovery file on this device. It is not your Google password and does not need to match the other person's passphrase.</li>
+              <li><strong>Accept, then save your backup.</strong> After joining, download your own encrypted key backup. Keep the file and passphrase in separate safe places.</li>
+            </ol>
+            <label class="field"><span>Your recovery passphrase</span><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></label>
+            <label class="field"><span>Confirm your recovery passphrase</span><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"></label>
             <button class="primary" id="acceptInvite" type="button">Accept invitation securely ♡</button>
-            <p class="key-note">The invitation is one-time. Your passphrase encrypts a recovery file on this device; it is never sent to the service.</p>
+            <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase only they know. The service never receives that passphrase.</div>
           </div>
           <div id="noPair" class="space-panel hidden">
-            <strong>Start your private space</strong>
-            <p>Create a secure space and invite exactly one person. Your shared key is generated on this device.</p>
+            <h3 class="guide-heading">Start your private space</h3>
+            <p>Create one encrypted space for exactly two Google accounts. Your device creates the shared encryption key; the service stores encrypted content, not readable diary entries.</p>
+            <ol class="guide-steps">
+              <li><strong>Choose a recovery passphrase.</strong> It is separate from your Google password and protects your recovery backup.</li>
+              <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
+              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and create their own recovery passphrase and backup.</li>
+            </ol>
+            <label class="field"><span>Create a recovery passphrase</span><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></label>
+            <label class="field"><span>Confirm your recovery passphrase</span><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"></label>
+            <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
             <button class="primary" id="createSpace" type="button">Create private space ♡</button>
+            <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
           <div id="pendingPair" class="space-panel hidden">
             <div class="space-topline"><strong>Waiting for your person</strong><span>♡</span></div>
-            <p>Share this one-time invitation link privately. It expires after 24 hours and can be used by one other Google account.</p>
-            <input id="inviteLink" class="link-input" type="text" readonly aria-label="Private invitation link">
+            <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
+            <ol class="guide-steps">
+              <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They will create their own recovery passphrase and download their own encrypted backup.</li>
+              <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
+            </ol>
+            <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
+            <label class="field"><span>One-time invitation link</span><input id="inviteLink" class="link-input" type="text" readonly aria-label="Private invitation link"></label>
             <div class="action-row">
-              <button class="secondary" id="copyInvite" type="button">Copy invitation</button>
+              <button class="secondary" id="copyInvite" type="button">Copy invitation link</button>
               <button class="secondary" id="refreshSpaces" type="button">Check connection</button>
               <button class="secondary" id="revokeInvite" type="button">Cancel this invite</button>
             </div>
-            <div class="key-note">The invitation secret stays in the link fragment. The pairing service receives only the invitation ID and encrypted key envelope.</div>
+            <details class="help-details">
+              <summary>What happens when I share this link?</summary>
+              <p>The link contains a one-time secret that lets the invited person prove they received your invitation. The service checks the invitation and encrypted key handoff, but it cannot read the shared key. Only the two joined accounts can decrypt the private content.</p>
+            </details>
           </div>
           <div id="activePair" class="space-panel hidden">
             <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
+            <details class="help-details">
+              <summary>New here? How to use your private space</summary>
+              <ol class="guide-steps">
+                <li><strong>Our diary:</strong> Save a titled memory. It is encrypted in your browser before it is sent.</li>
+                <li><strong>Private chat:</strong> Send a message to the other participant. The service stores ciphertext, not readable text.</li>
+                <li><strong>Photos:</strong> Choose an image; your browser resizes and encrypts it before upload.</li>
+                <li><strong>Keep your recovery backup:</strong> Each participant should keep their own encrypted backup file and its passphrase separately. They are needed together to restore on another device.</li>
+              </ol>
+            </details>
             <div class="record-tabs">
               <button id="diaryTab" class="active" type="button">Our diary</button>
               <button id="chatTab" type="button">Private chat</button>
@@ -237,39 +284,34 @@
     inviteCaptureError = error.message || "This invitation link is invalid.";
   }
 
-  function requestRecoveryPassphrase() {
-    const passphrase = window.prompt("Create a recovery passphrase of at least 12 characters. You will need it with the downloaded recovery file to restore this private space on another device.");
-    if (!passphrase || passphrase.length < 12) {
-      throw new Error("A recovery passphrase of at least 12 characters is required before pairing.");
-    }
-    const confirmation = window.prompt("Enter the same recovery passphrase again to confirm it.");
-    if (confirmation !== passphrase) {
-      throw new Error("The recovery passphrases did not match. Please try again.");
-    }
-    return passphrase;
-  }
-
   function offerKeyBackup(pairId, backupText) {
     sessionStorage.setItem("tw_key_backup_" + pairId, backupText);
     const blob = new Blob([backupText], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     $("backupNotice").replaceChildren();
+    const guide = document.createElement("section");
+    guide.className = "backup-guide";
+    const heading = document.createElement("h3");
+    heading.textContent = "Step 1 — Save your encrypted key backup";
+    const explanation = document.createElement("p");
+    explanation.textContent = "Download this file now. It contains your encrypted copy of the shared key. You will need this file and the recovery passphrase you created to restore the space on another device.";
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
     anchor.textContent = "Download encrypted key backup";
     anchor.className = "secondary";
     anchor.dataset.pairId = pairId;
-    anchor.style.display = "inline-block";
-    anchor.style.textDecoration = "none";
-    anchor.style.margin = "8px 0";
     anchor.addEventListener("click", () => {
-      setTimeout(() => { URL.revokeObjectURL(url); anchor.remove(); }, 1000);
+      const status = document.createElement("div");
+      status.className = "guide-status";
+      status.textContent = "Download started. Move the file to safe storage and keep its passphrase separately.";
+      guide.append(status);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, { once: true });
-    $("backupNotice").append(anchor);
-    const note = document.createElement("span");
-    note.textContent = " Save the file and keep its passphrase separately.";
-    $("backupNotice").append(note);
+    const safety = document.createElement("p");
+    safety.textContent = "Do not send this file or its passphrase to the person you invite. Your partner creates a separate backup protected by their own passphrase.";
+    guide.append(heading, explanation, anchor, safety);
+    $("backupNotice").append(guide);
   }
 
   function restoreKeyBackupLink(pairId) {
@@ -605,11 +647,24 @@
 
   $("createSpace").addEventListener("click", async () => {
     if (!currentUser) return;
+    const recoveryPassphrase = $("createRecoveryPassphrase").value;
+    const confirmation = $("confirmCreateRecoveryPassphrase").value;
+    if (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256) {
+      $("createSpaceStatus").textContent = "Use a recovery passphrase between 12 and 256 characters.";
+      $("createRecoveryPassphrase").focus();
+      return;
+    }
+    if (recoveryPassphrase !== confirmation) {
+      $("createSpaceStatus").textContent = "The recovery passphrases do not match. Check both fields and try again.";
+      $("confirmCreateRecoveryPassphrase").focus();
+      return;
+    }
     $("createSpace").disabled = true;
-    setStatus("Creating your encrypted invitation…");
+    $("createSpaceStatus").textContent = "Creating your encrypted space and one-time invitation…";
     try {
-      const recoveryPassphrase = requestRecoveryPassphrase();
       const invite = await createPrivateSpaceInvite(currentUser, globalThis.location.href, recoveryPassphrase);
+      $("createRecoveryPassphrase").value = "";
+      $("confirmCreateRecoveryPassphrase").value = "";
       offerKeyBackup(invite.pairId, invite.keyBackup);
       sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
         url: invite.inviteUrl,
@@ -618,9 +673,10 @@
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
       await showPendingPair(pair);
       $("inviteLink").value = invite.inviteUrl;
-      setStatus("Invitation created. Share the link privately with one person.");
+      setStatus("Your private space is ready. First save your recovery backup, then share the invitation link.");
     } catch (error) {
-      setStatus(error.message || "Could not create the invitation.");
+      $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
+      setStatus("");
     } finally {
       $("createSpace").disabled = false;
     }
