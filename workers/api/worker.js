@@ -388,6 +388,96 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
   return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
 }
 
+async function pairDeletion(request, env, uid, pairId, action) {
+  if (!UUID_RE.test(pairId)) {
+    return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  }
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  const origin = request.headers.get("origin") || "";
+  if (action === "get" && request.method === "GET") {
+    const deletion = await env.DB.prepare(
+      "SELECT requester_uid, requested_at FROM pair_deletions WHERE pair_id = ? LIMIT 1"
+    ).bind(pairId).first();
+    return json({ deletion: deletion || null }, 200, origin);
+  }
+
+  if (action === "request" && request.method === "POST") {
+    const requestedAt = Date.now();
+    const result = await env.DB.prepare(`INSERT INTO pair_deletions (pair_id, requester_uid, requested_at)
+      SELECT ?, ?, ? WHERE NOT EXISTS (
+        SELECT 1 FROM pair_deletions WHERE pair_id = ?
+      )`).bind(pairId, uid, requestedAt, pairId).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "A deletion request is already pending." }, 409, origin);
+    }
+    return json({ deletion: { requester_uid: uid, requested_at: requestedAt } }, 201, origin);
+  }
+
+  if (action === "cancel" && request.method === "POST") {
+    const result = await env.DB.prepare(
+      "DELETE FROM pair_deletions WHERE pair_id = ? AND requester_uid = ?"
+    ).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "There is no deletion request from this account to cancel." }, 409, origin);
+    }
+    return json({ deletion: null, cancelled: true }, 200, origin);
+  }
+
+  if (action === "decline" && request.method === "POST") {
+    const result = await env.DB.prepare(
+      "DELETE FROM pair_deletions WHERE pair_id = ? AND requester_uid <> ?"
+    ).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "There is no deletion request from the other participant to decline." }, 409, origin);
+    }
+    return json({ deletion: null, declined: true }, 200, origin);
+  }
+
+  if (action === "confirm" && request.method === "POST") {
+    // The confirmation row has no FK so it can authorize deleting the pair row
+    // after dependent rows and the FK-backed request row have been removed.
+    // All statements run in one D1 batch transaction. Cancellation/decline and
+    // confirmation therefore cannot race into an unauthorized deletion.
+    const results = await env.DB.batch([
+      env.DB.prepare("DELETE FROM pair_deletion_confirmations WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare(`INSERT INTO pair_deletion_confirmations
+        (pair_id, requester_uid, confirmed_by_uid, confirmed_at)
+        SELECT pair_id, requester_uid, ?, ? FROM pair_deletions
+        WHERE pair_id = ? AND requester_uid <> ?`).bind(uid, Date.now(), pairId, uid),
+      env.DB.prepare(`DELETE FROM entries WHERE pair_id = ?
+        AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
+          WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare(`DELETE FROM media WHERE pair_id = ?
+        AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
+          WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare(`DELETE FROM invitations WHERE pair_id = ?
+        AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
+          WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare(`DELETE FROM pair_deletions WHERE pair_id = ?
+        AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
+          WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
+        AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
+          WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM pair_deletion_confirmations WHERE pair_id = ? AND confirmed_by_uid = ?")
+        .bind(pairId, uid)
+    ]);
+    if ((results[1]?.meta?.changes || 0) !== 1 || (results[6]?.meta?.changes || 0) !== 1) {
+      return json({ error: "Both participants must agree before the private space can be deleted." }, 409, origin);
+    }
+    return json({ deleted: true }, 200, origin);
+  }
+
+  return json({ error: "Method not allowed" }, 405, origin);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
@@ -412,6 +502,11 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, uid);
+      }
+      const deletionMatch = /^\\/v1\\/pairs\\/([^/]+)\\/deletion(?:\\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
+      if (deletionMatch) {
+        const action = deletionMatch[2] || "get";
+        return await pairDeletion(request, env, uid, deletionMatch[1], action);
       }
       const mediaCollectionMatch = /^\/v1\/pairs\/([^/]+)\/media$/.exec(url.pathname);
       if (mediaCollectionMatch && (request.method === "GET" || request.method === "POST")) {
