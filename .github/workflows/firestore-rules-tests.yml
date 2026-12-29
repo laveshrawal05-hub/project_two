@@ -1,9 +1,10 @@
-name: Firestore rules tests
+name: Security rules tests
 
 on:
   pull_request:
     paths:
       - "firestore.rules"
+      - "storage.rules"
       - "tests/**"
       - "firebase.json"
       - "package.json"
@@ -14,7 +15,7 @@ on:
       - "feat/**"
 
 jobs:
-  firestore-rules:
+  security-rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +24,4 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npm run test:rules
+      - run: npm run test:storage
