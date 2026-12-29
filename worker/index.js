@@ -154,17 +154,17 @@ function requireDb(env) {
 async function createInvitation(request, env, uid) {
   const body = await readJson(request);
   const pairId = body?.pairId;
-  const inviteToken = body?.inviteToken;
+  const inviteId = body?.inviteId;
   const keyEnvelope = body?.keyEnvelope;
-  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteToken || "") || !validateKeyEnvelope(keyEnvelope) ||
-      Object.keys(body).sort().join(",") !== "inviteToken,keyEnvelope,pairId") {
+  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") || !validateKeyEnvelope(keyEnvelope) ||
+      Object.keys(body).sort().join(",") !== "inviteId,keyEnvelope,pairId") {
     return json({ error: "Invalid invitation request" }, 400, request.headers.get("origin") || "");
   }
 
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
-  const tokenHash = await sha256Hex(inviteToken);
+  const tokenHash = await sha256Hex(inviteId);
   const results = await env.DB.batch([
     env.DB.prepare(rateLimitStatement(uid, "invite_create", windowStart).sql)
       .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
@@ -186,13 +186,13 @@ async function createInvitation(request, env, uid) {
 
 async function redeemInvitation(request, env, uid) {
   const body = await readJson(request, 4096);
-  const inviteToken = body?.inviteToken;
-  if (!TOKEN_RE.test(inviteToken || "") || Object.keys(body || {}).join(",") !== "inviteToken") {
+  const inviteId = body?.inviteId;
+  if (!TOKEN_RE.test(inviteId || "") || Object.keys(body || {}).join(",") !== "inviteId") {
     return json({ error: "Invalid invitation" }, 400, request.headers.get("origin") || "");
   }
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
-  const tokenHash = await sha256Hex(inviteToken);
+  const tokenHash = await sha256Hex(inviteId);
   const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
