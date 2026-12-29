@@ -25,6 +25,24 @@ export function generateInviteId() {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+function toHex(bytes) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// The backend receives only a one-way proof derived from the fragment secret.
+// It stores a second hash of this proof, so the database never stores a reusable
+// redemption proof or the underlying invitation secret.
+export async function deriveInviteProof(inviteToken) {
+  const tokenBytes = fromBase64Url(inviteToken);
+  if (tokenBytes.length !== 32) throw new Error("Invalid invitation secret.");
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", tokenBytes)));
+}
+
+export async function deriveInviteProofHash(inviteToken) {
+  const proof = await deriveInviteProof(inviteToken);
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(proof))));
+}
+
 async function inviteWrappingKey(inviteToken, salt, pairId) {
   const tokenBytes = fromBase64Url(inviteToken);
   if (tokenBytes.length !== 32 || typeof pairId !== "string" || !pairId) {
