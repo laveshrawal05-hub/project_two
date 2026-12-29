@@ -1,4 +1,5 @@
-import { generatePairSecret, encryptJson, decryptJson } from "./crypto.js";
+import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
+import { preparePhoto } from "./media.js";
 import { generateInviteToken, generateInviteId, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable } from "./key-store.js";
 import { validatePrivatePayload } from "./record-validation.js";
@@ -107,4 +108,33 @@ export function takeInviteTokenFromUrl(urlString = globalThis.location?.href) {
   url.hash = "";
   globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
   return { inviteId, inviteToken };
+}
+
+export async function uploadPrivateSpacePhoto(user, pairId, file) {
+  const key = await getPairSecretKey(pairId);
+  const compressed = await preparePhoto(file);
+  const envelope = await encryptBytes(compressed, key, pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media", {
+    method: "POST",
+    body: envelope
+  });
+  return result.mediaId;
+}
+
+export async function listPrivateSpacePhotos(user, pairId) {
+  return (await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media")).photos;
+}
+
+export async function downloadPrivateSpacePhoto(user, pairId, mediaId) {
+  const key = await getPairSecretKey(pairId);
+  const result = await apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId));
+  const bytes = await decryptBytes(result.photo, key, pairId);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
+export async function deletePrivateSpacePhoto(user, pairId, mediaId) {
+  return apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId),
+    { method: "DELETE" });
 }
