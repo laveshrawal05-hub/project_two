@@ -245,7 +245,7 @@ async function pairMembership(env, pairId, uid) {
 }
 
 
-function validateMediaEnvelope(value) {
+export function validateMediaEnvelope(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const keys = Object.keys(value).sort().join(",");
   return keys === "ciphertext,iv,salt,version" &&
