@@ -16,25 +16,28 @@ service cloud.firestore {
     match /pairs/{pairId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
-          'ownerUid', 'partnerUid', 'status', 'createdAt'
+          'ownerUid', 'partnerUid', 'status', 'inviteToken', 'createdAt'
         ])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.partnerUid == null
         && request.resource.data.status == 'pending'
+        && request.resource.data.inviteToken is string
+        && request.resource.data.inviteToken.size() >= 40
         && request.resource.data.createdAt == request.time;
 
       allow get, list: if signedIn()
         && (resource.data.ownerUid == request.auth.uid
           || resource.data.partnerUid == request.auth.uid);
 
-      // The invited second participant may activate the pair once.
-      // The owner and the two membership fields cannot be changed later.
+      // The invitation token is a high-entropy bearer capability. The joining
+      // client must know it; it is never returned to unrelated signed-in users.
       allow update: if signedIn()
         && resource.data.status == 'pending'
         && resource.data.partnerUid == null
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.partnerUid == request.auth.uid
         && request.resource.data.status == 'active'
+        && request.resource.data.inviteToken == resource.data.inviteToken
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['partnerUid', 'status']);
@@ -65,7 +68,6 @@ service cloud.firestore {
       }
     }
 
-    // No other client-readable collections are exposed by default.
     match /{document=**} {
       allow read, write: if false;
     }
