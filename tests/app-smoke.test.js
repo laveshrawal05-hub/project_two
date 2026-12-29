@@ -14,6 +14,8 @@ test("the browser app module parses and is wired to the encrypted API client", a
   assert.match(match[1], /redeemPrivateSpaceInvite/);
   assert.match(match[1], /uploadPrivateSpacePhoto/);
   assert.match(match[1], /exportPrivateSpaceArchive/);
+  assert.match(match[1], /confirmPairDeletion/);
+  assert.match(match[1], /requestPairDeletion/);
   assert.match(match[1], /photosTab/);
   assert.doesNotMatch(match[1], /localStorage\.setItem/);
 
