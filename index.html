@@ -144,6 +144,7 @@
     downloadPrivateSpacePhoto,
     deletePrivateSpacePhoto,
     deletePrivateSpaceRecord,
+    exportPrivateSpaceArchive,
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
@@ -519,6 +520,33 @@
   });
 
   $("refreshRecords").addEventListener("click", renderRecords);
+
+  $("exportSpace").addEventListener("click", async () => {
+    if (!currentUser || !activePair) return;
+    $("exportSpace").disabled = true;
+    setStatus("Preparing encrypted data export…");
+    try {
+      const archive = await exportPrivateSpaceArchive(currentUser, activePair.pair_id);
+      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "project-two-" + activePair.pair_id + "-encrypted-export.json";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const limits = [];
+      if (archive.truncated?.entries) limits.push("older diary/chat records were not included");
+      if (archive.truncated?.photos) limits.push("older photos were not included");
+      setStatus(limits.length
+        ? "Encrypted export downloaded, but " + limits.join(" and ") + "."
+        : "Encrypted export downloaded. Keep it with your separate key backup.");
+    } catch (error) {
+      setStatus(error.message || "Could not create the encrypted export.");
+    } finally {
+      $("exportSpace").disabled = false;
+    }
+  });
+
 
   $("uploadPhoto").addEventListener("click", async () => {
     if (!currentUser || !activePair) return;
