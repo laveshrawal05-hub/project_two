@@ -1,6 +1,6 @@
 import { generatePairSecret, encryptJson, decryptJson } from "./crypto.js";
 import { generateInviteToken, generateInviteId, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
-import { storePairSecret, getPairSecretKey } from "./key-store.js";
+import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable } from "./key-store.js";
 import { validatePrivatePayload } from "./record-validation.js";
 
 export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
@@ -48,6 +48,7 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
 }
 
 export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken) {
+  await ensureKeyStoreAvailable();
   const result = await apiRequest(user, "/v1/invitations/redeem", {
     method: "POST",
     body: { inviteId }
