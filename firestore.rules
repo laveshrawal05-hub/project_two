@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isPairMember(pairId) {
+      let pair = get(/databases/$(database)/documents/pairs/$(pairId)).data;
+      return signedIn()
+        && pair.status == 'active'
+        && (pair.ownerUid == request.auth.uid
+          || pair.partnerUid == request.auth.uid);
+    }
+
+    match /pairs/{pairId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'partnerUid', 'status', 'createdAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.partnerUid == null
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      allow get, list: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid
+          || resource.data.partnerUid == request.auth.uid);
+
+      // The invited second participant may activate the pair once.
+      // The owner and the two membership fields cannot be changed later.
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && resource.data.partnerUid == null
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.partnerUid == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['partnerUid', 'status']);
+
+      allow delete: if false;
+
+      match /entries/{entryId} {
+        allow read: if isPairMember(pairId);
+        allow create: if isPairMember(pairId)
+          && request.resource.data.keys().hasOnly([
+            'version', 'salt', 'iv', 'ciphertext', 'authorUid', 'createdAt'
+          ])
+          && request.resource.data.version == 1
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.salt is string
+          && request.resource.data.iv is string
+          && request.resource.data.ciphertext is string;
+        allow update: if isPairMember(pairId)
+          && resource.data.authorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'version', 'salt', 'iv', 'ciphertext', 'authorUid', 'createdAt'
+          ])
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isPairMember(pairId)
+          && resource.data.authorUid == request.auth.uid;
+      }
+    }
+
+    // No other client-readable collections are exposed by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
