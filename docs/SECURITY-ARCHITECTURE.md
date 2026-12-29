@@ -21,10 +21,10 @@ A private shared space for exactly two authenticated participants. Diary text, c
 
 ## Important remaining work
 
-- The feature-branch page UI uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Records currently refresh when the user presses Refresh memories; realtime subscriptions and automatic live updates are not implemented. The browser can restore the pair key from its encrypted recovery file.
+- The feature-branch page UI uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Diary/chat records refresh every 15 seconds while the page is visible and again when the tab becomes active; this is polling, not realtime push subscriptions. Photos refresh when the Photos tab is opened or manually revisited. The browser can restore the pair key from its encrypted recovery file.
 - The Worker deployment is verified. Deployment ID: `a06e7448dd084a748e49e92943afee41`. Its live `/health` endpoint returned HTTP 200; unauthenticated `/v1/pairs` and pair-deletion requests returned HTTP 401. The feature-branch frontend has not yet been published to the public GitHub Pages URL.
 - Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
-- A two-person deletion request/confirm/decline flow now exists for whole shared spaces. Complete paginated export, account-wide deletion and pending-invite revocation/rotation remain unfinished. Browser/device adversarial testing is still a launch gate. Photo storage is intentionally capped for the free D1 starter architecture.
+- A two-person deletion request/confirm/decline flow now exists for whole shared spaces. Complete paginated export and account-wide deletion remain unfinished. Pending unused invitations can now be revoked by their creator before creating a fresh private space. Browser/device adversarial testing is still a launch gate. Photo storage is intentionally capped for the free D1 starter architecture.
 - The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
 - Worker endpoint: `https://project-two-api.twoworlds.workers.dev`. Its public health response is verified, but authenticated integration tests using two real Google accounts are still required before relying on the pair lifecycle.
 
