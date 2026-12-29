@@ -142,6 +142,7 @@
     listPrivateSpacePhotos,
     downloadPrivateSpacePhoto,
     deletePrivateSpacePhoto,
+    restorePrivateSpaceKey,
     takeInviteTokenFromUrl
   } from "./src/api-client.js";
 
@@ -171,6 +172,26 @@
     }[char]));
   }
   function setStatus(message) { $("appStatus").textContent = message || ""; }
+
+  function requestRecoveryPassphrase() {
+    const passphrase = window.prompt("Create a recovery passphrase of at least 12 characters. You will need it with the downloaded recovery file to restore this private space on another device.");
+    if (!passphrase || passphrase.length < 12) {
+      throw new Error("A recovery passphrase of at least 12 characters is required before pairing.");
+    }
+    return passphrase;
+  }
+
+  function downloadKeyBackup(pairId, backupText) {
+    const blob = new Blob([backupText], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "project-two-" + pairId + "-key-backup.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
   function hideSpacePanels() {
     ["noPair", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
   }
@@ -383,7 +404,9 @@
     $("createSpace").disabled = true;
     setStatus("Creating your encrypted invitation…");
     try {
-      const invite = await createPrivateSpaceInvite(currentUser);
+      const recoveryPassphrase = requestRecoveryPassphrase();
+      const invite = await createPrivateSpaceInvite(currentUser, globalThis.location.href, recoveryPassphrase);
+      downloadKeyBackup(invite.pairId, invite.keyBackup);
       sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
         url: invite.inviteUrl,
         expiresAt: invite.expiresAt
@@ -413,6 +436,32 @@
   });
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
+
+  $("restoreKey").addEventListener("click", async () => {
+    if (!activePair || !currentUser) return;
+    const file = $("recoveryFile").files?.[0];
+    const passphrase = $("recoveryPassphrase").value;
+    if (!file || !passphrase) {
+      $("recoveryStatus").textContent = "Choose the encrypted recovery file and enter its passphrase.";
+      return;
+    }
+    $("restoreKey").disabled = true;
+    $("recoveryStatus").textContent = "Checking and restoring your encrypted key…";
+    try {
+      const backupText = await file.text();
+      await restorePrivateSpaceKey(backupText, passphrase, activePair.pair_id);
+      $("recoveryPassphrase").value = "";
+      $("recoveryFile").value = "";
+      $("recoveryStatus").textContent = "Private key restored on this device.";
+      if (activeTab === "photos") await renderPhotos();
+      else await renderRecords();
+    } catch (error) {
+      $("recoveryStatus").textContent = error.message || "Could not restore this private key.";
+    } finally {
+      $("restoreKey").disabled = false;
+    }
+  });
+
   $("refreshRecords").addEventListener("click", renderRecords);
 
   $("uploadPhoto").addEventListener("click", async () => {
