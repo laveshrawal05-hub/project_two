@@ -167,6 +167,7 @@
   let activePair = null;
   let activeTab = "diary";
   let photoObjectUrls = [];
+  let recordsLoading = false;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -305,8 +306,11 @@
   }
 
   async function renderRecords() {
-    if (!currentUser || !activePair || activeTab === "photos") return;
-    $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
+    if (!currentUser || !activePair || activeTab === "photos" || recordsLoading) return;
+    recordsLoading = true;
+    if (!$("records").children.length) {
+      $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
+    }
     try {
       const items = await listPrivateSpaceRecords(currentUser, activePair.pair_id);
       const filtered = items.filter(item => item.type === activeTab).slice().reverse();
@@ -321,6 +325,8 @@
     } catch (error) {
       $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
       setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
+    } finally {
+      recordsLoading = false;
     }
   }
 
@@ -532,6 +538,14 @@
     if (user) bootstrapForUser(user);
     else showSignedOut();
   });
+
+  // Poll text records while the shared space is visible. Hidden tabs stop
+  // making requests, and the single-flight guard prevents overlapping loads.
+  setInterval(() => {
+    if (document.visibilityState === "visible" && activePair && activeTab !== "photos") {
+      renderRecords();
+    }
+  }, 7000);
 </script>
 </body>
 </html>
