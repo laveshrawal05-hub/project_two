@@ -361,12 +361,12 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
   if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
     return json({ error: "Invalid encrypted record" }, 400, request.headers.get("origin") || "");
   }
-  const entryId = crypto.randomUUID();
+  const newEntryId = crypto.randomUUID();
   const createdAt = Date.now();
   await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
     VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
-    .bind(entryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
-  return json({ entryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
+    .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
+  return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
 }
 
 export default {
