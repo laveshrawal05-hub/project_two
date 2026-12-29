@@ -1,5 +1,5 @@
 
-const MAX_COMPRESSED_BYTES = 1_050_000;
+const MAX_COMPRESSED_BYTES = 1_000_000;
 const MAX_DIMENSION = 1440;
 
 function canvasBlob(canvas, quality) {
@@ -29,6 +29,8 @@ export async function preparePhoto(file) {
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("Could not prepare the photo for encryption.");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
     let blob = null;
@@ -37,6 +39,8 @@ export async function preparePhoto(file) {
       if (blob.size <= MAX_COMPRESSED_BYTES) break;
       canvas.width = Math.max(1, Math.round(canvas.width * 0.82));
       canvas.height = Math.max(1, Math.round(canvas.height * 0.82));
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     }
     if (!blob || blob.size > MAX_COMPRESSED_BYTES) {
