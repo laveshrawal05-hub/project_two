@@ -69,3 +69,22 @@ export async function hasPairSecret(pairId) {
   const record = await transactionRequest(db, "readonly", store => store.get(pairId));
   return Boolean(record?.key && record.key.extractable === false);
 }
+
+export async function ensureKeyStoreAvailable() {
+  const probeId = "__key-store-probe__" + crypto.randomUUID();
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const key = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveKey"]);
+  const db = await openDatabase();
+  await transactionRequest(db, "readwrite", store => store.put({
+    pairId: probeId,
+    key,
+    createdAt: Date.now()
+  }));
+  try {
+    const stored = await getPairSecretKey(probeId);
+    if (!stored || stored.extractable !== false) throw new Error("Secure key persistence is unavailable.");
+  } finally {
+    await removePairSecret(probeId);
+  }
+  return true;
+}
