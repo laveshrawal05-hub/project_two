@@ -12,8 +12,10 @@ provide end-to-end encryption.
 
 - Firebase Authentication uses Google sign-in.
 - Firestore rules define a pair as an owner plus one invited partner. A pending
-  pair can be activated once by assigning the second participant; membership
-  cannot subsequently be changed through client rules.
+  pair can be activated once by assigning the second participant and presenting
+  its high-entropy bearer invite token; membership cannot subsequently be changed
+  through client rules. The token must be shared privately and must not appear in
+  public logs, analytics, or support messages.
 - Pair entries accept only a versioned encryption envelope and author/timestamp
   metadata. Reads are restricted to active pair members.
 - Storage rules allow only small `application/octet-stream` uploads under an
@@ -40,9 +42,10 @@ weaken this invariant for convenience.
 This is a security foundation, not a launch-ready E2EE product. Before enabling
 real shared memories, implement and test all of the following:
 
-1. A complete invitation flow with high-entropy, single-use invitation tokens,
-   expiration, replay protection, and server-side validation. Never rely on a
-   user-supplied pair ID as authorization.
+1. A complete invitation flow that generates a cryptographically random token,
+   keeps it private, expires/revokes it, and prevents replay. The current rules
+   treat the token as a bearer capability; production should add a trusted
+   server-side redemption/expiry mechanism. Never rely on a pair ID alone.
 2. A safe pair-secret transfer UX (prefer QR/local transfer), confirmation that
    both participants derived the same secret, and encrypted local persistence.
 3. Client encryption/decryption integration for every diary, chat, and photo
