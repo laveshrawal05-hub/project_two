@@ -18,7 +18,7 @@ test("every script-referenced element ID exists exactly once in the page", () =>
 test("pairing, recovery, export and deletion controls are present", () => {
   for (const id of [
     "acceptInvitePanel", "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
-    "acceptInvite", "createSpace", "inviteLink", "activePair", "recordForm",
+    "acceptInvite", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
     "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
     "exportSpace", "deleteSpaceStatus", "refreshDeleteState",
     "requestDeleteSpace", "cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"
@@ -31,7 +31,7 @@ test("pairing, recovery, export and deletion controls are present", () => {
 
 test("the page's imported API surface exists and is callable", () => {
   for (const name of [
-    "createPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces",
+    "createPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces", "revokePrivateSpaceInvite",
     "addPrivateSpaceRecord", "listPrivateSpaceRecords", "uploadPrivateSpacePhoto",
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
