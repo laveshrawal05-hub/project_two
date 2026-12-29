@@ -143,6 +143,7 @@
     listPrivateSpacePhotos,
     downloadPrivateSpacePhoto,
     deletePrivateSpacePhoto,
+    deletePrivateSpaceRecord,
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
@@ -340,11 +341,28 @@
       $("records").innerHTML = filtered.length ? filtered.map(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
+        const remove = item.authorUid === currentUser.uid
+          ? '<button class="secondary" data-delete-record="' + escapeHtml(item.id) + '" type="button">Delete</button>'
+          : '';
         return '<article class="record-card"><strong>' + escapeHtml(title) + '</strong><small>' +
-          escapeHtml(date) + '</small><p>' + escapeHtml(item.body) + '</p></article>';
+          escapeHtml(date) + '</small><p>' + escapeHtml(item.body) + '</p>' + remove + '</article>';
       }).join("") : '<div class="empty">' +
         (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡") +
         '</div>';
+      $("records").querySelectorAll("[data-delete-record]").forEach(button => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          setStatus("Deleting your encrypted record…");
+          try {
+            await deletePrivateSpaceRecord(currentUser, activePair.pair_id, button.dataset.deleteRecord);
+            setStatus("Your record was deleted.");
+            await renderRecords();
+          } catch (error) {
+            setStatus(error.message || "Could not delete this record.");
+            button.disabled = false;
+          }
+        });
+      });
     } catch (error) {
       $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
       setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
