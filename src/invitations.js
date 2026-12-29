@@ -19,6 +19,12 @@ export function generateInviteToken() {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+// This ID is visible to the pairing backend; the separate invite token above
+// stays only in the URL fragment and is never sent to the backend.
+export function generateInviteId() {
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 async function inviteWrappingKey(inviteToken, salt, pairId) {
   const tokenBytes = fromBase64Url(inviteToken);
   if (tokenBytes.length !== 32 || typeof pairId !== "string" || !pairId) {
