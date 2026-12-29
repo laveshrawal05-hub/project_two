@@ -18,7 +18,7 @@ function json(data, status = 200, origin = "") {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");
-    headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
+    headers.set("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
