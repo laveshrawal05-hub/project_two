@@ -50,7 +50,7 @@ async function loadJwks(fetcher, forceRefresh = false) {
   if (!Array.isArray(jwks.keys) || !jwks.keys.length) throw new Error("Firebase signing keys are unavailable");
   if (cache) {
     const cacheControl = response.headers.get("cache-control") || "";
-    const match = /(?:^|,\\s*)max-age=(\\d+)/i.exec(cacheControl);
+    const match = /(?:^|,\s*)max-age=(\d+)/i.exec(cacheControl);
     const advertisedTtl = match ? Number(match[1]) : 3600;
     const ttl = Math.max(60, Math.min(Number.isFinite(advertisedTtl) ? advertisedTtl : 3600, 86400));
     const cachedResponse = new Response(JSON.stringify(jwks), {
