@@ -63,6 +63,14 @@ CREATE TABLE IF NOT EXISTS media (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS pair_deletion_confirmations (
+  pair_id TEXT PRIMARY KEY,
+  requester_uid TEXT NOT NULL,
+  confirmed_by_uid TEXT NOT NULL,
+  confirmed_at INTEGER NOT NULL,
+  CHECK (requester_uid <> confirmed_by_uid)
+);
+
 CREATE TABLE IF NOT EXISTS pair_deletions (
   pair_id TEXT PRIMARY KEY REFERENCES pairs(pair_id),
   requester_uid TEXT NOT NULL,
