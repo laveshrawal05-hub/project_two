@@ -162,3 +162,23 @@ export async function deletePrivateSpaceRecord(user, pairId, entryId) {
 export async function exportPrivateSpaceArchive(user, pairId) {
   return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/export");
 }
+
+export async function getPairDeletionRequest(user, pairId) {
+  return (await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion")).deletion;
+}
+
+export async function requestPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/request", { method: "POST" });
+}
+
+export async function cancelPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/cancel", { method: "POST" });
+}
+
+export async function declinePairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/decline", { method: "POST" });
+}
+
+export async function confirmPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/confirm", { method: "POST" });
+}
