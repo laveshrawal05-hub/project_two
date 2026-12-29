@@ -9,7 +9,7 @@ The product should feel simple: sign in, create a private pair, invite one perso
 - Firestore rules restrict reads to active pair members and enforce a strict encrypted-entry envelope.
 - Pair creation and invitation redemption are deliberately denied to clients until a trusted backend can validate and consume one-time invitations atomically.
 - Storage rules restrict active-pair access and enforce size/content-type guardrails. These checks do not prove uploaded bytes are encrypted.
-- Automated tests cover core Firestore rules and cryptographic round trips, wrong keys/context, and tampering.
+- Automated tests cover core Firestore and Storage access rules plus cryptographic round trips, wrong keys/context, and tampering. The new Storage Emulator suite is awaiting its first CI result.
 
 ## Not implemented yet
 The website still stores diary entries in this browser's localStorage. It is not shared, cloud-synced, or end-to-end encrypted. The crypto helper is not connected to the diary form. Invitation UI, backend redemption, pair-secret transfer, encrypted photo handling, chat, and key recovery/export are not implemented. Do not store sensitive memories in this prototype.
@@ -35,7 +35,7 @@ The pair secret is generated locally and never stored in Firebase, analytics, lo
 - Firebase project ID: project-two-904b3. User confirmed Firestore database creation; exact region not independently verified.
 - Rules are separate from GitHub Pages deployment. Deploy only after Emulator tests and review pass.
 - Never commit service-account keys, API secrets, or pair secrets.
-- GitHub Actions Emulator tests are a baseline, not an independent security audit. Storage rules and production invitation backend need separate tests.
+- GitHub Actions Emulator tests are a baseline, not an independent security audit. The Storage Emulator suite is newly added and must pass CI; the production invitation backend still needs its own adversarial tests.
 
 ## Four review lenses
 1. Product simplicity: users see sign-in, create, invite, write, view.
