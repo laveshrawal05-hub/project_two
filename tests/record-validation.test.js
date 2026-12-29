@@ -20,3 +20,14 @@ test("rejects empty, oversized, malformed and unsupported payloads", () => {
   assert.throws(() => validatePrivatePayload("chat", ["not", "an", "object"]));
   assert.throws(() => validatePrivatePayload("photo", { body: "not supported yet" }));
 });
+
+test("rejects total UTF-8 payloads that would exceed the encrypted D1 record limit", () => {
+  assert.throws(
+    () => validatePrivatePayload("diary", { title: "A".repeat(200), body: "x".repeat(28_000) }),
+    /too large to sync securely/
+  );
+  assert.throws(
+    () => validatePrivatePayload("chat", { body: "🙂".repeat(7_100) }),
+    /too large to sync securely/
+  );
+});
