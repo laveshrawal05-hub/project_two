@@ -351,6 +351,14 @@ export default {
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, uid);
       }
+      const mediaCollectionMatch = /^\/v1\/pairs\/([^/]+)\/media$/.exec(url.pathname);
+      if (mediaCollectionMatch && (request.method === "GET" || request.method === "POST")) {
+        return await pairMedia(request, env, uid, mediaCollectionMatch[1]);
+      }
+      const mediaItemMatch = /^\/v1\/pairs\/([^/]+)\/media\/([^/]+)$/.exec(url.pathname);
+      if (mediaItemMatch && (request.method === "GET" || request.method === "DELETE")) {
+        return await pairMedia(request, env, uid, mediaItemMatch[1], mediaItemMatch[2]);
+      }
       const entriesMatch = /^\/v1\/pairs\/([^/]+)\/entries$/.exec(url.pathname);
       if (entriesMatch && (request.method === "GET" || request.method === "POST")) {
         return await pairEntries(request, env, uid, entriesMatch[1]);
