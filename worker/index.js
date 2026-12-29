@@ -303,14 +303,29 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
   return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
 }
 
-async function pairEntries(request, env, uid, pairId) {
+async function pairEntries(request, env, uid, pairId, entryId = null) {
   if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
   const member = await pairMembership(env, pairId, uid);
   if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
 
+  if (entryId) {
+    if (!UUID_RE.test(entryId) || request.method !== "DELETE") {
+      return json({ error: "Invalid record ID or method" }, 400, request.headers.get("origin") || "");
+    }
+    const deleted = await env.DB.prepare(`DELETE FROM entries
+      WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid).run();
+    if ((deleted.meta?.changes || 0) !== 1) {
+      return json({ error: "Record not found or only its author can delete it" }, 404, request.headers.get("origin") || "");
+    }
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
   if (request.method === "GET") {
     const result = await env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
-      FROM entries WHERE pair_id = ? ORDER BY created_at ASC, entry_id ASC LIMIT 200`).bind(pairId).all();
+      FROM (
+        SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+        FROM entries WHERE pair_id = ? ORDER BY created_at DESC, entry_id DESC LIMIT 200
+      ) ORDER BY created_at ASC, entry_id ASC`).bind(pairId).all();
     return json({ entries: result.results || [] }, 200, request.headers.get("origin") || "");
   }
 
@@ -358,6 +373,10 @@ export default {
       const mediaItemMatch = /^\/v1\/pairs\/([^/]+)\/media\/([^/]+)$/.exec(url.pathname);
       if (mediaItemMatch && (request.method === "GET" || request.method === "DELETE")) {
         return await pairMedia(request, env, uid, mediaItemMatch[1], mediaItemMatch[2]);
+      }
+      const entryItemMatch = /^\/v1\/pairs\/([^/]+)\/entries\/([^/]+)$/.exec(url.pathname);
+      if (entryItemMatch && request.method === "DELETE") {
+        return await pairEntries(request, env, uid, entryItemMatch[1], entryItemMatch[2]);
       }
       const entriesMatch = /^\/v1\/pairs\/([^/]+)\/entries$/.exec(url.pathname);
       if (entriesMatch && (request.method === "GET" || request.method === "POST")) {
