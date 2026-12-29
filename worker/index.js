@@ -311,6 +311,72 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
 }
 
 
+
+async function managePairDeletion(request, env, uid, pairId, action) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const pair = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid
+    FROM pairs WHERE pair_id = ? AND status = 'active'
+    AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
+  if (!pair) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (action === "status" && request.method === "GET") {
+    const deletion = await env.DB.prepare(`SELECT requester_uid, requested_at
+      FROM pair_deletions WHERE pair_id = ? LIMIT 1`).bind(pairId).first();
+    return json({ deletion: deletion || null }, 200, request.headers.get("origin") || "");
+  }
+
+  if (request.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
+  }
+
+  if (action === "request") {
+    try {
+      await env.DB.prepare(`INSERT INTO pair_deletions (pair_id, requester_uid, requested_at)
+        VALUES (?, ?, ?)`).bind(pairId, uid, Date.now()).run();
+      return json({ requested: true }, 201, request.headers.get("origin") || "");
+    } catch {
+      return json({ error: "A deletion request is already pending." }, 409, request.headers.get("origin") || "");
+    }
+  }
+
+  if (action === "cancel") {
+    const result = await env.DB.prepare(`DELETE FROM pair_deletions
+      WHERE pair_id = ? AND requester_uid = ?`).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "Only the person who requested deletion can cancel it." }, 403, request.headers.get("origin") || "");
+    }
+    return json({ cancelled: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (action === "decline") {
+    const result = await env.DB.prepare(`DELETE FROM pair_deletions
+      WHERE pair_id = ? AND requester_uid <> ?`).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "There is no deletion request from the other participant." }, 404, request.headers.get("origin") || "");
+    }
+    return json({ declined: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (action === "confirm") {
+    const deletion = await env.DB.prepare(`SELECT requester_uid
+      FROM pair_deletions WHERE pair_id = ? LIMIT 1`).bind(pairId).first();
+    if (!deletion || deletion.requester_uid === uid) {
+      return json({ error: "The other participant must confirm a pending deletion request." }, 409, request.headers.get("origin") || "");
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM entries WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM media WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM invitations WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM pair_deletions WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
+        AND owner_uid = ? AND partner_uid = ?`).bind(pairId, pair.owner_uid, pair.partner_uid)
+    ]);
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
+  return json({ error: "Unknown deletion action" }, 404, request.headers.get("origin") || "");
+}
+
 async function exportPair(request, env, uid, pairId) {
   if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
   const member = await pairMembership(env, pairId, uid);
@@ -408,6 +474,11 @@ export default {
       const mediaItemMatch = /^\/v1\/pairs\/([^/]+)\/media\/([^/]+)$/.exec(url.pathname);
       if (mediaItemMatch && (request.method === "GET" || request.method === "DELETE")) {
         return await pairMedia(request, env, uid, mediaItemMatch[1], mediaItemMatch[2]);
+      }
+      const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
+      if (deletionMatch) {
+        const action = deletionMatch[2] || "status";
+        return await managePairDeletion(request, env, uid, deletionMatch[1], action);
       }
       const exportMatch = /^\/v1\/pairs\/([^/]+)\/export$/.exec(url.pathname);
       if (exportMatch && request.method === "GET") {
