@@ -12,7 +12,13 @@
     header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}.brand{font-family:Georgia,serif;font-size:25px;letter-spacing:.3px}.brand span{color:var(--rose)}.top-note{font-size:12px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
     main{flex:1;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:7%;padding:35px 0 70px}.intro h1{font:clamp(42px,6vw,70px)/1.04 Georgia,serif;margin:0 0 22px;letter-spacing:-1.8px}.intro h1 em{color:var(--rose);font-weight:400}.intro p{font-size:16px;line-height:1.8;color:#866d7a;max-width:440px}.ornament{font-size:28px;color:#d98ba5;margin-bottom:22px}.card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px;padding:clamp(24px,4vw,40px);backdrop-filter:blur(14px)}
     .tabs{display:flex;gap:8px;padding:5px;background:#fff1f5;border-radius:14px;margin-bottom:27px}.tabs button{flex:1;border:0;background:transparent;padding:12px;border-radius:10px;color:#9a7b89;font-weight:600}.tabs button.active{background:white;color:var(--rose);box-shadow:0 3px 12px #8c496012}
-    h2{font:30px Georgia,serif;margin:0 0 8px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px;line-height:1.6}.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#806574;margin-bottom:8px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fffdfd;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #e88ca91c}.primary{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 8px 18px #d77d9b36;margin-top:8px}.switch{border:0;background:none;color:var(--rose);font-weight:700;padding:12px 0 0;width:100%;font-size:13px}.hidden{display:none!important}.welcome{display:none;text-align:center}.welcome.show{display:block}.welcome .heart{font-size:42px;margin:4px}.welcome h2{font-size:34px}.diary-list{display:grid;gap:10px;margin:18px 0}.entry{padding:14px;border:1px solid var(--line);border-radius:13px;text-align:left;background:#fff}.entry strong{font-family:Georgia,serif;font-size:17px}.entry small{display:block;color:var(--muted);margin-top:5px}.empty{padding:20px;border:1px dashed #e8c5d2;border-radius:14px;color:var(--muted);font-size:13px}.foot{text-align:center;color:#b39aa6;font-size:11px;padding:0 0 22px}.toast{font-size:12px;color:var(--rose);min-height:18px;margin-top:10px}
+    h2{font:30px Georgia,serif;margin:0 0 8px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px;line-height:1.6}.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#806574;margin-bottom:8px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fffdfd;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #e88ca91c}.primary{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 8px 18px #d77d9b36;margin-top:8px}.switch{border:0;background:none;color:var(--rose);font-weight:700;padding:12px 0 0;width:100%;font-size:13px}.hidden{display:none!important}.welcome{display:none;text-align:center}.welcome.show{display:block}.welcome .heart{font-size:42px;margin:4px}.welcome h2{font-size:34px}.diary-list{display:grid;gap:10px;margin:18px 0}.profile{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;margin:0 auto 18px;padding:10px 13px;border:1px solid var(--line);border-radius:14px;background:#fff7fa;text-align:left}
+    .profile-photo{width:40px;height:40px;flex:0 0 40px;object-fit:cover;border-radius:50%;border:2px solid #f4dce5}
+    .profile-details{min-width:0;display:grid;gap:3px}
+    .profile-label{font-size:9px;letter-spacing:1.2px;font-weight:700;color:#a0808f}
+    #userEmail{font-size:12px;color:#866d7a;overflow-wrap:anywhere}
+    .local-note{margin:0 0 18px;padding:10px 12px;border-radius:11px;background:#fff6f8;color:#896f7c;font-size:11px;line-height:1.6;text-align:left}
+    .entry{padding:14px;border:1px solid var(--line);border-radius:13px;text-align:left;background:#fff}.entry strong{font-family:Georgia,serif;font-size:17px}.entry small{display:block;color:var(--muted);margin-top:5px}.empty{padding:20px;border:1px dashed #e8c5d2;border-radius:14px;color:var(--muted);font-size:13px}.foot{text-align:center;color:#b39aa6;font-size:11px;padding:0 0 22px}.toast{font-size:12px;color:var(--rose);min-height:18px;margin-top:10px}
     @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
     .google{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;color:#493743;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}.google:disabled{opacity:.6;cursor:wait}.google img{width:19px;height:19px}
   </style>
@@ -24,7 +30,7 @@
     <section class="intro">
       <div class="ornament">✧ ♡ ✧</div>
       <h1>Some moments<br>belong to <em>just two.</em></h1>
-      <p>A quiet little space to keep the words, photographs, and moments you never want to lose. Start with a name. Let your story unfold.</p>
+      <p>A quiet little space to keep the words and moments you never want to lose. Start with a name. Let your story unfold.</p>
     </section>
     <section class="card" aria-live="polite">
       <div id="auth">
@@ -37,7 +43,17 @@
         <div class="toast" id="authMessage" role="status"></div>
       </div>
       <div id="diary" class="welcome">
-        <div class="heart">♡</div><h2 id="hello">Your little universe</h2><p class="sub">A memory doesn't have to be grand to be worth keeping.</p>
+        <div class="heart">♡</div>
+        <div class="profile" id="userProfile">
+          <img id="userPhoto" class="profile-photo hidden" alt="Your Google profile photo" referrerpolicy="no-referrer">
+          <div class="profile-details">
+            <span class="profile-label">SIGNED IN AS</span>
+            <span id="userEmail"></span>
+          </div>
+        </div>
+        <h2 id="hello">Your little universe</h2>
+        <p class="sub">A memory doesn't have to be grand to be worth keeping.</p>
+        <p class="local-note">Prototype mode: memories are saved in this browser only. They are not synced or shared with another person yet.</p>
         <form id="entryForm">
           <label class="field"><span>Memory title</span><input id="entryTitle" placeholder="The day we..." required></label>
           <label class="field"><span>Your memory</span><textarea id="entryText" rows="3" placeholder="Write it down, before the little details fade..." required></textarea></label>
@@ -77,7 +93,7 @@
   }
   function storageKey(uid) { return "tw_entries_" + uid; }
   function readEntries(uid) {
-    try { return JSON.parse(localStorage.getItem(storageKey(uid)) || "[]"); }
+    try { const stored = JSON.parse(localStorage.getItem(storageKey(uid)) || "[]"); return Array.isArray(stored) ? stored : []; }
     catch { return []; }
   }
   function renderEntries() {
@@ -91,11 +107,12 @@
     $("auth").classList.add("hidden");
     $("diary").classList.add("show");
     $("hello").textContent = "Hello, " + (user.displayName || "friend");
-    $("userEmail").textContent = user.email || "";
+    $("userEmail").textContent = user.email || "Google account";
     if (user.photoURL) {
       $("userPhoto").src = user.photoURL;
       $("userPhoto").classList.remove("hidden");
     } else {
+      $("userPhoto").removeAttribute("src");
       $("userPhoto").classList.add("hidden");
     }
     renderEntries();
@@ -104,6 +121,9 @@
     currentUser = null;
     $("diary").classList.remove("show");
     $("auth").classList.remove("hidden");
+    $("userEmail").textContent = "";
+    $("userPhoto").removeAttribute("src");
+    $("userPhoto").classList.add("hidden");
   }
 
   $("googleLogin").addEventListener("click", async () => {
