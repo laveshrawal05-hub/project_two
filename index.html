@@ -790,6 +790,24 @@
     $("authMessage").textContent = error.message || "Google redirect sign-in could not be completed.";
     $("googleLogin").disabled = false;
   });
+  // Keep diary/chat feeling current without polling in background tabs.
+  setInterval(() => {
+    if (document.visibilityState !== "visible" || !currentUser) return;
+    if (activePair) {
+      if (activeTab !== "photos") renderRecords();
+    } else {
+      refreshSpaces();
+    }
+  }, 15_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !currentUser) return;
+    if (activePair) {
+      if (activeTab !== "photos") renderRecords();
+    } else {
+      refreshSpaces();
+    }
+  });
+
   onAuthStateChanged(auth, user => {
     if (user) bootstrapForUser(user);
     else showSignedOut();
