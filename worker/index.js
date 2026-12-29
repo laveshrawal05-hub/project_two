@@ -21,7 +21,7 @@ function json(data, status = 200, origin = "") {
     headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
-  return new Response(JSON.stringify(data), { status, headers });
+  return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
 }
 
 function decodeBase64Url(value) {
@@ -101,8 +101,13 @@ function validateKeyEnvelope(value) {
 }
 
 function validateRecordEnvelope(value) {
-  return validateKeyEnvelope(value) &&
-    value.ciphertext.length <= 40_000;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{22,40000}$/.test(value.ciphertext);
 }
 
 async function sha256Hex(value) {
@@ -211,7 +216,7 @@ async function redeemInvitation(request, env, uid) {
   ]);
   const rows = results[2]?.results || [];
   if (!rows.length) {
-    const count = results[0]?.meta?.changes || 0;
+    const count = results[0]?.results?.[0]?.count || 0;
     return json({ error: count > 20 ? "Invitation attempts are temporarily limited." : "Invitation is invalid, expired, already used, or belongs to this account." },
       count > 20 ? 429 : 400, request.headers.get("origin") || "");
   }
