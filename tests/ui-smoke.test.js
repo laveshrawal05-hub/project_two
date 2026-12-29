@@ -18,7 +18,8 @@ test("every script-referenced element ID exists exactly once in the page", () =>
 test("pairing, recovery, export and deletion controls are present", () => {
   for (const id of [
     "acceptInvitePanel", "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
-    "acceptInvite", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
+    "acceptInvite", "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
+    "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
     "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
     "exportSpace", "deleteSpaceStatus", "refreshDeleteState",
     "requestDeleteSpace", "cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"
@@ -26,6 +27,11 @@ test("pairing, recovery, export and deletion controls are present", () => {
     assert.match(html, new RegExp('\\bid="' + id + '"'));
   }
   assert.doesNotMatch(html, /localStorage/);
+  assert.doesNotMatch(html, /window\.prompt/);
+  assert.match(html, /Choose a recovery passphrase/);
+  assert.match(html, /Download this file now/);
+  assert.match(html, /Share only the invitation link/);
+  assert.match(html, /Your partner creates a separate backup/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
 });
 
