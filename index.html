@@ -146,6 +146,11 @@
     deletePrivateSpacePhoto,
     deletePrivateSpaceRecord,
     exportPrivateSpaceArchive,
+    getPairDeletionRequest,
+    requestPairDeletion,
+    cancelPairDeletion,
+    declinePairDeletion,
+    confirmPairDeletion,
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
@@ -288,7 +293,63 @@
     restoreKeyBackupLink(pair.pair_id);
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
     $("pairSummary").textContent = role + " Only the two members can access its encrypted records.";
+    await refreshPairDeletionState();
     await renderRecords();
+  }
+
+  async function refreshPairDeletionState() {
+    if (!activePair || !currentUser) return;
+    const requestButton = $("requestDeleteSpace");
+    const cancelButton = $("cancelDeleteSpace");
+    const declineButton = $("declineDeleteSpace");
+    const confirmButton = $("confirmDeleteSpace");
+    [requestButton, cancelButton, declineButton, confirmButton].forEach(button => button.classList.add("hidden"));
+    try {
+      const deletion = await getPairDeletionRequest(currentUser, activePair.pair_id);
+      if (!deletion) {
+        requestButton.classList.remove("hidden");
+        $("deleteSpaceStatus").textContent = "No deletion request is pending.";
+      } else if (deletion.requester_uid === currentUser.uid) {
+        cancelButton.classList.remove("hidden");
+        $("deleteSpaceStatus").textContent = "Your request is waiting for the other participant to confirm.";
+      } else {
+        declineButton.classList.remove("hidden");
+        confirmButton.classList.remove("hidden");
+        $("deleteSpaceStatus").textContent = "The other participant requested deletion. Confirm only if you both agree.";
+      }
+    } catch (error) {
+      $("deleteSpaceStatus").textContent = error.message || "Could not check deletion status.";
+    }
+  }
+
+  async function completePairDeletion(action, buttonId) {
+    if (!activePair || !currentUser) return;
+    const pairId = activePair.pair_id;
+    if (action === "confirm" && !window.confirm("Permanently delete all shared diary, chat and photo data for both participants? This cannot be undone.")) {
+      return;
+    }
+    const button = $(buttonId);
+    button.disabled = true;
+    try {
+      if (action === "request") await requestPairDeletion(currentUser, pairId);
+      else if (action === "cancel") await cancelPairDeletion(currentUser, pairId);
+      else if (action === "decline") await declinePairDeletion(currentUser, pairId);
+      else if (action === "confirm") await confirmPairDeletion(currentUser, pairId);
+      if (action === "confirm") {
+        const { removePairSecret } = await import("./src/key-store.js");
+        await removePairSecret(pairId).catch(() => {});
+        activePair = null;
+        $("backupNotice").replaceChildren();
+        $("deleteSpaceStatus").textContent = "The shared space and its cloud records were deleted.";
+        await refreshSpaces();
+      } else {
+        await refreshPairDeletionState();
+      }
+    } catch (error) {
+      $("deleteSpaceStatus").textContent = error.message || "Could not update deletion request.";
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function showNoPair() {
@@ -507,6 +568,10 @@
   });
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
+  $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
+  $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));
+  $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
+  $("confirmDeleteSpace").addEventListener("click", () => completePairDeletion("confirm", "confirmDeleteSpace"));
 
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
