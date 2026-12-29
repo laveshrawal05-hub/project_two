@@ -21,5 +21,12 @@ export function validatePrivatePayload(type, payload) {
     }
     if (!value.trim()) throw new Error(`Private field ${key} cannot be empty.`);
   }
+  // The Worker/D1 envelope allows at most 40,000 base64url ciphertext chars.
+  // 28 KB of UTF-8 plaintext (including encrypted type/JSON overhead) stays
+  // safely below that limit after AES-GCM tag and base64url encoding.
+  const encodedBytes = new TextEncoder().encode(JSON.stringify({ type, payload })).byteLength;
+  if (encodedBytes > 28_000) {
+    throw new Error("This record is too large to sync securely. Shorten the text and try again.");
+  }
   return true;
 }
