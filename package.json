@@ -5,7 +5,7 @@
   "scripts": {
     "test:rules": "firebase emulators:exec --project demo-project-two --only firestore \"node --test tests/firestore.rules.test.js tests/crypto.test.js tests/record-validation.test.js\"",
     "test:storage": "firebase emulators:exec --project demo-project-two --only firestore,storage \"node --test tests/storage.rules.test.js\"",
-    "test:worker": "node --test tests/invitations.test.js tests/worker-auth.test.js tests/record-validation.test.js tests/app-smoke.test.js tests/crypto.test.js"
+    "test:worker": "node --test tests/invitations.test.js tests/worker-auth.test.js tests/record-validation.test.js tests/app-smoke.test.js tests/crypto.test.js tests/media.test.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
