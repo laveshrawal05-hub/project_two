@@ -29,3 +29,4 @@ jobs:
       - run: npm run test:rules
       - run: npm run test:storage
       - run: npm run test:worker
+      - run: npm run test:ui
