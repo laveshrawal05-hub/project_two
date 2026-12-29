@@ -18,7 +18,7 @@ A private shared space for exactly two authenticated participants. Diary text, c
 
 ## Important remaining work
 
-- The invitation and encrypted-record API client is implemented, but the current page UI still needs to be connected to it.
+- The page UI now uses the Worker API for pair invitations, shared diary records and private chat. The initial browser integration is in place; deployed two-account verification remains a launch gate.
 - Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
 - Chat UI, encrypted photo handling, encrypted key backup/recovery, account export and deletion are not yet complete.
 - The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
