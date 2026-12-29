@@ -1,0 +1,104 @@
+import { generatePairSecret, encryptJson, decryptJson } from "./crypto.js";
+import { generateInviteToken, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
+import { storePairSecret, getPairSecretKey } from "./key-store.js";
+import { validatePrivatePayload } from "./record-validation.js";
+
+export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
+
+async function apiRequest(user, path, options = {}) {
+  if (!user || typeof user.getIdToken !== "function") throw new Error("Sign in is required.");
+  const idToken = await user.getIdToken();
+  const response = await fetch(API_BASE_URL + path, {
+    method: options.method || "GET",
+    headers: {
+      authorization: "Bearer " + idToken,
+      ...(options.body ? { "content-type": "application/json" } : {})
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    cache: "no-store"
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("The private service returned an invalid response."); }
+  if (!response.ok) throw new Error(result?.error || "The private service request failed.");
+  return result;
+}
+
+export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href) {
+  const pairId = crypto.randomUUID();
+  const pairSecret = generatePairSecret();
+  const inviteToken = generateInviteToken();
+  const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
+  await storePairSecret(pairId, pairSecret);
+  try {
+    const result = await apiRequest(user, "/v1/invitations", {
+      method: "POST",
+      body: { pairId, inviteToken, keyEnvelope }
+    });
+    const inviteUrl = new URL(pageUrl);
+    inviteUrl.hash = new URLSearchParams({ invite: inviteToken }).toString();
+    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt };
+  } catch (error) {
+    // Remove a local key if server-side invitation creation did not complete.
+    const { removePairSecret } = await import("./key-store.js");
+    await removePairSecret(pairId).catch(() => {});
+    throw error;
+  }
+}
+
+export async function redeemPrivateSpaceInvite(user, inviteToken) {
+  const result = await apiRequest(user, "/v1/invitations/redeem", {
+    method: "POST",
+    body: { inviteToken }
+  });
+  const pairSecret = await decryptPairSecretFromInvite(result.keyEnvelope, inviteToken, result.pairId);
+  await storePairSecret(result.pairId, pairSecret);
+  return { pairId: result.pairId, ownerUid: result.ownerUid };
+}
+
+export async function listPrivateSpaces(user) {
+  return (await apiRequest(user, "/v1/pairs")).pairs;
+}
+
+export async function addPrivateSpaceRecord(user, pairId, type, payload) {
+  validatePrivatePayload(type, payload);
+  const key = await getPairSecretKey(pairId);
+  const encrypted = await encryptJson({ type, payload }, key, pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/entries", {
+    method: "POST",
+    body: encrypted
+  });
+  return result.entryId;
+}
+
+export async function listPrivateSpaceRecords(user, pairId) {
+  const key = await getPairSecretKey(pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/entries");
+  return Promise.all((result.entries || []).map(async item => {
+    const decrypted = await decryptJson({
+      version: item.version,
+      salt: item.salt,
+      iv: item.iv,
+      ciphertext: item.ciphertext
+    }, key, pairId);
+    validatePrivatePayload(decrypted.type, decrypted.payload);
+    return {
+      id: item.entry_id,
+      authorUid: item.author_uid,
+      createdAt: item.created_at,
+      type: decrypted.type,
+      ...decrypted.payload
+    };
+  }));
+}
+
+export function takeInviteTokenFromUrl(urlString = globalThis.location?.href) {
+  const url = new URL(urlString);
+  const params = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const token = params.get("invite");
+  if (!token) return null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("This invitation link is invalid.");
+  url.hash = "";
+  globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
+  return token;
+}
