@@ -7,12 +7,12 @@ import { spawnSync } from "node:child_process";
 
 test("the browser app module parses and is wired to the encrypted API client", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, "module script exists");
   assert.match(match[1], /from "\.\/src\/api-client\.js"/);
   assert.match(match[1], /addPrivateSpaceRecord/);
   assert.match(match[1], /redeemPrivateSpaceInvite/);
-  assert.doesNotMatch(match[1], /localStorage\\.setItem/);
+  assert.doesNotMatch(match[1], /localStorage\.setItem/);
 
   const path = join(tmpdir(), "project-two-app-check-" + process.pid + ".mjs");
   try {
