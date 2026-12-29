@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { generatePairSecret, encryptJson, decryptJson } from "../src/crypto.js";
+import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "../src/crypto.js";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 if (!globalThis.btoa) globalThis.btoa = value => Buffer.from(value, "binary").toString("base64");
 if (!globalThis.atob) globalThis.atob = value => Buffer.from(value, "base64").toString("binary");
@@ -32,4 +32,13 @@ test("non-extractable HKDF CryptoKey can encrypt and decrypt JSON", async () => 
   assert.equal(key.extractable, false);
   const encrypted = await encryptJson({ body: "stored as CryptoKey" }, key, "pair-crypto-key");
   assert.deepEqual(await decryptJson(encrypted, key, "pair-crypto-key"), { body: "stored as CryptoKey" });
+});
+
+test("binary photo encryption round-trips and rejects wrong pair context", async () => {
+  const secret = generatePairSecret();
+  const original = webcrypto.getRandomValues(new Uint8Array(64 * 1024));
+  const encrypted = await encryptBytes(original, secret, "pair-photo-test");
+  assert.notEqual(encrypted.ciphertext, Buffer.from(original).toString("base64url"));
+  assert.deepEqual(await decryptBytes(encrypted, secret, "pair-photo-test"), original);
+  await assert.rejects(decryptBytes(encrypted, secret, "another-pair"));
 });
