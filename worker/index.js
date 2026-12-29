@@ -141,7 +141,8 @@ function rateLimitStatement(uid, action, windowStart) {
       VALUES (?, ?, ?, 1)
       ON CONFLICT(uid, action) DO UPDATE SET
         count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.count + 1 ELSE 1 END,
-        window_start = excluded.window_start`,
+        window_start = excluded.window_start
+      RETURNING count`,
     params: [uid, action, windowStart]
   };
 }
