@@ -36,6 +36,11 @@
     .record-card strong{font:17px Georgia,serif}
     .record-card p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#725968;line-height:1.6;margin:8px 0 2px}
     .record-card small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+    .photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+    .photo-card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff}
+    .photo-card img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+    .photo-card small{display:block;padding:8px;color:var(--muted);font-size:10px}
+    .photo-card button{margin:0 8px 8px}
     .space-topline{display:flex;justify-content:space-between;align-items:center;gap:8px}
     .space-topline strong{font:20px Georgia,serif}
     .key-note{padding:10px 12px;border-radius:10px;background:#fff6f8;color:#896f7c;font-size:11px;line-height:1.6;margin:12px 0}
@@ -97,6 +102,7 @@
             <div class="record-tabs">
               <button id="diaryTab" class="active" type="button">Our diary</button>
               <button id="chatTab" type="button">Private chat</button>
+              <button id="photosTab" type="button">Photos</button>
             </div>
             <form id="recordForm">
               <label id="titleField" class="field"><span>Memory title</span><input id="recordTitle" maxlength="200" placeholder="The day we..." required></label>
@@ -107,7 +113,14 @@
               <button class="secondary" id="refreshRecords" type="button">Refresh memories</button>
             </div>
             <div class="record-list" id="records"></div>
-            <div class="key-note">Private text is encrypted in this browser before it is sent to the service. Keep your devices and browser accounts secure.</div>
+            <div id="photoPanel" class="hidden">
+              <p class="sub">Photos are resized and encrypted on this device before upload. The starter plan accepts compressed photos up to about 1 MB each.</p>
+              <label class="field"><span>Choose a photo</span><input id="photoFile" type="file" accept="image/*"></label>
+              <button class="primary" id="uploadPhoto" type="button">Encrypt and save photo ♡</button>
+              <div class="space-state" id="photoStatus" role="status"></div>
+              <div class="photo-grid" id="photoGrid"></div>
+            </div>
+            <div class="key-note">Private text and photos are encrypted in this browser before upload. Keep your devices and browser accounts secure.</div>
           </div>
         </div>
         <button class="switch" id="logout" type="button">Log out</button>
@@ -125,6 +138,10 @@
     listPrivateSpaces,
     addPrivateSpaceRecord,
     listPrivateSpaceRecords,
+    uploadPrivateSpacePhoto,
+    listPrivateSpacePhotos,
+    downloadPrivateSpacePhoto,
+    deletePrivateSpacePhoto,
     takeInviteTokenFromUrl
   } from "./src/api-client.js";
 
@@ -146,6 +163,7 @@
   let currentUser = null;
   let activePair = null;
   let activeTab = "diary";
+  let photoObjectUrls = [];
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -257,7 +275,7 @@
   }
 
   async function renderRecords() {
-    if (!currentUser || !activePair) return;
+    if (!currentUser || !activePair || activeTab === "photos") return;
     $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
     try {
       const items = await listPrivateSpaceRecords(currentUser, activePair.pair_id);
@@ -276,10 +294,61 @@
     }
   }
 
+  function clearPhotoObjectUrls() {
+    photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    photoObjectUrls = [];
+  }
+
+  async function renderPhotos() {
+    if (!currentUser || !activePair) return;
+    clearPhotoObjectUrls();
+    $("photoGrid").innerHTML = '<div class="empty">Loading encrypted photos…</div>';
+    try {
+      const photos = await listPrivateSpacePhotos(currentUser, activePair.pair_id);
+      if (!photos.length) {
+        $("photoGrid").innerHTML = '<div class="empty">Your shared photos will live here. ♡</div>';
+        return;
+      }
+      const cards = await Promise.all(photos.map(async photo => {
+        const blob = await downloadPrivateSpacePhoto(currentUser, activePair.pair_id, photo.media_id);
+        const url = URL.createObjectURL(blob);
+        photoObjectUrls.push(url);
+        const date = photo.created_at ? new Date(photo.created_at).toLocaleDateString() : "A shared moment";
+        const remove = photo.author_uid === currentUser.uid
+          ? '<button class="secondary" data-delete-photo="' + escapeHtml(photo.media_id) + '" type="button">Delete</button>'
+          : '';
+        return '<article class="photo-card"><img src="' + url + '" alt="Private shared photo" loading="lazy"><small>' +
+          escapeHtml(date) + '</small>' + remove + '</article>';
+      }));
+      $("photoGrid").innerHTML = cards.join("");
+      $("photoGrid").querySelectorAll("[data-delete-photo]").forEach(button => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          $("photoStatus").textContent = "Deleting encrypted photo…";
+          try {
+            await deletePrivateSpacePhoto(currentUser, activePair.pair_id, button.dataset.deletePhoto);
+            $("photoStatus").textContent = "Photo deleted.";
+            await renderPhotos();
+          } catch (error) {
+            $("photoStatus").textContent = error.message || "Could not delete this photo.";
+            button.disabled = false;
+          }
+        });
+      });
+    } catch (error) {
+      $("photoGrid").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these photos.") + '</div>';
+      $("photoStatus").textContent = "No plaintext fallback was used.";
+    }
+  }
+
   function setTab(tab) {
     activeTab = tab;
     $("diaryTab").classList.toggle("active", tab === "diary");
     $("chatTab").classList.toggle("active", tab === "chat");
+    $("photosTab").classList.toggle("active", tab === "photos");
+    $("recordForm").classList.toggle("hidden", tab === "photos");
+    $("records").classList.toggle("hidden", tab === "photos");
+    $("photoPanel").classList.toggle("hidden", tab !== "photos");
     $("titleField").classList.toggle("hidden", tab !== "diary");
     $("recordTitle").required = tab === "diary";
     $("bodyLabel").textContent = tab === "diary" ? "Your memory" : "Your message";
@@ -288,7 +357,8 @@
       : "Write a private message...";
     $("saveRecord").textContent = tab === "diary" ? "Save this memory ♡" : "Send privately ♡";
     $("recordForm").reset();
-    renderRecords();
+    if (tab === "photos") renderPhotos();
+    else renderRecords();
   }
 
   $("googleLogin").addEventListener("click", async () => {
@@ -344,8 +414,31 @@
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
   $("refreshRecords").addEventListener("click", renderRecords);
+
+  $("uploadPhoto").addEventListener("click", async () => {
+    if (!currentUser || !activePair) return;
+    const file = $("photoFile").files?.[0];
+    if (!file) {
+      $("photoStatus").textContent = "Choose a photo first.";
+      return;
+    }
+    $("uploadPhoto").disabled = true;
+    $("photoStatus").textContent = "Resizing and encrypting this photo on your device…";
+    try {
+      await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file);
+      $("photoFile").value = "";
+      $("photoStatus").textContent = "Encrypted photo saved to your shared space. ♡";
+      await renderPhotos();
+    } catch (error) {
+      $("photoStatus").textContent = error.message || "Could not save this photo.";
+    } finally {
+      $("uploadPhoto").disabled = false;
+    }
+  });
+
   $("diaryTab").addEventListener("click", () => setTab("diary"));
   $("chatTab").addEventListener("click", () => setTab("chat"));
+  $("photosTab").addEventListener("click", () => setTab("photos"));
 
   $("recordForm").addEventListener("submit", async event => {
     event.preventDefault();
