@@ -7,20 +7,23 @@ A private shared space for exactly two authenticated participants. Diary text, c
 ## Current implementation
 
 - Google sign-in remains Firebase Authentication.
-- A Cloudflare Worker verifies Firebase ID-token signatures and checks issuer, audience, expiry and user subject against project `project-two-904b3`.
+- A Cloudflare Worker verifies Firebase ID-token signatures and checks issuer, audience, expiry and user subject against project `project-two-904b3`. It exposes authenticated endpoints for pairing, text records, and encrypted media.
 - Cloudflare D1 database `project-two-core` stores pair membership metadata, one-time invitation records, rate-limit counters and encrypted record envelopes. The database was created in APAC.
 - Invitations expire after 24 hours and are single-use. The Worker hashes the public invitation ID, atomically activates a pair for one distinct second Firebase UID, and applies per-user creation/redemption limits.
 - The invitation URL contains a public random ID and a separate random 256-bit secret in the URL fragment. The public ID is sent to the Worker; the fragment secret is never sent to the Worker. The pair secret is wrapped on the creator's device with HKDF-SHA-256 and AES-256-GCM using the fragment secret. Only the encrypted envelope is stored server-side.
 - Pair secrets are imported as non-extractable HKDF CryptoKeys and persisted in browser IndexedDB. The raw pair secret is not persisted as a string.
 - Shared diary/chat record helpers encrypt JSON client-side with AES-256-GCM, fresh salt/IV, and pair-scoped authenticated additional data. D1 records contain only the encrypted envelope, author UID and timestamp.
+- Photos are resized/compressed to JPEG on the device, then encrypted as binary with AES-256-GCM before upload. D1 stores only the ciphertext envelope and operational metadata. The starter path caps compressed images at about 1 MB to stay below D1's 2 MB row/string limit; this is not a substitute for an object-storage service at larger scale.
+- Pair creation and invitation acceptance require a 12+ character recovery passphrase. The pair secret is exported in a separate JSON backup encrypted client-side with PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM. The backup file and passphrase must be kept separately. The service cannot reconstruct the key.
 - Input validation rejects unknown payload fields, empty values and oversized fields.
 - GitHub Actions runs Firestore/Storage baseline tests, cryptographic tests, invitation-key tests, and Firebase ID-token verification tests.
 
 ## Important remaining work
 
-- The page UI now uses the Worker API for pair invitations, shared diary records and private chat. The initial browser integration is in place; deployed two-account verification remains a launch gate.
+- The page UI now uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Text records refresh periodically while the page is visible. The browser can restore the pair key from its encrypted recovery file.
+- The implementation branch and Cloudflare backend have been provisioned, but the latest Worker deployment and deployed end-to-end two-account flow still need verification.
 - Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
-- Chat UI, encrypted photo handling, encrypted key backup/recovery, account export and deletion are not yet complete.
+- Account-wide export/deletion, invite revocation/rotation, and browser/device adversarial testing are not yet complete. Photo storage is intentionally capped for the free D1 starter architecture.
 - The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
 - The initial Worker endpoint is `https://project-two-api.twoworlds.workers.dev`. Confirm its health from a browser and perform authenticated integration tests before relying on it.
 
