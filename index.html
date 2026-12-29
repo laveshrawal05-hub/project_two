@@ -103,6 +103,7 @@
             <div class="action-row">
               <button class="secondary" id="copyInvite" type="button">Copy invitation</button>
               <button class="secondary" id="refreshSpaces" type="button">Check connection</button>
+              <button class="secondary" id="revokeInvite" type="button">Cancel this invite</button>
             </div>
             <div class="key-note">The invitation secret stays in the link fragment. The pairing service receives only the invitation ID and encrypted key envelope.</div>
           </div>
@@ -170,6 +171,7 @@
     createPrivateSpaceInvite,
     redeemPrivateSpaceInvite,
     listPrivateSpaces,
+    revokePrivateSpaceInvite,
     addPrivateSpaceRecord,
     listPrivateSpaceRecords,
     uploadPrivateSpacePhoto,
@@ -210,6 +212,7 @@
   let inviteCaptureError = "";
   let photoObjectUrls = [];
   let recordsLoading = false;
+  let ownedPendingPairId = null;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -303,6 +306,7 @@
 
   async function showPendingPair(pair) {
     activePair = null;
+    ownedPendingPairId = pair.pair_id;
     hideSpacePanels();
     $("pendingPair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
@@ -314,12 +318,13 @@
       } catch { $("inviteLink").value = ""; }
     } else {
       $("inviteLink").value = "";
-      setStatus("This invitation was created in another browser session. The private link cannot be recovered from the service. We will add secure invitation rotation next.");
+      setStatus("This invitation was created in another browser session. Its link cannot be recovered; cancel it and create a fresh invitation.");
     }
   }
 
   async function showActivePair(pair) {
     activePair = pair;
+    ownedPendingPairId = null;
     hideSpacePanels();
     $("activePair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
@@ -386,6 +391,7 @@
 
   function showNoPair() {
     activePair = null;
+    ownedPendingPairId = null;
     hideSpacePanels();
     $("noPair").classList.remove("hidden");
   }
@@ -630,6 +636,30 @@
       $("inviteLink").focus();
       $("inviteLink").select();
       setStatus("Select and copy the invitation link manually.");
+    }
+  });
+
+  $("revokeInvite").addEventListener("click", async () => {
+    const pairId = ownedPendingPairId;
+    if (!currentUser || !pairId) return;
+    if (!window.confirm("Cancel this one-time invitation? Anyone holding its link will no longer be able to join.")) return;
+    $("revokeInvite").disabled = true;
+    setStatus("Revoking the unused invitation…");
+    try {
+      await revokePrivateSpaceInvite(currentUser, pairId);
+      sessionStorage.removeItem("tw_invite_" + pairId);
+      sessionStorage.removeItem("tw_key_backup_" + pairId);
+      const { removePairSecret } = await import("./src/key-store.js");
+      await removePairSecret(pairId).catch(() => {});
+      $("backupNotice").replaceChildren();
+      $("inviteLink").value = "";
+      ownedPendingPairId = null;
+      setStatus("Invitation cancelled. You can now create a fresh private space.");
+      await refreshSpaces();
+    } catch (error) {
+      setStatus(error.message || "The invitation could not be cancelled.");
+    } finally {
+      $("revokeInvite").disabled = false;
     }
   });
 
