@@ -244,6 +244,65 @@ async function pairMembership(env, pairId, uid) {
     AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
 }
 
+
+function validateMediaEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{22,1400000}$/.test(value.ciphertext);
+}
+
+async function pairMedia(request, env, uid, pairId, mediaId = null) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (!mediaId && request.method === "GET") {
+    const result = await env.DB.prepare(`SELECT media_id, author_uid, created_at, byte_length
+      FROM media WHERE pair_id = ? ORDER BY created_at DESC, media_id DESC LIMIT 40`).bind(pairId).all();
+    return json({ photos: result.results || [] }, 200, request.headers.get("origin") || "");
+  }
+
+  if (!mediaId && request.method === "POST") {
+    const body = await readJson(request, 1_500_000);
+    if (!validateMediaEnvelope(body)) {
+      return json({ error: "Invalid or oversized encrypted photo. Choose a smaller image." }, 400, request.headers.get("origin") || "");
+    }
+    const mediaIdNew = crypto.randomUUID();
+    const createdAt = Date.now();
+    const byteLength = Math.floor(body.ciphertext.length * 3 / 4);
+    await env.DB.prepare(`INSERT INTO media (media_id, pair_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at)
+      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+      .bind(mediaIdNew, pairId, uid, body.salt, body.iv, body.ciphertext, byteLength, createdAt).run();
+    return json({ mediaId: mediaIdNew, authorUid: uid, byteLength, createdAt }, 201, request.headers.get("origin") || "");
+  }
+
+  if (!mediaId || !UUID_RE.test(mediaId)) {
+    return json({ error: "Invalid photo ID" }, 400, request.headers.get("origin") || "");
+  }
+
+  if (request.method === "GET") {
+    const item = await env.DB.prepare(`SELECT media_id, version, salt, iv, ciphertext, byte_length, created_at
+      FROM media WHERE pair_id = ? AND media_id = ? LIMIT 1`).bind(pairId, mediaId).first();
+    if (!item) return json({ error: "Photo not found" }, 404, request.headers.get("origin") || "");
+    return json({ photo: item }, 200, request.headers.get("origin") || "");
+  }
+
+  if (request.method === "DELETE") {
+    const deleted = await env.DB.prepare(`DELETE FROM media
+      WHERE pair_id = ? AND media_id = ? AND author_uid = ?`).bind(pairId, mediaId, uid).run();
+    if ((deleted.meta?.changes || 0) !== 1) {
+      return json({ error: "Photo not found or only its uploader can delete it" }, 404, request.headers.get("origin") || "");
+    }
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
+  return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
+}
+
 async function pairEntries(request, env, uid, pairId) {
   if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
   const member = await pairMembership(env, pairId, uid);
