@@ -1,5 +1,5 @@
 import { generatePairSecret, encryptJson, decryptJson } from "./crypto.js";
-import { generateInviteToken, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
+import { generateInviteToken, generateInviteId, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey } from "./key-store.js";
 import { validatePrivatePayload } from "./record-validation.js";
 
@@ -28,15 +28,16 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   const pairId = crypto.randomUUID();
   const pairSecret = generatePairSecret();
   const inviteToken = generateInviteToken();
+  const inviteId = generateInviteId();
   const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
   await storePairSecret(pairId, pairSecret);
   try {
     const result = await apiRequest(user, "/v1/invitations", {
       method: "POST",
-      body: { pairId, inviteToken, keyEnvelope }
+      body: { pairId, inviteId, keyEnvelope }
     });
     const inviteUrl = new URL(pageUrl);
-    inviteUrl.hash = new URLSearchParams({ invite: inviteToken }).toString();
+    inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
     return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt };
   } catch (error) {
     // Remove a local key if server-side invitation creation did not complete.
@@ -46,10 +47,10 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   }
 }
 
-export async function redeemPrivateSpaceInvite(user, inviteToken) {
+export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken) {
   const result = await apiRequest(user, "/v1/invitations/redeem", {
     method: "POST",
-    body: { inviteToken }
+    body: { inviteId }
   });
   const pairSecret = await decryptPairSecretFromInvite(result.keyEnvelope, inviteToken, result.pairId);
   await storePairSecret(result.pairId, pairSecret);
@@ -95,10 +96,14 @@ export async function listPrivateSpaceRecords(user, pairId) {
 export function takeInviteTokenFromUrl(urlString = globalThis.location?.href) {
   const url = new URL(urlString);
   const params = new URLSearchParams(url.hash.replace(/^#/, ""));
-  const token = params.get("invite");
-  if (!token) return null;
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error("This invitation link is invalid.");
+  const inviteId = params.get("invite");
+  const inviteToken = params.get("secret");
+  if (!inviteId && !inviteToken) return null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(inviteId || "") ||
+      !/^[A-Za-z0-9_-]{43}$/.test(inviteToken || "")) {
+    throw new Error("This invitation link is invalid.");
+  }
   url.hash = "";
   globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
-  return token;
+  return { inviteId, inviteToken };
 }
