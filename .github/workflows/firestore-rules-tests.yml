@@ -5,7 +5,8 @@ on:
     paths:
       - "firestore.rules"
       - "storage.rules"
-      - "tests/**"\n      - "workers/**"
+      - "tests/**"
+      - "workers/**"
       - "worker/**"
       - "src/**"
       - "firebase.json"
@@ -26,5 +27,5 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npm run test:rules
-      - run: npm run test:storage\n      - run: npm run test:worker
+      - run: npm run test:storage
       - run: npm run test:worker
