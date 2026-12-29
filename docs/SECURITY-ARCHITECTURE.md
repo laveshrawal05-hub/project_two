@@ -1,47 +1,40 @@
-# Project Two — security architecture (reviewed foundation)
+# Project Two — security architecture
 
 ## Product promise
-The product should feel simple: sign in, create a private pair, invite one person, and write memories. Security complexity stays behind the scenes. A pair has exactly two distinct participants. Diary text, chat messages, and private photos must be encrypted on the participant's device before upload. Firebase stores ciphertext and limited operational metadata; it must never receive the pair secret or plaintext private content.
 
-## Implemented foundation
-- Firebase Authentication uses Google sign-in.
-- The browser crypto helper provides AES-256-GCM encryption for JSON records. It uses a random 256-bit pair secret, HKDF-SHA-256 key derivation, and a fresh salt/IV per record.
-- Firestore rules restrict reads to active pair members and enforce a strict encrypted-entry envelope.
-- Pair creation and invitation redemption are deliberately denied to clients until a trusted backend can validate and consume one-time invitations atomically.
-- Storage rules restrict active-pair access and enforce size/content-type guardrails. These checks do not prove uploaded bytes are encrypted.
-- Automated tests cover core Firestore and Storage access rules plus cryptographic round trips, wrong keys/context, and tampering. The new Storage Emulator suite is awaiting its first CI result.
+A private shared space for exactly two authenticated participants. Diary text, chat messages and private media must be encrypted on a participant's device before leaving that device. The service operator may manage accounts, infrastructure and ciphertext, but must not be able to decrypt private content.
 
-## Not implemented yet
-The website still stores diary entries in this browser's localStorage. It is not shared, cloud-synced, or end-to-end encrypted. The crypto helper is not connected to the diary form. Invitation UI, backend redemption, pair-secret transfer, encrypted photo handling, chat, and key recovery/export are not implemented. Do not store sensitive memories in this prototype.
+## Current implementation
 
-## Simple invitation experience
-1. Person A taps Create private space.
-2. The backend creates a one-time invite with a short expiry and random secret.
-3. Person A shares a QR code or private link.
-4. Person B signs in and accepts. The backend validates and consumes the invite atomically, rejects expired/replayed invites, and binds one distinct second account.
-5. The pair secret transfers end-to-end (prefer QR/local transfer) and is confirmed on both devices. It is never sent to Firebase.
+- Google sign-in remains Firebase Authentication.
+- A Cloudflare Worker verifies Firebase ID-token signatures and checks issuer, audience, expiry and user subject against project `project-two-904b3`.
+- Cloudflare D1 database `project-two-core` stores pair membership metadata, one-time invitation records, rate-limit counters and encrypted record envelopes. The database was created in APAC.
+- Invitations expire after 24 hours and are single-use. The Worker hashes the public invitation ID, atomically activates a pair for one distinct second Firebase UID, and applies per-user creation/redemption limits.
+- The invitation URL contains a public random ID and a separate random 256-bit secret in the URL fragment. The public ID is sent to the Worker; the fragment secret is never sent to the Worker. The pair secret is wrapped on the creator's device with HKDF-SHA-256 and AES-256-GCM using the fragment secret. Only the encrypted envelope is stored server-side.
+- Pair secrets are imported as non-extractable HKDF CryptoKeys and persisted in browser IndexedDB. The raw pair secret is not persisted as a string.
+- Shared diary/chat record helpers encrypt JSON client-side with AES-256-GCM, fresh salt/IV, and pair-scoped authenticated additional data. D1 records contain only the encrypted envelope, author UID and timestamp.
+- Input validation rejects unknown payload fields, empty values and oversized fields.
+- GitHub Actions runs Firestore/Storage baseline tests, cryptographic tests, invitation-key tests, and Firebase ID-token verification tests.
 
-The backend stores only a hash of the invite secret, enforces expiry/revocation and rate limits, and never logs the raw token. Ordinary users should never need Firebase Console or command-line steps.
+## Important remaining work
 
-## Key safety and recovery
-The pair secret is generated locally and never stored in Firebase, analytics, logs, or telemetry. If it is lost without a secure recovery copy, old content cannot be decrypted. Recovery must be explicit and must not create an administrator backdoor. A simple encrypted export/recovery flow is required before launch.
+- The invitation and encrypted-record API client is implemented, but the current page UI still needs to be connected to it.
+- Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
+- Chat UI, encrypted photo handling, encrypted key backup/recovery, account export and deletion are not yet complete.
+- The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
+- The initial Worker endpoint is `https://project-two-api.twoworlds.workers.dev`. Confirm its health from a browser and perform authenticated integration tests before relying on it.
 
-## Data model
-- pairs/{pairId}: owner UID, partner UID, status, creation timestamp; writable only by trusted backend.
-- pairs/{pairId}/entries/{entryId}: version, salt, IV, ciphertext, author UID, server timestamp.
-- pairs/{pairId}/media/{mediaId}: encrypted binary object in Storage; metadata must not contain private plaintext.
+## Threat model and boundaries
 
-## Deployment and verification
-- Firebase project ID: project-two-904b3. User confirmed Firestore database creation; exact region not independently verified.
-- Rules are separate from GitHub Pages deployment. Deploy only after Emulator tests and review pass.
-- Never commit service-account keys, API secrets, or pair secrets.
-- GitHub Actions Emulator tests are a baseline, not an independent security audit. The Storage Emulator suite is newly added and must pass CI; the production invitation backend still needs its own adversarial tests.
+- Firebase ID tokens authenticate users; client-supplied UIDs are never trusted.
+- Pair creation and membership changes are performed only by the Worker.
+- A pair can become active only when a different authenticated UID redeems a valid, unexpired invitation.
+- The Worker stores the hash of the invitation ID, not its raw value. The separate key-wrapping secret is held only in the invitation URL fragment and is not transmitted to the Worker.
+- The Worker never decrypts pair keys or private records. It stores encrypted envelopes and operational metadata only.
+- A user who receives the complete invitation link can join the pair. Share it only with the intended person.
+- Browser-origin compromise, malicious extensions, device malware, or a compromised participant device can expose content while it is being read. Non-extractable IndexedDB keys reduce casual key extraction but do not make a compromised browser safe.
+- Loss of both device keys and a recovery copy means the content cannot be decrypted. Recovery must not create an administrator backdoor.
 
-## Four review lenses
-1. Product simplicity: users see sign-in, create, invite, write, view.
-2. Access control: only two distinct authenticated accounts can access an active pair; membership is server-managed and immutable from clients.
-3. Cryptography: encrypt before cloud write; keys stay client-side; no plaintext fallback for shared data.
-4. Operations and recovery: test expiry/replay, account loss, export/import, deletion, backups, and rate limits before launch.
+## Launch gates
 
-## Launch gate
-Do not describe the product as shared-private or end-to-end encrypted until invitation redemption, key transfer/recovery, encryption integration for every content path, Firestore and Storage tests, and two-account adversarial tests pass.
+Do not describe the product as production-ready or fully end-to-end encrypted until the UI is connected, the Worker is health-checked, two-account pairing and replay/expiry attacks are exercised against the deployed service, all private content paths use client-side encryption, and recovery/deletion/export have been tested.
