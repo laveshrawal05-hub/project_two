@@ -18,7 +18,7 @@ test("wrong pair ID and modified ciphertext fail authentication", async () => {
   const secret = generatePairSecret();
   const encrypted = await encryptJson({ body: "private" }, secret, "pair-123");
   await assert.rejects(decryptJson(encrypted, secret, "another-pair"));
-  const tampered = { ...encrypted, ciphertext: encrypted.ciphertext.slice(0, -1) + (encrypted.ciphertext.endsWith("A") ? "B" : "A") };
+  const tampered = { ...encrypted, ciphertext: (encrypted.ciphertext.startsWith("A") ? "B" : "A") + encrypted.ciphertext.slice(1) };
   await assert.rejects(decryptJson(tampered, secret, "pair-123"));
 });
 test("invalid or low-entropy pair secrets are rejected", async () => {
