@@ -6,6 +6,8 @@ on:
       - "firestore.rules"
       - "storage.rules"
       - "tests/**"
+      - "worker/**"
+      - "src/**"
       - "firebase.json"
       - "package.json"
       - ".github/workflows/firestore-rules-tests.yml"
@@ -25,3 +27,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run test:rules
       - run: npm run test:storage
+      - run: npm run test:worker
