@@ -24,3 +24,12 @@ test("wrong pair ID and modified ciphertext fail authentication", async () => {
 test("invalid or low-entropy pair secrets are rejected", async () => {
   await assert.rejects(encryptJson({ body: "x" }, "password123", "pair-123"));
 });
+
+test("non-extractable HKDF CryptoKey can encrypt and decrypt JSON", async () => {
+  const secret = generatePairSecret();
+  const raw = Buffer.from(secret.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  const key = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveKey"]);
+  assert.equal(key.extractable, false);
+  const encrypted = await encryptJson({ body: "stored as CryptoKey" }, key, "pair-crypto-key");
+  assert.deepEqual(await decryptJson(encrypted, key, "pair-crypto-key"), { body: "stored as CryptoKey" });
+});
