@@ -4,14 +4,18 @@ import { webcrypto } from "node:crypto";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import {
   generateInviteToken,
+  generateInviteId,
   encryptPairSecretForInvite,
   decryptPairSecretFromInvite
 } from "../src/invitations.js";
 import { generatePairSecret } from "../src/crypto.js";
 
-test("invite tokens are 256-bit random bearer secrets", () => {
-  const token = generateInviteToken();
-  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+test("invite secret and public invitation ID are independent 256-bit values", () => {
+  const secret = generateInviteToken();
+  const id = generateInviteId();
+  assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(id, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(secret, id);
 });
 
 test("pair secret can be transferred only with the invite token and correct pair context", async () => {
