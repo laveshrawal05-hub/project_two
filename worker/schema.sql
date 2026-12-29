@@ -44,6 +44,20 @@ CREATE INDEX IF NOT EXISTS idx_pairs_owner ON pairs(owner_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pairs_partner ON pairs(partner_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_entries_pair_created ON entries(pair_id, created_at, entry_id);
 
+CREATE TABLE IF NOT EXISTS media (
+  media_id TEXT PRIMARY KEY,
+  pair_id TEXT NOT NULL REFERENCES pairs(pair_id),
+  author_uid TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version = 1),
+  salt TEXT NOT NULL CHECK (length(salt) = 22),
+  iv TEXT NOT NULL CHECK (length(iv) = 16),
+  ciphertext TEXT NOT NULL CHECK (length(ciphertext) BETWEEN 22 AND 1400000),
+  byte_length INTEGER NOT NULL CHECK (byte_length BETWEEN 1 AND 1050000),
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_media_pair_created ON media(pair_id, created_at DESC, media_id);
+
 CREATE TABLE IF NOT EXISTS rate_limits (
   uid TEXT NOT NULL,
   action TEXT NOT NULL,
