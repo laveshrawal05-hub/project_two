@@ -157,3 +157,7 @@ export async function deletePrivateSpaceRecord(user, pairId, entryId) {
     "/v1/pairs/" + encodeURIComponent(pairId) + "/entries/" + encodeURIComponent(entryId),
     { method: "DELETE" });
 }
+
+export async function exportPrivateSpaceArchive(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/export");
+}
