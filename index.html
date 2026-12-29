@@ -19,6 +19,27 @@
     #userEmail{font-size:12px;color:#866d7a;overflow-wrap:anywhere}
     .local-note{margin:0 0 18px;padding:10px 12px;border-radius:11px;background:#fff6f8;color:#896f7c;font-size:11px;line-height:1.6;text-align:left}
     .entry{padding:14px;border:1px solid var(--line);border-radius:13px;text-align:left;background:#fff}.entry strong{font-family:Georgia,serif;font-size:17px}.entry small{display:block;color:var(--muted);margin-top:5px}.empty{padding:20px;border:1px dashed #e8c5d2;border-radius:14px;color:var(--muted);font-size:13px}.foot{text-align:center;color:#b39aa6;font-size:11px;padding:0 0 22px}.toast{font-size:12px;color:var(--rose);min-height:18px;margin-top:10px}
+
+    .space-box{margin:18px 0 12px;text-align:left}
+    .space-panel{padding:16px;border:1px solid var(--line);border-radius:16px;background:#fffdfd;margin-top:12px}
+    .space-panel p{font-size:12px;line-height:1.65;color:var(--muted)}
+    .action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .secondary{border:1px solid var(--line);background:#fff;color:var(--rose);border-radius:11px;padding:11px 14px;font-weight:700;font-size:12px}
+    .secondary:disabled,.primary:disabled{opacity:.55;cursor:wait}
+    .link-input{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff8fa;color:#7a5868;font-size:11px}
+    .space-state{font-size:12px;color:var(--rose);line-height:1.6;min-height:18px}
+    .record-tabs{display:flex;gap:7px;padding:4px;background:#fff1f5;border-radius:12px;margin:14px 0}
+    .record-tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;color:#9a7b89;font-weight:700;font-size:12px}
+    .record-tabs button.active{background:#fff;color:var(--rose);box-shadow:0 3px 12px #8c496012}
+    .record-list{display:grid;gap:9px;margin:14px 0}
+    .record-card{padding:13px;border:1px solid var(--line);border-radius:13px;background:#fff}
+    .record-card strong{font:17px Georgia,serif}
+    .record-card p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#725968;line-height:1.6;margin:8px 0 2px}
+    .record-card small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+    .space-topline{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .space-topline strong{font:20px Georgia,serif}
+    .key-note{padding:10px 12px;border-radius:10px;background:#fff6f8;color:#896f7c;font-size:11px;line-height:1.6;margin:12px 0}
+
     @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
     .google{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;color:#493743;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}.google:disabled{opacity:.6;cursor:wait}.google img{width:19px;height:19px}
   </style>
@@ -52,14 +73,43 @@
           </div>
         </div>
         <h2 id="hello">Your little universe</h2>
-        <p class="sub">A memory doesn't have to be grand to be worth keeping.</p>
-        <p class="local-note">Prototype mode: memories are saved in this browser only. They are not synced or shared with another person yet.</p>
-        <form id="entryForm">
-          <label class="field"><span>Memory title</span><input id="entryTitle" placeholder="The day we..." required></label>
-          <label class="field"><span>Your memory</span><textarea id="entryText" rows="3" placeholder="Write it down, before the little details fade..." required></textarea></label>
-          <button class="primary" type="submit">Save this memory ♡</button><div class="toast" id="entryMessage"></div>
-        </form>
-        <div class="diary-list" id="entries"></div>
+        <p class="sub">A private space for the moments that matter.</p>
+        <div class="space-box">
+          <div id="appStatus" class="space-state" role="status"></div>
+          <div id="noPair" class="space-panel hidden">
+            <strong>Start your private space</strong>
+            <p>Create a secure space and invite exactly one person. Your shared key is generated on this device.</p>
+            <button class="primary" id="createSpace" type="button">Create private space ♡</button>
+          </div>
+          <div id="pendingPair" class="space-panel hidden">
+            <div class="space-topline"><strong>Waiting for your person</strong><span>♡</span></div>
+            <p>Share this one-time invitation link privately. It expires after 24 hours and can be used by one other Google account.</p>
+            <input id="inviteLink" class="link-input" type="text" readonly aria-label="Private invitation link">
+            <div class="action-row">
+              <button class="secondary" id="copyInvite" type="button">Copy invitation</button>
+              <button class="secondary" id="refreshSpaces" type="button">Check connection</button>
+            </div>
+            <div class="key-note">The invitation secret stays in the link fragment. The pairing service receives only the invitation ID and encrypted key envelope.</div>
+          </div>
+          <div id="activePair" class="space-panel hidden">
+            <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
+            <p id="pairSummary">Connected for two.</p>
+            <div class="record-tabs">
+              <button id="diaryTab" class="active" type="button">Our diary</button>
+              <button id="chatTab" type="button">Private chat</button>
+            </div>
+            <form id="recordForm">
+              <label id="titleField" class="field"><span>Memory title</span><input id="recordTitle" maxlength="200" placeholder="The day we..." required></label>
+              <label class="field"><span id="bodyLabel">Your memory</span><textarea id="recordBody" rows="4" maxlength="20000" placeholder="Write it down, before the little details fade..." required></textarea></label>
+              <button class="primary" id="saveRecord" type="submit">Save this memory ♡</button>
+            </form>
+            <div class="action-row">
+              <button class="secondary" id="refreshRecords" type="button">Refresh memories</button>
+            </div>
+            <div class="record-list" id="records"></div>
+            <div class="key-note">Private text is encrypted in this browser before it is sent to the service. Keep your devices and browser accounts secure.</div>
+          </div>
+        </div>
         <button class="switch" id="logout" type="button">Log out</button>
       </div>
     </section>
@@ -69,9 +119,17 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    createPrivateSpaceInvite,
+    redeemPrivateSpaceInvite,
+    listPrivateSpaces,
+    addPrivateSpaceRecord,
+    listPrivateSpaceRecords,
+    takeInviteTokenFromUrl
+  } from "./src/api-client.js";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyBxKMaBfv4_yGKV9SV9ifkdKsTggFykhN4",
+    apiKey: "AIzaSyBxKMaBfv4_yGKV9SV9ifkdKsTggFykN4",
     authDomain: "project-two-904b3.firebaseapp.com",
     projectId: "project-two-904b3",
     storageBucket: "project-two-904b3.firebasestorage.app",
@@ -86,24 +144,28 @@
   provider.setCustomParameters({ prompt: "select_account" });
   const $ = id => document.getElementById(id);
   let currentUser = null;
+  let activePair = null;
+  let activeTab = "diary";
 
-  function showMessage(message) { $("authMessage").textContent = message || ""; }
   function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[char]));
   }
-  function storageKey(uid) { return "tw_entries_" + uid; }
-  function readEntries(uid) {
-    try { const stored = JSON.parse(localStorage.getItem(storageKey(uid)) || "[]"); return Array.isArray(stored) ? stored : []; }
-    catch { return []; }
+  function setStatus(message) { $("appStatus").textContent = message || ""; }
+  function hideSpacePanels() {
+    ["noPair", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
   }
-  function renderEntries() {
-    const items = readEntries(currentUser.uid);
-    $("entries").innerHTML = items.length
-      ? items.slice().reverse().map(item => '<div class="entry"><strong>' + escapeHtml(item.title) + '</strong><small>' + new Date(item.date).toLocaleDateString() + '</small><p>' + escapeHtml(item.body) + '</p></div>').join("")
-      : '<div class="empty">Your first memory will live here. ♡</div>';
+  function showSignedOut() {
+    currentUser = null;
+    activePair = null;
+    $("diary").classList.remove("show");
+    $("auth").classList.remove("hidden");
+    $("userEmail").textContent = "";
+    $("userPhoto").removeAttribute("src");
+    $("userPhoto").classList.add("hidden");
   }
-  function showSignedInUser(user) {
-    currentUser = user;
+  function updateProfile(user) {
     $("auth").classList.add("hidden");
     $("diary").classList.add("show");
     $("hello").textContent = "Hello, " + (user.displayName || "friend");
@@ -115,20 +177,123 @@
       $("userPhoto").removeAttribute("src");
       $("userPhoto").classList.add("hidden");
     }
-    renderEntries();
   }
-  function showSignedOut() {
-    currentUser = null;
-    $("diary").classList.remove("show");
-    $("auth").classList.remove("hidden");
-    $("userEmail").textContent = "";
-    $("userPhoto").removeAttribute("src");
-    $("userPhoto").classList.add("hidden");
+
+  async function showPendingPair(pair) {
+    activePair = null;
+    hideSpacePanels();
+    $("pendingPair").classList.remove("hidden");
+    const stored = sessionStorage.getItem("tw_invite_" + pair.pair_id);
+    if (stored) {
+      try {
+        const invite = JSON.parse(stored);
+        $("inviteLink").value = invite.url || "";
+      } catch { $("inviteLink").value = ""; }
+    } else {
+      $("inviteLink").value = "";
+      setStatus("This invitation was created in another browser session. The private link cannot be recovered from the service. We will add secure invitation rotation next.");
+    }
+  }
+
+  async function showActivePair(pair) {
+    activePair = pair;
+    hideSpacePanels();
+    $("activePair").classList.remove("hidden");
+    const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
+    $("pairSummary").textContent = role + " Only the two members can access its encrypted records.";
+    await renderRecords();
+  }
+
+  function showNoPair() {
+    activePair = null;
+    hideSpacePanels();
+    $("noPair").classList.remove("hidden");
+  }
+
+  async function refreshSpaces() {
+    if (!currentUser) return;
+    setStatus("Checking your private spaces…");
+    try {
+      const spaces = await listPrivateSpaces(currentUser);
+      const active = spaces.find(pair => pair.status === "active");
+      if (active) {
+        setStatus("Your private space is connected.");
+        await showActivePair(active);
+        return;
+      }
+      const pending = spaces.find(pair => pair.status === "pending" && pair.owner_uid === currentUser.uid);
+      if (pending) {
+        await showPendingPair(pending);
+        if (!sessionStorage.getItem("tw_invite_" + pending.pair_id)) {
+          setStatus("An invitation is pending, but its original link is not available in this browser session.");
+        } else {
+          setStatus("Your invitation is ready to share.");
+        }
+        return;
+      }
+      setStatus("");
+      showNoPair();
+    } catch (error) {
+      setStatus(error.message || "Could not load your private spaces.");
+      showNoPair();
+    }
+  }
+
+  async function bootstrapForUser(user) {
+    currentUser = user;
+    updateProfile(user);
+    setStatus("Preparing your private space…");
+    try {
+      const invite = takeInviteTokenFromUrl();
+      if (invite) {
+        setStatus("Checking invitation and securely joining the space…");
+        await redeemPrivateSpaceInvite(user, invite.inviteId, invite.inviteToken);
+      }
+      await refreshSpaces();
+    } catch (error) {
+      setStatus(error.message || "The invitation could not be accepted.");
+      await refreshSpaces();
+    }
+  }
+
+  async function renderRecords() {
+    if (!currentUser || !activePair) return;
+    $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
+    try {
+      const items = await listPrivateSpaceRecords(currentUser, activePair.pair_id);
+      const filtered = items.filter(item => item.type === activeTab).slice().reverse();
+      $("records").innerHTML = filtered.length ? filtered.map(item => {
+        const title = activeTab === "diary" ? item.title : "A private message";
+        const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
+        return '<article class="record-card"><strong>' + escapeHtml(title) + '</strong><small>' +
+          escapeHtml(date) + '</small><p>' + escapeHtml(item.body) + '</p></article>';
+      }).join("") : '<div class="empty">' +
+        (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡") +
+        '</div>';
+    } catch (error) {
+      $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
+      setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
+    }
+  }
+
+  function setTab(tab) {
+    activeTab = tab;
+    $("diaryTab").classList.toggle("active", tab === "diary");
+    $("chatTab").classList.toggle("active", tab === "chat");
+    $("titleField").classList.toggle("hidden", tab !== "diary");
+    $("recordTitle").required = tab === "diary";
+    $("bodyLabel").textContent = tab === "diary" ? "Your memory" : "Your message";
+    $("recordBody").placeholder = tab === "diary"
+      ? "Write it down, before the little details fade..."
+      : "Write a private message...";
+    $("saveRecord").textContent = tab === "diary" ? "Save this memory ♡" : "Send privately ♡";
+    $("recordForm").reset();
+    renderRecords();
   }
 
   $("googleLogin").addEventListener("click", async () => {
     $("googleLogin").disabled = true;
-    showMessage("Connecting to Google…");
+    $("authMessage").textContent = "Connecting to Google…";
     try {
       await signInWithPopup(auth, provider);
     } catch (error) {
@@ -136,36 +301,84 @@
         try { await signInWithRedirect(auth, provider); return; }
         catch (redirectError) { error = redirectError; }
       }
-      console.error("Google sign-in error:", error);
-      showMessage(error.code === "auth/unauthorized-domain"
-        ? "This website domain is not authorized in Firebase yet. Add laveshrawal05-hub.github.io in Authentication → Settings → Authorized domains."
-        : (error.message || "Google sign-in failed. Please try again."));
+      $("authMessage").textContent = error.code === "auth/unauthorized-domain"
+        ? "This website domain is not authorized in Firebase Authentication."
+        : (error.message || "Google sign-in failed. Please try again.");
       $("googleLogin").disabled = false;
     }
   });
 
-  $("entryForm").addEventListener("submit", event => {
-    event.preventDefault();
+  $("createSpace").addEventListener("click", async () => {
     if (!currentUser) return;
-    const items = readEntries(currentUser.uid);
-    items.push({ title: $("entryTitle").value.trim(), body: $("entryText").value.trim(), date: new Date().toISOString() });
-    localStorage.setItem(storageKey(currentUser.uid), JSON.stringify(items));
-    $("entryForm").reset();
-    $("entryMessage").textContent = "Saved on this device for this Google account. Cloud sync will be added next. ♡";
-    renderEntries();
+    $("createSpace").disabled = true;
+    setStatus("Creating your encrypted invitation…");
+    try {
+      const invite = await createPrivateSpaceInvite(currentUser);
+      sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
+        url: invite.inviteUrl,
+        expiresAt: invite.expiresAt
+      }));
+      const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
+      await showPendingPair(pair);
+      $("inviteLink").value = invite.inviteUrl;
+      setStatus("Invitation created. Share the link privately with one person.");
+    } catch (error) {
+      setStatus(error.message || "Could not create the invitation.");
+    } finally {
+      $("createSpace").disabled = false;
+    }
+  });
+
+  $("copyInvite").addEventListener("click", async () => {
+    const value = $("inviteLink").value;
+    if (!value) return setStatus("The invitation link is not available in this browser session.");
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus("Invitation link copied. Share it only with the intended person.");
+    } catch {
+      $("inviteLink").focus();
+      $("inviteLink").select();
+      setStatus("Select and copy the invitation link manually.");
+    }
+  });
+
+  $("refreshSpaces").addEventListener("click", refreshSpaces);
+  $("refreshRecords").addEventListener("click", renderRecords);
+  $("diaryTab").addEventListener("click", () => setTab("diary"));
+  $("chatTab").addEventListener("click", () => setTab("chat"));
+
+  $("recordForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!currentUser || !activePair) return;
+    const body = $("recordBody").value.trim();
+    const payload = activeTab === "diary"
+      ? { title: $("recordTitle").value.trim(), body }
+      : { body };
+    $("saveRecord").disabled = true;
+    setStatus("Encrypting on this device and saving…");
+    try {
+      await addPrivateSpaceRecord(currentUser, activePair.pair_id, activeTab, payload);
+      $("recordForm").reset();
+      setStatus(activeTab === "diary" ? "Your memory was encrypted and saved. ♡" : "Your message was encrypted and sent. ♡");
+      await renderRecords();
+    } catch (error) {
+      setStatus(error.message || "The encrypted record could not be saved.");
+    } finally {
+      $("saveRecord").disabled = false;
+    }
   });
 
   $("logout").addEventListener("click", async () => {
-    try { await signOut(auth); $("entryMessage").textContent = ""; }
-    catch (error) { $("entryMessage").textContent = error.message || "Could not sign out."; }
+    try { await signOut(auth); }
+    catch (error) { setStatus(error.message || "Could not sign out."); }
   });
 
   getRedirectResult(auth).catch(error => {
-    console.error("Google redirect sign-in error:", error);
-    showMessage(error.message || "Google sign-in could not be completed.");
+    $("authMessage").textContent = error.message || "Google redirect sign-in could not be completed.";
+    $("googleLogin").disabled = false;
   });
   onAuthStateChanged(auth, user => {
-    if (user) showSignedInUser(user);
+    if (user) bootstrapForUser(user);
     else showSignedOut();
   });
 </script>
