@@ -83,6 +83,14 @@
           <div id="appStatus" class="space-state" role="status"></div>
           <div id="backupNotice" class="space-state" role="status"></div>
           <div id="exportNotice" class="space-state" role="status"></div>
+          <div id="acceptInvitePanel" class="space-panel hidden">
+            <strong>You have a private invitation ♡</strong>
+            <p>Choose a recovery passphrase for this shared space. Use at least 12 characters and keep it separate from the downloaded recovery file.</p>
+            <label class="field"><span>Recovery passphrase</span><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+            <label class="field"><span>Confirm recovery passphrase</span><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+            <button class="primary" id="acceptInvite" type="button">Accept invitation securely ♡</button>
+            <p class="key-note">The invitation is one-time. Your passphrase encrypts a recovery file on this device; it is never sent to the service.</p>
+          </div>
           <div id="noPair" class="space-panel hidden">
             <strong>Start your private space</strong>
             <p>Create a secure space and invite exactly one person. Your shared key is generated on this device.</p>
@@ -244,7 +252,7 @@
     if (saved) offerKeyBackup(pairId, saved);
   }
   function hideSpacePanels() {
-    ["noPair", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
+    ["noPair", "acceptInvitePanel", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
   }
   function showSignedOut() {
     currentUser = null;
@@ -395,8 +403,10 @@
       if (inviteCaptureError) throw new Error(inviteCaptureError);
       const invite = pendingInvite;
       if (invite) {
-        setStatus("Checking invitation and securely joining the space…");
-        await redeemPrivateSpaceInvite(user, invite.inviteId, invite.inviteToken);
+        hideSpacePanels();
+        $("acceptInvitePanel").classList.remove("hidden");
+        setStatus("Invitation found. Choose a recovery passphrase to securely join.");
+        return;
       }
       await refreshSpaces();
     } catch (error) {
@@ -528,6 +538,38 @@
         ? "This website domain is not authorized in Firebase Authentication."
         : (error.message || "Google sign-in failed. Please try again.");
       $("googleLogin").disabled = false;
+    }
+  });
+
+  $("acceptInvite").addEventListener("click", async () => {
+    if (!currentUser || !pendingInvite) return;
+    const passphrase = $("inviteRecoveryPassphrase").value;
+    const confirmation = $("inviteRecoveryConfirm").value;
+    if (passphrase.length < 12 || passphrase.length > 256) {
+      setStatus("Use a recovery passphrase between 12 and 256 characters.");
+      return;
+    }
+    if (passphrase !== confirmation) {
+      setStatus("The recovery passphrases do not match.");
+      return;
+    }
+    $("acceptInvite").disabled = true;
+    setStatus("Verifying invitation and preparing your encrypted recovery file…");
+    try {
+      const joined = await redeemPrivateSpaceInvite(
+        currentUser, pendingInvite.inviteId, pendingInvite.inviteToken, passphrase
+      );
+      $("inviteRecoveryPassphrase").value = "";
+      $("inviteRecoveryConfirm").value = "";
+      offerKeyBackup(joined.pairId, joined.keyBackup);
+      sessionStorage.removeItem("tw_pending_invite");
+      pendingInvite = null;
+      setStatus("Invitation accepted. Download and safely store your encrypted key backup. ♡");
+      await refreshSpaces();
+    } catch (error) {
+      setStatus(error.message || "The invitation could not be accepted. The link remains available for retry.");
+    } finally {
+      $("acceptInvite").disabled = false;
     }
   });
 
