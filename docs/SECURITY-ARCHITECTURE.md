@@ -15,6 +15,7 @@ A private shared space for exactly two authenticated participants. Diary text, c
 - Shared diary/chat record helpers encrypt JSON client-side with AES-256-GCM, fresh salt/IV, and pair-scoped authenticated additional data. D1 records contain only the encrypted envelope, author UID and timestamp.
 - Photos are resized/compressed to JPEG on the device, then encrypted as binary with AES-256-GCM before upload. D1 stores only the ciphertext envelope and operational metadata. The starter path caps compressed images at about 1 MB to stay below D1's 2 MB row/string limit; this is not a substitute for an object-storage service at larger scale.
 - Pair creation and invitation acceptance require a 12+ character recovery passphrase. The pair secret is exported in a separate JSON backup encrypted client-side with PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM. The backup file and passphrase must be kept separately. The service cannot reconstruct the key.
+- Users can delete their own diary/chat records and their own photos. A member-only export endpoint provides an encrypted snapshot of the most recent 200 text records and 15 photos; it contains ciphertext only and reports when older content was not included.
 - Input validation rejects unknown payload fields, empty values and oversized fields.
 - GitHub Actions runs Firestore/Storage baseline tests, cryptographic tests, invitation-key tests, and Firebase ID-token verification tests.
 
@@ -23,7 +24,7 @@ A private shared space for exactly two authenticated participants. Diary text, c
 - The page UI now uses the Worker API for pair invitations, shared diary records, private chat and encrypted photos. Text records refresh periodically while the page is visible. The browser can restore the pair key from its encrypted recovery file.
 - The implementation branch and Cloudflare backend have been provisioned, but the latest Worker deployment and deployed end-to-end two-account flow still need verification.
 - Cross-account live testing with two real Google accounts is still required, including invitation replay, expiry, same-account redemption, and unrelated-user access.
-- Account-wide export/deletion, invite revocation/rotation, and browser/device adversarial testing are not yet complete. Photo storage is intentionally capped for the free D1 starter architecture.
+- Complete paginated export, account-wide deletion, mutual-confirmation deletion of the whole shared space, invite revocation/rotation, and browser/device adversarial testing are not yet complete. Photo storage is intentionally capped for the free D1 starter architecture.
 - The existing Firestore and Firebase Storage rules remain a tested baseline; the new pairing/content path uses the Cloudflare Worker and D1 service. Do not assume the Firebase rules are managing D1 access.
 - The initial Worker endpoint is `https://project-two-api.twoworlds.workers.dev`. Confirm its health from a browser and perform authenticated integration tests before relying on it.
 
