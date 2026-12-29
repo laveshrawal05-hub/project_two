@@ -155,9 +155,12 @@ async function createInvitation(request, env, uid) {
   const body = await readJson(request);
   const pairId = body?.pairId;
   const inviteId = body?.inviteId;
+  const inviteProofHash = body?.inviteProofHash;
   const keyEnvelope = body?.keyEnvelope;
-  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") || !validateKeyEnvelope(keyEnvelope) ||
-      Object.keys(body).sort().join(",") !== "inviteId,keyEnvelope,pairId") {
+  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
+      !validateKeyEnvelope(keyEnvelope) ||
+      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId") {
     return json({ error: "Invalid invitation request" }, 400, request.headers.get("origin") || "");
   }
 
@@ -172,10 +175,10 @@ async function createInvitation(request, env, uid) {
       SELECT ?, ?, NULL, 'pending', ?, NULL
       WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
       .bind(pairId, uid, now, uid),
-    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope)
-      SELECT ?, ?, ?, ?, ?, ?
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
+      SELECT ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
-      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), pairId, uid)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, pairId, uid)
   ]);
   if ((results[1]?.meta?.changes || 0) !== 1) {
     return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
@@ -187,12 +190,16 @@ async function createInvitation(request, env, uid) {
 async function redeemInvitation(request, env, uid) {
   const body = await readJson(request, 4096);
   const inviteId = body?.inviteId;
-  if (!TOKEN_RE.test(inviteId || "") || Object.keys(body || {}).join(",") !== "inviteId") {
+  const inviteProof = body?.inviteProof;
+  if (!TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProof !== "string" || !/^[a-f0-9]{64}$/.test(inviteProof) ||
+      Object.keys(body || {}).sort().join(",") !== "inviteId,inviteProof") {
     return json({ error: "Invalid invitation" }, 400, request.headers.get("origin") || "");
   }
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const tokenHash = await sha256Hex(inviteId);
+  const inviteProofHash = await sha256Hex(inviteProof);
   const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
@@ -200,20 +207,20 @@ async function redeemInvitation(request, env, uid) {
       SET partner_uid = ?, status = 'active', activated_at = ?
       WHERE pair_id = (
         SELECT pair_id FROM invitations
-        WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
+        WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
       AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
-      .bind(uid, now, tokenHash, now, uid, uid, uid),
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, uid, uid),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
-      WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?
+      WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
       AND EXISTS (
         SELECT 1 FROM pairs
         WHERE pairs.pair_id = invitations.pair_id AND pairs.status = 'active' AND pairs.partner_uid = ?
       )
       RETURNING pair_id, owner_uid, key_envelope, expires_at`)
-      .bind(now, uid, tokenHash, now, uid)
+      .bind(now, uid, tokenHash, inviteProofHash, now, uid)
   ]);
   const rows = results[2]?.results || [];
   if (!rows.length) {
