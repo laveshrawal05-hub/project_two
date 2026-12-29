@@ -1,6 +1,7 @@
 const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const ALLOWED_ORIGINS = new Set([
   "https://laveshrawal05-hub.github.io",
+  "https://project-two-preview.pages.dev",
   "http://localhost:8000",
   "http://127.0.0.1:5500"
 ]);
