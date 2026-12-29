@@ -81,6 +81,7 @@
         <p class="sub">A private space for the moments that matter.</p>
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
+          <div id="backupNotice" class="space-state" role="status"></div>
           <div id="noPair" class="space-panel hidden">
             <strong>Start your private space</strong>
             <p>Create a secure space and invite exactly one person. Your shared key is generated on this device.</p>
@@ -143,7 +144,8 @@
     downloadPrivateSpacePhoto,
     deletePrivateSpacePhoto,
     restorePrivateSpaceKey,
-    takeInviteTokenFromUrl
+    takeInviteTokenFromUrl,
+    clearInviteTokenFromUrl
   } from "./src/api-client.js";
 
   const firebaseConfig = {
@@ -181,16 +183,23 @@
     return passphrase;
   }
 
-  function downloadKeyBackup(pairId, backupText) {
+  function offerKeyBackup(pairId, backupText) {
     const blob = new Blob([backupText], { type: "application/json" });
     const url = URL.createObjectURL(blob);
+    $("backupNotice").replaceChildren();
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    anchor.textContent = "Download encrypted key backup";
+    anchor.className = "secondary";
+    anchor.style.display = "inline-block";
+    anchor.style.textDecoration = "none";
+    anchor.style.margin = "8px 0";
+    $("backupNotice").append(anchor);
+    const note = document.createElement("span");
+    note.textContent = " Save the file and keep its passphrase separately.";
+    $("backupNotice").append(note);
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
   }
   function hideSpacePanels() {
     ["noPair", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
@@ -406,7 +415,7 @@
     try {
       const recoveryPassphrase = requestRecoveryPassphrase();
       const invite = await createPrivateSpaceInvite(currentUser, globalThis.location.href, recoveryPassphrase);
-      downloadKeyBackup(invite.pairId, invite.keyBackup);
+      offerKeyBackup(invite.pairId, invite.keyBackup);
       sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
         url: invite.inviteUrl,
         expiresAt: invite.expiresAt
