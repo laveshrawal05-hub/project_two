@@ -118,8 +118,8 @@
             <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase only they know. The service never receives that passphrase.</div>
           </div>
           <div id="noPair" class="space-panel hidden">
-            <h3 class="guide-heading">Start your private space</h3>
-            <p>Create one encrypted space for exactly two Google accounts. Your device creates the shared encryption key; the service stores encrypted content, not readable diary entries.</p>
+            <h3 class="guide-heading">You're the person sending the invitation ♡</h3>
+            <p>Choose just one of the two accounts to create the private space. Sign in with that account, create a recovery passphrase, then select <strong>Create private space &amp; generate invitation</strong>. The other person should not create a second space; they should open your link and join.</p>
             <ol class="guide-steps">
               <li><strong>Choose a recovery passphrase.</strong> It is separate from your Google password and protects your recovery backup.</li>
               <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
@@ -128,7 +128,7 @@
             <div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
             <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
-            <button class="primary" id="createSpace" type="button">Create private space ♡</button>
+            <button class="primary" id="createSpace" type="button">Create private space &amp; generate invitation ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
           <div id="pendingPair" class="space-panel hidden">
@@ -140,6 +140,10 @@
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
+            <div id="lostInviteNotice" class="guide-note hidden" role="status">
+              <strong>This invitation link is no longer saved on this device.</strong>
+              <p>For security, the service cannot reconstruct the one-time secret. Select “Cancel &amp; start over” below, then create a fresh invitation. Your old unused link will stop working.</p>
+            </div>
             <label class="field"><span>One-time invitation link</span><textarea id="inviteLink" class="link-input" rows="3" readonly spellcheck="false" autocomplete="off" aria-label="Private invitation link"></textarea></label>
             <p class="copy-help">On a phone, use Share or Copy. You can also select the full link and choose Copy from your device menu.</p>
             <div class="action-row">
@@ -245,6 +249,7 @@
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
   } from "./src/api-client.js";
+  import { storePendingInvite, getPendingInvite } from "./src/key-store.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCUnMy3CNnfH2QIlMIRxpZdzYlhQpiVDkY",
@@ -306,7 +311,9 @@
   }
 
   function offerKeyBackup(pairId, backupText) {
-    sessionStorage.setItem("tw_key_backup_" + pairId, backupText);
+    try { sessionStorage.setItem("tw_key_backup_" + pairId, backupText); } catch {
+      // The download link below still works when session storage is unavailable.
+    }
     const blob = new Blob([backupText], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     $("backupNotice").replaceChildren();
@@ -383,15 +390,39 @@
     hideSpacePanels();
     $("pendingPair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
-    const stored = sessionStorage.getItem("tw_invite_" + pair.pair_id);
-    if (stored) {
+
+    let invite = null;
+    try { invite = await getPendingInvite(pair.pair_id); } catch {
+      // Older links may still be available in this tab's session storage.
+    }
+    if (!invite) {
       try {
-        const invite = JSON.parse(stored);
-        $("inviteLink").value = invite.url || "";
-      } catch { $("inviteLink").value = ""; }
+        const stored = sessionStorage.getItem("tw_invite_" + pair.pair_id);
+        if (stored) {
+          const legacy = JSON.parse(stored);
+          if (legacy?.url && Number(legacy.expiresAt) > Date.now()) {
+            invite = { url: legacy.url, expiresAt: Number(legacy.expiresAt) };
+            await storePendingInvite(pair.pair_id, invite.url, invite.expiresAt).catch(() => {});
+          }
+        }
+      } catch {
+        // The persistent IndexedDB copy, when present, remains the source of truth.
+      }
+    }
+
+    if (invite?.url) {
+      $("inviteLink").value = invite.url;
+      $("lostInviteNotice").classList.add("hidden");
+      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
+      $("revokeInvite").textContent = "Cancel this invite";
+      setStatus("Your invitation is ready to share. It is saved on this device until it expires.");
     } else {
       $("inviteLink").value = "";
-      setStatus("This invitation was created in another browser session. Its link cannot be recovered; cancel it and create a fresh invitation.");
+      $("inviteLink").placeholder = "Link unavailable — cancel this invite and create a fresh one.";
+      $("lostInviteNotice").classList.remove("hidden");
+      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = true);
+      $("revokeInvite").textContent = "Cancel & start over";
+      setStatus("This unused invitation is still pending, but its one-time link is missing from this device. Cancel it and create a fresh invitation.");
     }
   }
 
@@ -706,14 +737,23 @@
       $("createRecoveryPassphrase").value = "";
       $("confirmCreateRecoveryPassphrase").value = "";
       offerKeyBackup(invite.pairId, invite.keyBackup);
-      sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
-        url: invite.inviteUrl,
-        expiresAt: invite.expiresAt
-      }));
+      try {
+        sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
+          url: invite.inviteUrl,
+          expiresAt: invite.expiresAt
+        }));
+      } catch {
+        // IndexedDB persistence below keeps the link available when possible.
+      }
+      await storePendingInvite(invite.pairId, invite.inviteUrl, invite.expiresAt).catch(() => {});
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
       await showPendingPair(pair);
+      // Keep the freshly returned link visible even if persistent storage is unavailable.
       $("inviteLink").value = invite.inviteUrl;
-      setStatus("Your private space is ready. First save your recovery backup, then share the invitation link.");
+      $("lostInviteNotice").classList.add("hidden");
+      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
+      $("revokeInvite").textContent = "Cancel this invite";
+      setStatus("Your private space is ready. Your invitation link is saved on this device for 24 hours. Share it privately.");
     } catch (error) {
       $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
       setStatus("");
