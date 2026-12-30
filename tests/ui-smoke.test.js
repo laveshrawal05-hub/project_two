@@ -83,7 +83,7 @@ test("the page's imported API surface exists and is callable", () => {
 test("recipients see invitation context before Google sign-in", () => {
   assert.match(html, /id="authInviteNotice"/);
   assert.match(html, /Invitation detected/);
-  assert.match(html, /Sign in with your own Google account/);
+  assert.match(html, /Sign in with your own account using Google or email/);
   assert.match(html, /id="inviteSignedInEmail"/);
   assert.match(html, /different from the account that created this invitation/);
 });
@@ -174,6 +174,7 @@ test("email account access supports sign-in, verified registration and password 
   }
   assert.ok(html.includes("createUserWithEmailAndPassword"));
   assert.ok(html.includes("signInWithEmailAndPassword"));
+  assert.ok(html.includes("Your private-space recovery passphrase is separate"));
   assert.ok(html.includes("sendEmailVerification"));
   assert.ok(html.includes("sendPasswordResetEmail"));
   assert.ok(html.includes("user.emailVerified"));
