@@ -800,32 +800,6 @@
     return true;
   }
 
-  function legacyCopyInvitationLink(value) {
-    // Run this synchronously inside the click handler so the browser's user
-    // activation is still available when the modern Clipboard API is denied.
-    const temporaryField = document.createElement("textarea");
-    temporaryField.value = value;
-    temporaryField.setAttribute("readonly", "");
-    temporaryField.setAttribute("aria-hidden", "true");
-    temporaryField.style.position = "fixed";
-    temporaryField.style.top = "0";
-    temporaryField.style.left = "-10000px";
-    temporaryField.style.opacity = "0";
-    document.body.appendChild(temporaryField);
-    temporaryField.focus({ preventScroll: true });
-    temporaryField.select();
-    temporaryField.setSelectionRange(0, temporaryField.value.length);
-    let copied = false;
-    try {
-      copied = document.execCommand("copy") === true;
-    } catch {
-      copied = false;
-    } finally {
-      temporaryField.remove();
-    }
-    return copied;
-  }
-
   async function copyInvitationLink() {
     const field = $("inviteLink");
     const value = field.value;
