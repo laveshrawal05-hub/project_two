@@ -220,8 +220,8 @@ async function checkInvitation(request, env, uid) {
   const tokenHash = await sha256Hex(inviteId);
   const inviteProofHash = await sha256Hex(inviteProof);
   const invitation = await env.DB.prepare(`
-    SELECT pairs.owner_uid, pairs.partner_uid, pairs.status,
-           invitations.consumed_at, invitations.expires_at
+    SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.status,
+           invitations.consumed_at, invitations.expires_at, invitations.key_envelope
     FROM invitations
     INNER JOIN pairs ON pairs.pair_id = invitations.pair_id
     WHERE invitations.token_hash = ? AND invitations.invite_proof_hash = ?
@@ -250,7 +250,18 @@ async function checkInvitation(request, env, uid) {
     return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
   }
 
-  return json({ valid: true }, 200, request.headers.get("origin") || "");
+  // Return the encrypted key envelope only after proving possession of the
+  // invitation secret and confirming this is an eligible, different account.
+  // It remains encrypted to the fragment secret and is not usable by the API.
+  let keyEnvelope;
+  try { keyEnvelope = JSON.parse(invitation.key_envelope); }
+  catch { throw new Error("Stored invitation is malformed"); }
+  if (!validateKeyEnvelope(keyEnvelope)) throw new Error("Stored invitation key is invalid");
+  return json({
+    valid: true,
+    pairId: invitation.pair_id,
+    keyEnvelope
+  }, 200, request.headers.get("origin") || "");
 }
 
 async function redeemInvitation(request, env, uid) {
