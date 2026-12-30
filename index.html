@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff3f6">
   <title>Two Worlds — A private diary for two</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">
   <style>
     :root{--ink:#432b39;--muted:#927786;--pink:#e88ca9;--rose:#c85f83;--paper:#fffafb;--line:#f2dce4;--shadow:0 18px 55px #8c49601a}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 12% 10%,#ffe0e9 0,transparent 35%),radial-gradient(ellipse at 90% 80%,#f8e6f0 0,transparent 32%),#fff8fa}
@@ -76,27 +77,40 @@
     .backup-guide p{font-size:11px;line-height:1.65;color:#806574;margin:7px 0}
     .backup-guide .secondary{display:inline-block;margin:5px 0;text-decoration:none}
     .guide-status{font-size:11px;color:var(--rose);line-height:1.5;margin-top:7px}
+
+body{background:#fdf6f3 radial-gradient(#ecd9dd 1px,transparent 1px) 0 0/18px 18px}
+h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
+.card{position:relative;overflow:visible;background:repeating-linear-gradient(#fffdf8 0 31px,#f3e8e8 31px 32px);padding-left:36px;border-radius:6px 18px 18px 6px}
+.card::before{content:"";position:absolute;inset:24px auto 24px -7px;width:18px;height:auto;background:repeating-linear-gradient(#a8808f 0 7px,transparent 7px 34px)}
+.card::after{content:"";position:absolute;inset:-6px 28px auto auto;width:18px;height:46px;background:#e58aa6;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.stk{display:block;margin:0 auto 8px;width:104px}
+.fold{border:1px dashed #e7c3ce;border-radius:12px;padding:10px 12px;margin:10px 0;background:#fffafb;text-align:left}
+.fold>summary{cursor:pointer;font-weight:600;color:#a83e65}
+.line{color:#a83e65;text-align:center}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;margin:14px 0}
+.tape{position:relative;background:#fff;border:1px solid #f0dde2;padding:14px 8px 10px;text-align:center}
+.tape::before{content:"";position:absolute;top:-7px;left:30%;width:40%;height:14px;background:#f6c9d6cc;transform:rotate(-3deg)}
+.tape img{width:84px;height:82px;object-fit:contain} .tape b,.tape small{display:block}
+.guide-steps{list-style:none;padding-left:0}
+.guide-steps li{position:relative;padding-left:56px;min-height:50px}
+.guide-steps li::before{content:"";position:absolute;left:0;top:0;width:48px;height:48px;background:var(--s,url(assets/stickers/secret.svg)) center/contain no-repeat}
+.guide-steps li:nth-child(2){--s:url(assets/stickers/backup.svg)} .guide-steps li:nth-child(3){--s:url(assets/stickers/invite.svg)}
+#activePair li:nth-child(1){--s:url(assets/stickers/duo.svg)} #activePair li:nth-child(2){--s:url(assets/stickers/inbox.svg)} #activePair li:nth-child(3){--s:url(assets/stickers/phone.svg)} #activePair li:nth-child(4){--s:url(assets/stickers/backup.svg)}
+.space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}
   </style>
 </head>
 <body>
 <div class="shell">
-  <header><div class="brand">two<span>worlds</span>.</div><div class="top-note">A little place for your memories</div></header>
+  <header><div class="brand">two<span>worlds</span>.</div><button class="secondary" id="langBtn" type="button" style="width:auto;margin:0">हिंदी</button><div class="top-note">A little place for your memories</div></header>
   <main>
     <section class="intro">
-      <div class="ornament">✧ ♡ ✧</div>
       <h1>Some moments<br>belong to <em>just two.</em></h1>
       <p>A quiet little space to keep the words and moments you never want to lose. Start with a name. Let your story unfold.</p>
     </section>
     <section class="card" aria-live="polite">
       <div id="auth">
-        <h2>Welcome to your little universe</h2>
-        <p class="sub">Choose Google or use your email address to access your private space.</p>
-        <div class="invite-paste" id="authInviteEntry">
-          <label class="field" for="authInviteUrl"><span>Already have an invitation link?</span></label>
-          <textarea id="authInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
-          <button class="secondary" id="continueAuthInvite" type="button">Continue with invitation</button>
-          <div class="toast" id="authInviteEntryStatus" role="status" aria-live="polite"></div>
-        </div>
+        <img class="stk" src="assets/stickers/duo.svg" alt="Chabi the key and Tala the lock"><h2>Welcome to your little universe</h2>
+        <p class="sub">Two of us, one little diary.</p>
         <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
           <strong>You've received a private invitation ♡</strong>
           <p id="authInviteMessage">Sign in with your own account using Google or email. The invitation will appear after sign-in.</p>
@@ -105,7 +119,8 @@
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
           <span id="googleLoginLabel">Continue with Google</span>
         </button>
-        <div class="auth-divider"><span>or use email</span></div>
+        <p class="line">Pick your account. No new password.</p>
+<details class="fold"><summary>✉ Use email instead</summary>
         <form id="emailAuthForm" class="email-auth" novalidate>
           <label class="field" for="authEmail"><span>Email address</span>
             <input id="authEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
@@ -129,12 +144,23 @@
             <button class="text-action" id="emailModeToggle" type="button">Create an account</button>
             <button class="text-action" id="emailReset" type="button">Forgot password?</button>
           </div>
-        </form>
+        </form></details>
         <div id="emailVerificationNotice" class="guide-note hidden" role="status" aria-live="polite"></div>
         <div class="toast" id="authMessage" role="status" aria-live="polite"></div>
+<details class="fold" id="inviteFold"><summary>💌 Got an invite link?</summary>
+        <div class="invite-paste" id="authInviteEntry">
+          <label class="field" for="authInviteUrl"><span>Already have an invitation link?</span></label>
+          <textarea id="authInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
+          <button class="secondary" id="continueAuthInvite" type="button">Continue with invitation</button>
+          <div class="toast" id="authInviteEntryStatus" role="status" aria-live="polite"></div>
+        </div>
+</details>
+<h3>How logging in works</h3><div class="how"><div class="tape"><img src="assets/stickers/tap.svg" alt=""><b>Tap. You’re in.</b><small>Google, or email (verify it once).</small></div><div class="tape"><img src="assets/stickers/secret.svg" alt=""><b>Shh… a secret phrase.</b><small>It locks your backup, not your login.</small></div><div class="tape"><img src="assets/stickers/backup.svg" alt=""><b>Save it now, smile later.</b><small>New phone? Sign in, then add file + phrase.</small></div><div class="tape"><img src="assets/stickers/invite.svg" alt=""><b>One link. One person.</b><small>Works once, for 24 hours.</small></div></div>
+<p class="line">Sign in once. You stay in until you tap Log out.</p>
+<details class="fold"><summary>Stuck? Peek here</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google window didn’t open? Allow pop-ups and tap again.</p><p>No verification mail? Check spam, then sign in again.</p><p>New phone? You need the backup file and the passphrase together.</p></details>
       </div>
       <div id="diary" class="welcome">
-        <div class="heart">♡</div>
+        <img class="stk" src="assets/stickers/duo.svg" alt="">
         <div class="profile" id="userProfile">
           <img id="userPhoto" class="profile-photo hidden" alt="Your Google profile photo" referrerpolicy="no-referrer">
           <div class="profile-details">
@@ -168,13 +194,13 @@
             <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use your own account, using Google or a verified email address. It must be different from the account that created this invitation. If this is the creator's account, log out and sign in with the recipient's account.</div>
             <ol class="guide-steps">
               <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
-              <li><strong>Create your own recovery passphrase.</strong> It protects your encrypted recovery file on this device. It is not your Google password and does not need to match the other person's passphrase.</li>
+              <li><strong>Use the same phrase as your partner.</strong> It opens your own key file. It is not your Google password.</li>
               <li><strong>Accept, then save your backup.</strong> After joining, download your own encrypted key backup. Keep the file and passphrase in separate safe places.</li>
             </ol>
-            <div class="field"><label for="inviteRecoveryPassphrase"><span>Your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
+            <div class="field"><label for="inviteRecoveryPassphrase"><span>Enter the same phrase your partner made</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
             <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <button class="primary" id="acceptInvite" type="button">Join &amp; enter private space ♡</button>
-            <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase only they know. The service never receives that passphrase.</div>
+            <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase. The service never receives that passphrase.</div>
           </div>
           <div id="noPair" class="space-panel hidden">
             <h3 class="guide-heading">You're the person sending the invitation ♡</h3>
@@ -182,20 +208,21 @@
             <ol class="guide-steps">
               <li><strong>Choose a recovery passphrase.</strong> It is separate from your Google password and protects your recovery backup.</li>
               <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
-              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and create their own recovery passphrase and backup.</li>
+              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and use the same phrase for their own key file.</li>
             </ol>
-            <div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
+            <button class="secondary" id="makePhrase" type="button">✨ Make a phrase for us</button><p class="line">Use one phrase for both of you. Send it to your partner yourself, never with the key file.</p>
+<div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
             <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
             <button class="primary" id="createSpace" type="button">Create private space &amp; generate invitation ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
-          <div id="pendingPair" class="space-panel hidden">
+          <div id="pendingPair" class="space-panel hidden"><img class="stk" src="assets/stickers/waiting.svg" alt="">
             <div class="space-topline"><strong>Waiting for your person</strong><span>♡</span></div>
             <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
             <ol class="guide-steps">
               <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
-              <li><strong>They open the link and sign in with their own Google account.</strong> They will create their own recovery passphrase and download their own encrypted backup.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They use the same phrase and download their own key file.</li>
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
@@ -217,7 +244,7 @@
               <p>The link contains a one-time secret that lets the invited person prove they received your invitation. The service checks the invitation and encrypted key handoff, but it cannot read the shared key. Only the two joined accounts can decrypt the private content.</p>
             </details>
           </div>
-          <div id="activePair" class="space-panel hidden">
+          <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
             <details class="help-details">
@@ -283,6 +310,7 @@
   </main>
   <footer class="foot">A small beginning · Made with care</footer>
 </div>
+<script src="src/i18n.js" defer></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import {
@@ -394,14 +422,14 @@
     const guide = document.createElement("section");
     guide.className = "backup-guide";
     const heading = document.createElement("h3");
-    heading.textContent = "Step 1 — Save your encrypted key backup";
+    heading.textContent = "Save your key file now";
     const explanation = document.createElement("p");
-    explanation.textContent = "Download this file now. It contains your encrypted copy of the shared key. You will need this file and the recovery passphrase you created to restore the space on another device.";
+    explanation.textContent = "Download this file now. You can’t get it again after closing this tab. New phone needs this file + your phrase.";
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
-    anchor.textContent = "Download encrypted key backup";
-    anchor.className = "secondary";
+    anchor.textContent = "💾 Save my key file";
+    anchor.className = "primary";
     anchor.dataset.pairId = pairId;
     anchor.addEventListener("click", () => {
       const status = document.createElement("div");
@@ -411,7 +439,7 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, { once: true });
     const safety = document.createElement("p");
-    safety.textContent = "Do not send this file or its passphrase to the person you invite. Your partner creates a separate backup protected by their own passphrase.";
+    safety.textContent = "Never send this file to anyone. Your partner creates a separate backup of their own.";
     guide.append(heading, explanation, anchor, safety);
     $("backupNotice").append(guide);
   }
@@ -436,6 +464,11 @@
     $("userEmail").textContent = "";
     $("userPhoto").removeAttribute("src");
     $("userPhoto").classList.add("hidden");
+    // Shared phones: leave no password, passphrase or diary text behind after log out.
+    document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
+    $("records").innerHTML = "";
+    photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    $("photoGrid").innerHTML = "";
     const hasInvite = Boolean(pendingInvite || inviteCaptureError);
     $("authInviteNotice").classList.toggle("hidden", !hasInvite);
     $("googleLoginLabel").textContent = pendingInvite ? "Sign in to accept invitation" : "Continue with Google";
@@ -1313,6 +1346,16 @@
   $("retryInviteCheck").addEventListener("click", async () => {
     inviteCheckCache = null;
     await showInviteAcceptance();
+  });
+
+  $("makePhrase").addEventListener("click", () => {
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+    const phrase = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n, i) => (i && i % 4 === 0 ? "-" : "") + abc[n % abc.length]).join("");
+    for (const id of ["createRecoveryPassphrase", "confirmCreateRecoveryPassphrase"]) {
+      $(id).value = phrase;
+      if ($(id).type === "password") document.querySelector('[data-password-toggle="' + id + '"]').click();
+    }
+    navigator.clipboard?.writeText(phrase).catch(() => {});
   });
 
   $("logout").addEventListener("click", async () => {
