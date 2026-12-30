@@ -35,6 +35,18 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
 });
 
+test("all recovery passphrase fields have accessible show/hide controls", () => {
+  for (const id of [
+    "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
+    "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
+    "recoveryPassphrase"
+  ]) {
+    assert.match(html, new RegExp('data-password-toggle="' + id + '"'));
+    assert.match(html, new RegExp('id="' + id + '"[^>]*type="password"'));
+  }
+  assert.match(html, /button\.setAttribute\("aria-pressed", String\(reveal\)\)/);
+});
+
 test("the page's imported API surface exists and is callable", () => {
   for (const name of [
     "createPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces", "revokePrivateSpaceInvite",
