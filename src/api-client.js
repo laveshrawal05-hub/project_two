@@ -1,7 +1,7 @@
 import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
 import { preparePhoto } from "./media.js";
 import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
-import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable } from "./key-store.js";
+import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret } from "./key-store.js";
 import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
 import { validatePrivatePayload } from "./record-validation.js";
 
@@ -45,7 +45,6 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
     return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt, keyBackup };
   } catch (error) {
     // Remove a local key if server-side invitation creation did not complete.
-    const { removePairSecret } = await import("./key-store.js");
     await removePairSecret(pairId).catch(() => {});
     throw error;
   }
@@ -63,15 +62,60 @@ export async function checkPrivateSpaceInvite(user, inviteId, inviteToken) {
 }
 
 export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase) {
+  // Finish all local cryptographic work before consuming the one-time link.
+  // A bad passphrase, unsupported browser crypto, or damaged key envelope must
+  // not burn an invitation that the recipient has not successfully joined with.
   await ensureKeyStoreAvailable();
-  const result = await apiRequest(user, "/v1/invitations/redeem", {
-    method: "POST",
-    body: { inviteId, inviteProof: await deriveInviteProof(inviteToken) }
-  });
-  const pairSecret = await decryptPairSecretFromInvite(result.keyEnvelope, inviteToken, result.pairId);
-  const keyBackup = await createEncryptedKeyBackup(result.pairId, pairSecret, backupPassphrase);
-  await storePairSecret(result.pairId, pairSecret);
-  return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup };
+  const prepared = await checkPrivateSpaceInvite(user, inviteId, inviteToken);
+  if (prepared?.valid !== true || typeof prepared.pairId !== "string" || !prepared.keyEnvelope) {
+    if (prepared?.reason === "same_account") {
+      throw new Error("Sign out and use the recipient's different Google account.");
+    }
+    if (prepared?.alreadyMember) {
+      throw new Error("This account has already joined. Refresh your private spaces to open it.");
+    }
+    throw new Error("This invitation is no longer available. Ask the sender for a fresh link.");
+  }
+
+  const pairSecret = await decryptPairSecretFromInvite(
+    prepared.keyEnvelope, inviteToken, prepared.pairId
+  );
+  const keyBackup = await createEncryptedKeyBackup(
+    prepared.pairId, pairSecret, backupPassphrase
+  );
+
+  // Persist the already-prepared key before the irreversible server-side
+  // redemption. If the response is lost after the server commits, the local key
+  // is still present and the membership check below can safely confirm success.
+  await storePairSecret(prepared.pairId, pairSecret);
+
+  try {
+    const result = await apiRequest(user, "/v1/invitations/redeem", {
+      method: "POST",
+      body: { inviteId, inviteProof: await deriveInviteProof(inviteToken) }
+    });
+    if (result.pairId !== prepared.pairId) {
+      throw new Error("The accepted invitation did not match the prepared private key.");
+    }
+    return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup };
+  } catch (error) {
+    // A network failure can happen after the Worker committed the redemption.
+    // Confirm membership before deciding whether to keep the prepared local key.
+    let spaces = null;
+    try { spaces = await listPrivateSpaces(user); } catch {
+      // Outcome is ambiguous; retain the local key rather than risk losing access.
+    }
+    const active = spaces?.find(pair =>
+      pair.pair_id === prepared.pairId &&
+      pair.status === "active" &&
+      (pair.owner_uid === user.uid || pair.partner_uid === user.uid)
+    );
+    if (active) {
+      return { pairId: prepared.pairId, ownerUid: active.owner_uid, keyBackup };
+    }
+    if (spaces) await removePairSecret(prepared.pairId).catch(() => {});
+    throw error;
+  }
 }
 
 export async function listPrivateSpaces(user) {
