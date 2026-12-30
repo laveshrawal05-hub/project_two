@@ -76,3 +76,23 @@ test("the page's imported API surface exists and is callable", () => {
     assert.equal(typeof api[name], "function", name + " must be exported");
   }
 });
+
+
+test("recipients see invitation context before Google sign-in", () => {
+  assert.match(html, /id="authInviteNotice"/);
+  assert.match(html, /Invitation detected/);
+  assert.match(html, /Sign in with your own Google account/);
+  assert.match(html, /id="inviteSignedInEmail"/);
+  assert.match(html, /different from the account that created this invitation/);
+});
+
+test("invitation sharing supports copy, manual selection and native share", () => {
+  assert.match(html, /<textarea id="inviteLink"/);
+  assert.match(html, /id="copyInvite"/);
+  assert.match(html, /id="shareInvite"/);
+  assert.match(html, /id="selectInvite"/);
+  assert.match(html, /navigator\.share\(/);
+  assert.match(html, /navigator\.clipboard\?\.writeText/);
+  assert.match(html, /document\.execCommand\("copy"\)/);
+  assert.match(html, /setSelectionRange\(0, field\.value\.length\)/);
+});
