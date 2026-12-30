@@ -114,3 +114,10 @@ test("lost invitation links have a safe cancel-and-recreate path", () => {
   assert.match(html, /the service cannot reconstruct the one-time secret/i);
   assert.match(html, /Create private space &amp; generate invitation/);
 });
+
+
+test("refreshing a pending space trusts persistent invite storage, not the current tab", () => {
+  const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
+  assert.match(refresh, /await showPendingPair\(pending\)/);
+  assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
+});
