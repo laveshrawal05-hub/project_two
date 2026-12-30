@@ -295,16 +295,24 @@
   function setStatus(message) { $("appStatus").textContent = message || ""; }
 
   // Keep an invitation fragment locally across Firebase redirect sign-in.
-  // sessionStorage is same-origin and short-lived; neither value is sent to the API.
+  // Prefer session storage, but never discard the original URL when browser storage is unavailable.
   try {
     const fromUrl = takeInviteTokenFromUrl();
     if (fromUrl) {
-      sessionStorage.setItem("tw_pending_invite", JSON.stringify(fromUrl));
       pendingInvite = fromUrl;
-      clearInviteTokenFromUrl();
+      try {
+        sessionStorage.setItem("tw_pending_invite", JSON.stringify(fromUrl));
+        clearInviteTokenFromUrl();
+      } catch {
+        // Leave the fragment in the address bar so a redirect can return with the invite intact.
+      }
     } else {
-      const saved = sessionStorage.getItem("tw_pending_invite");
-      if (saved) pendingInvite = JSON.parse(saved);
+      try {
+        const saved = sessionStorage.getItem("tw_pending_invite");
+        if (saved) pendingInvite = JSON.parse(saved);
+      } catch {
+        // A direct sign-in still works when session storage is restricted.
+      }
     }
   } catch (error) {
     inviteCaptureError = error.message || "This invitation link is invalid.";
@@ -705,7 +713,9 @@
       $("inviteRecoveryPassphrase").value = "";
       $("inviteRecoveryConfirm").value = "";
       offerKeyBackup(joined.pairId, joined.keyBackup);
-      sessionStorage.removeItem("tw_pending_invite");
+      try { sessionStorage.removeItem("tw_pending_invite"); } catch {
+        // Acceptance has already succeeded; session cleanup must not undo the joined state.
+      }
       pendingInvite = null;
       setStatus("Invitation accepted. Download and safely store your encrypted key backup. ♡");
       await refreshSpaces();
