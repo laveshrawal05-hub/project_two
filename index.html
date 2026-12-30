@@ -110,14 +110,15 @@
           <label class="field" for="authEmail"><span>Email address</span>
             <input id="authEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
           </label>
-          <label class="field" for="authPassword"><span>Password</span>
+          <label class="field" for="authPassword"><span>Account password</span>
             <div class="password-control">
-              <input id="authPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Your password" required>
+              <input id="authPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Your account password" required>
               <button class="password-toggle" type="button" data-password-toggle="authPassword" data-password-label="account password" aria-label="Show account password" aria-pressed="false">Show</button>
             </div>
+            <small class="field-hint">This signs you in. Your private-space recovery passphrase is separate and protects your encrypted key backup.</small>
           </label>
           <div id="emailConfirmField" class="field hidden">
-            <label for="authPasswordConfirm"><span>Confirm password</span></label>
+            <label for="authPasswordConfirm"><span>Confirm account password</span></label>
             <div class="password-control">
               <input id="authPasswordConfirm" type="password" autocomplete="new-password" maxlength="128" placeholder="Enter the password again">
               <button class="password-toggle" type="button" data-password-toggle="authPasswordConfirm" data-password-label="password confirmation" aria-label="Show password confirmation" aria-pressed="false">Show</button>
