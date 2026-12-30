@@ -35,6 +35,15 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
 });
 
+test("invitation URL fragment reads both independent one-time values", () => {
+  const inviteId = "A".repeat(43);
+  const inviteToken = "B".repeat(43);
+  const parsed = api.takeInviteTokenFromUrl(
+    "https://project-two-preview.pages.dev/#invite=" + inviteId + "&secret=" + inviteToken
+  );
+  assert.deepEqual(parsed, { inviteId, inviteToken });
+});
+
 test("a captured invitation remains visible during periodic private-space refresh", () => {
   assert.match(html, /function showInviteAcceptance\(\)[\s\S]*?if \(!pendingInvite\) return false;[\s\S]*?acceptInvitePanel/);
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
