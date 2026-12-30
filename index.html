@@ -111,6 +111,15 @@
         <p class="sub">A private space for the moments that matter.</p>
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
+          <div id="inviteValidationNotice" class="guide-note hidden" role="status" aria-live="polite">
+            <strong id="inviteValidationTitle">Invitation status</strong>
+            <p id="inviteValidationMessage"></p>
+            <div class="action-row">
+              <button class="secondary hidden" id="openExistingSpace" type="button">Open private space ♡</button>
+              <button class="secondary hidden" id="switchInviteAccount" type="button">Sign out and switch Google account</button>
+              <button class="secondary hidden" id="retryInviteCheck" type="button">Check invitation again</button>
+            </div>
+          </div>
           <div class="invite-paste" id="signedInInviteEntry">
             <label class="field" for="signedInInviteUrl"><span>Have an invitation link? Paste it here</span></label>
             <textarea id="signedInInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
@@ -129,7 +138,7 @@
             </ol>
             <div class="field"><label for="inviteRecoveryPassphrase"><span>Your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
             <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            <button class="primary" id="acceptInvite" type="button">Accept invitation securely ♡</button>
+            <button class="primary" id="acceptInvite" type="button">Join &amp; enter private space ♡</button>
             <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase only they know. The service never receives that passphrase.</div>
           </div>
           <div id="noPair" class="space-panel hidden">
@@ -244,6 +253,7 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     createPrivateSpaceInvite,
+    checkPrivateSpaceInvite,
     redeemPrivateSpaceInvite,
     listPrivateSpaces,
     revokePrivateSpaceInvite,
@@ -297,6 +307,7 @@
   let activePair = null;
   let activeTab = "diary";
   let pendingInvite = null;
+  let inviteCheckCache = null;
   let inviteCaptureError = "";
   let photoObjectUrls = [];
   let recordsLoading = false;
@@ -526,16 +537,77 @@
     $("noPair").classList.remove("hidden");
   }
 
-  function showInviteAcceptance() {
-    if (!pendingInvite) return false;
-    $("signedInInviteEntry").classList.add("hidden");
+  async function showInviteAcceptance() {
+    if (!pendingInvite || !currentUser) return false;
+    const notice = $("inviteValidationNotice");
+    const actions = ["openExistingSpace", "switchInviteAccount", "retryInviteCheck"];
+    notice.classList.add("hidden");
+    actions.forEach(id => $(id).classList.add("hidden"));
     activePair = null;
     ownedPendingPairId = null;
     hideSpacePanels();
-    $("acceptInvitePanel").classList.remove("hidden");
-    $("inviteSignedInEmail").textContent = currentUser?.email || "your Google account";
-    setStatus("Invitation found. Check that this is the recipient's Google account, then choose a recovery passphrase to join.");
-    return true;
+
+    try {
+      let result = inviteCheckCache?.uid === currentUser.uid &&
+        inviteCheckCache?.inviteId === pendingInvite.inviteId
+        ? inviteCheckCache.result
+        : null;
+      if (!result) {
+        setStatus("Checking invitation and Google account…");
+        result = await checkPrivateSpaceInvite(
+          currentUser, pendingInvite.inviteId, pendingInvite.inviteToken
+        );
+        inviteCheckCache = {
+          uid: currentUser.uid,
+          inviteId: pendingInvite.inviteId,
+          result
+        };
+      }
+
+      if (result?.valid === true) {
+        $("signedInInviteEntry").classList.add("hidden");
+        $("acceptInvitePanel").classList.remove("hidden");
+        $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
+        setStatus("Invitation verified. Create your recovery passphrase, then join and enter your shared space.");
+        return true;
+      }
+
+      notice.classList.remove("hidden");
+      if (result?.alreadyMember === true) {
+        $("inviteValidationTitle").textContent = "You're already part of this private space ♡";
+        $("inviteValidationMessage").textContent =
+          "This invitation has already been used by this account. Open your existing shared space below.";
+        $("signedInInviteEntry").classList.add("hidden");
+        $("openExistingSpace").classList.remove("hidden");
+        setStatus("Your account is already a member of this space.");
+      } else if (result?.reason === "same_account") {
+        $("inviteValidationTitle").textContent = "This is the sender's Google account";
+        $("inviteValidationMessage").textContent =
+          "The account that created this invitation cannot join it as the second person. Switch to the recipient's Google account; the invitation will stay saved.";
+        $("signedInInviteEntry").classList.add("hidden");
+        $("switchInviteAccount").classList.remove("hidden");
+        setStatus("This invitation belongs to the Google account currently signed in.");
+      } else {
+        $("inviteValidationTitle").textContent = "This invitation is unavailable";
+        $("inviteValidationMessage").textContent =
+          "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.";
+        $("signedInInviteEntry").classList.remove("hidden");
+        pendingInvite = null;
+        inviteCheckCache = null;
+        try { sessionStorage.removeItem("tw_pending_invite"); } catch {}
+        setStatus("Please use a fresh invitation link.");
+      }
+      return true;
+    } catch (error) {
+      notice.classList.remove("hidden");
+      $("inviteValidationTitle").textContent = "We couldn't verify this invitation";
+      $("inviteValidationMessage").textContent =
+        error.message || "Check your connection and try again. The invitation has not been accepted.";
+      $("retryInviteCheck").classList.remove("hidden");
+      $("signedInInviteEntry").classList.add("hidden");
+      setStatus("Invitation not yet verified. No space has been joined.");
+      return true;
+    }
   }
 
   async function refreshSpaces() {
@@ -543,7 +615,7 @@
     // A pending invitation must take precedence over the periodic account refresh.
     // Otherwise the 15-second refresh can hide the acceptance panel before the
     // recipient has time to read it or enter their recovery passphrase.
-    if (showInviteAcceptance()) return;
+    if (await showInviteAcceptance()) return;
     setStatus("Checking your private spaces…");
     try {
       const spaces = await listPrivateSpaces(currentUser);
@@ -574,7 +646,7 @@
     setStatus("Preparing your private space…");
     try {
       if (inviteCaptureError) throw new Error(inviteCaptureError);
-      if (showInviteAcceptance()) return;
+      if (await showInviteAcceptance()) return;
       await refreshSpaces();
     } catch (error) {
       setStatus(error.message || "The invitation could not be accepted.");
@@ -733,7 +805,8 @@
         // Acceptance has already succeeded; session cleanup must not undo the joined state.
       }
       pendingInvite = null;
-      setStatus("Invitation accepted. Download and safely store your encrypted key backup. ♡");
+      inviteCheckCache = null;
+      setStatus("Invitation accepted. Opening your private space…");
       await refreshSpaces();
     } catch (error) {
       setStatus(error.message || "The invitation could not be accepted. The link remains available for retry.");
@@ -825,7 +898,7 @@
     return false;
   }
 
-  function continueWithPastedInvite(inputId, statusId) {
+  async function continueWithPastedInvite(inputId, statusId) {
     const field = $(inputId);
     const status = $(statusId);
     const value = field.value.trim();
@@ -838,17 +911,17 @@
       const parsed = takeInviteTokenFromUrl(value);
       if (!parsed) throw new Error("This link does not contain a Two Worlds invitation.");
       pendingInvite = parsed;
+      inviteCheckCache = null;
       inviteCaptureError = "";
       try { sessionStorage.setItem("tw_pending_invite", JSON.stringify(parsed)); } catch {
         // Keep the invitation in memory for this tab if browser storage is blocked.
       }
       field.value = "";
       status.textContent = currentUser
-        ? "Invitation link added. Check the Google account shown below, then continue."
-        : "Invitation link saved. Sign in with the invited person's Google account.";
+        ? "Checking this invitation with the private service…"
+        : "Invitation saved. Sign in to verify it and continue.";
       if (currentUser) {
-        $("signedInInviteEntry").classList.add("hidden");
-        showInviteAcceptance();
+        await showInviteAcceptance();
       } else {
         $("authInviteEntry").classList.add("hidden");
         showSignedOut();
@@ -1063,6 +1136,25 @@
     } finally {
       $("saveRecord").disabled = false;
     }
+  });
+
+  $("openExistingSpace").addEventListener("click", async () => {
+    pendingInvite = null;
+    inviteCheckCache = null;
+    try { sessionStorage.removeItem("tw_pending_invite"); } catch {}
+    $("inviteValidationNotice").classList.add("hidden");
+    setStatus("Opening your private space…");
+    await refreshSpaces();
+  });
+
+  $("switchInviteAccount").addEventListener("click", async () => {
+    try { await signOut(auth); }
+    catch (error) { setStatus(error.message || "Could not switch Google accounts."); }
+  });
+
+  $("retryInviteCheck").addEventListener("click", async () => {
+    inviteCheckCache = null;
+    await showInviteAcceptance();
   });
 
   $("logout").addEventListener("click", async () => {
