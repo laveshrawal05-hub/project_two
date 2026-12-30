@@ -57,8 +57,8 @@ function makeDb(row) {
     prepare(sql) {
       assert.match(sql, /FROM invitations/);
       assert.match(sql, /INNER JOIN pairs/);
-      assert.match(sql, /pairs\\.pair_id/);
-      assert.match(sql, /invitations\\.key_envelope/);
+      assert.match(sql, /pairs\.pair_id/);
+      assert.match(sql, /invitations\.key_envelope/);
       return {
         bind(...values) {
           assert.equal(values.length, 2);
