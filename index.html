@@ -45,6 +45,7 @@
     .space-topline strong{font:20px Georgia,serif}
     .key-note{padding:10px 12px;border-radius:10px;background:#fff6f8;color:#896f7c;font-size:11px;line-height:1.6;margin:12px 0}
 
+    .field>label{display:block;margin-bottom:8px}.password-control{display:flex;align-items:center;gap:8px}.password-control input{flex:1;min-width:0;width:100%}.password-toggle{flex:0 0 auto;min-width:66px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--rose);font-size:12px;font-weight:700}
     @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
     .google{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;color:#493743;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}.google:disabled{opacity:.6;cursor:wait}.google img{width:19px;height:19px}
     .guide-steps{display:grid;gap:11px;margin:14px 0;padding:0;list-style:none;counter-reset:guide}
@@ -106,8 +107,8 @@
               <li><strong>Create your own recovery passphrase.</strong> It protects your encrypted recovery file on this device. It is not your Google password and does not need to match the other person's passphrase.</li>
               <li><strong>Accept, then save your backup.</strong> After joining, download your own encrypted key backup. Keep the file and passphrase in separate safe places.</li>
             </ol>
-            <label class="field"><span>Your recovery passphrase</span><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></label>
-            <label class="field"><span>Confirm your recovery passphrase</span><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"></label>
+            <div class="field"><label for="inviteRecoveryPassphrase"><span>Your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
+            <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <button class="primary" id="acceptInvite" type="button">Accept invitation securely ♡</button>
             <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase only they know. The service never receives that passphrase.</div>
           </div>
@@ -119,8 +120,8 @@
               <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
               <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and create their own recovery passphrase and backup.</li>
             </ol>
-            <label class="field"><span>Create a recovery passphrase</span><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></label>
-            <label class="field"><span>Confirm your recovery passphrase</span><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"></label>
+            <div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
+            <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
             <button class="primary" id="createSpace" type="button">Create private space ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
@@ -183,7 +184,7 @@
               <div class="space-topline"><strong id="spaceToolsTitle">Your keys and data</strong><span>⌁</span></div>
               <p>Restore this space on a new browser with your encrypted key backup. The recovery passphrase is not stored by the service.</p>
               <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
-              <label class="field"><span>Recovery passphrase</span><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"></label>
+              <div class="field"><label for="recoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
               <button class="secondary" id="restoreKey" type="button">Restore private key</button>
               <div class="space-state" id="recoveryStatus" role="status"></div>
               <div class="action-row">
@@ -252,6 +253,18 @@
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const $ = id => document.getElementById(id);
+  document.querySelectorAll("[data-password-toggle]").forEach(button => {
+    button.addEventListener("click", () => {
+      const input = $(button.dataset.passwordToggle);
+      if (!input) return;
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      button.textContent = reveal ? "Hide" : "Show";
+      button.setAttribute("aria-pressed", String(reveal));
+      const label = button.dataset.passwordLabel || "passphrase";
+      button.setAttribute("aria-label", (reveal ? "Hide " : "Show ") + label);
+    });
+  });
   let currentUser = null;
   let activePair = null;
   let activeTab = "diary";
