@@ -96,3 +96,21 @@ test("invitation sharing supports copy, manual selection and native share", () =
   assert.match(html, /document\.execCommand\("copy"\)/);
   assert.match(html, /setSelectionRange\(0, field\.value\.length\)/);
 });
+
+
+test("pending invitation links are persisted beyond one browser tab", async () => {
+  const keyStore = await import("../src/key-store.js");
+  assert.equal(typeof keyStore.storePendingInvite, "function");
+  assert.equal(typeof keyStore.getPendingInvite, "function");
+  assert.match(html, /from "\.\/src\/key-store\.js"/);
+  assert.match(html, /await getPendingInvite\(pair\.pair_id\)/);
+  assert.match(html, /await storePendingInvite\(invite\.pairId, invite\.inviteUrl, invite\.expiresAt\)/);
+  assert.match(await readFile(new URL("../src/key-store.js", import.meta.url), "utf8"), /inviteExpiresAt/);
+});
+
+test("lost invitation links have a safe cancel-and-recreate path", () => {
+  assert.match(html, /id="lostInviteNotice"/);
+  assert.match(html, /Cancel &amp; start over/);
+  assert.match(html, /the service cannot reconstruct the one-time secret/i);
+  assert.match(html, /Create private space &amp; generate invitation/);
+});
