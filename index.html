@@ -451,8 +451,22 @@
     $("noPair").classList.remove("hidden");
   }
 
+  function showInviteAcceptance() {
+    if (!pendingInvite) return false;
+    activePair = null;
+    ownedPendingPairId = null;
+    hideSpacePanels();
+    $("acceptInvitePanel").classList.remove("hidden");
+    setStatus("Invitation found. Choose a recovery passphrase to securely join.");
+    return true;
+  }
+
   async function refreshSpaces() {
     if (!currentUser) return;
+    // A pending invitation must take precedence over the periodic account refresh.
+    // Otherwise the 15-second refresh can hide the acceptance panel before the
+    // recipient has time to read it or enter their recovery passphrase.
+    if (showInviteAcceptance()) return;
     setStatus("Checking your private spaces…");
     try {
       const spaces = await listPrivateSpaces(currentUser);
@@ -486,13 +500,7 @@
     setStatus("Preparing your private space…");
     try {
       if (inviteCaptureError) throw new Error(inviteCaptureError);
-      const invite = pendingInvite;
-      if (invite) {
-        hideSpacePanels();
-        $("acceptInvitePanel").classList.remove("hidden");
-        setStatus("Invitation found. Choose a recovery passphrase to securely join.");
-        return;
-      }
+      if (showInviteAcceptance()) return;
       await refreshSpaces();
     } catch (error) {
       setStatus(error.message || "The invitation could not be accepted.");
