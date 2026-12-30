@@ -67,7 +67,7 @@ test("Firebase Auth emulator creates, verifies, signs in and resets an email acc
   const verified = await authRequest("accounts:update", { oobCode: verificationCode });
   assert.equal(verified.status, 200, JSON.stringify(verified.body));
   assert.equal(verified.body.email, email);
-  const verifiedLookup = await authRequest("accounts:lookup", { idToken: verified.body.idToken });
+  const verifiedLookup = await authRequest("accounts:lookup", { idToken: created.body.idToken });
   assert.equal(verifiedLookup.status, 200, JSON.stringify(verifiedLookup.body));
   assert.equal(verifiedLookup.body.users?.[0]?.emailVerified, true);
 
