@@ -170,16 +170,16 @@ test("email account access supports sign-in, verified registration and password 
     "authPasswordConfirm", "emailSubmit", "emailModeToggle", "emailReset",
     "emailVerificationNotice"
   ]) {
-    assert.match(html, new RegExp('\\\\bid="' + id + '"'));
+    assert.ok(html.includes('id="' + id + '"'), "missing email auth control: " + id);
   }
-  assert.match(html, /createUserWithEmailAndPassword/);
-  assert.match(html, /signInWithEmailAndPassword/);
-  assert.match(html, /sendEmailVerification/);
-  assert.match(html, /sendPasswordResetEmail/);
-  assert.match(html, /user\\.emailVerified/);
-  assert.match(html, /Email\\/password sign-in is not enabled/);
-  assert.match(html, /passwords do not match/);
-  assert.match(html, /8 and 128 characters/);
+  assert.ok(html.includes("createUserWithEmailAndPassword"));
+  assert.ok(html.includes("signInWithEmailAndPassword"));
+  assert.ok(html.includes("sendEmailVerification"));
+  assert.ok(html.includes("sendPasswordResetEmail"));
+  assert.ok(html.includes("user.emailVerified"));
+  assert.ok(html.includes("Email/password sign-in is not enabled"));
+  assert.ok(html.includes("The passwords do not match."));
+  assert.ok(html.includes("between 8 and 128 characters"));
 });
 
 test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
