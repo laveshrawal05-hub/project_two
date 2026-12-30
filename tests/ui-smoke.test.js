@@ -184,8 +184,8 @@ test("email account access supports sign-in, verified registration and password 
 
 test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
   const tests = await readFile(new URL("./key-backup.test.js", import.meta.url), "utf8");
-  assert.match(tests, /TEST ONLY SENDER PHRASE/);
-  assert.match(tests, /TEST ONLY RECIPIENT PHRASE/);
+  assert.match(tests, /TEST_ONLY_SENDER_PHRASE/);
+  assert.match(tests, /TEST_ONLY_RECIPIENT_PHRASE/);
   assert.match(tests, /different test-only recovery phrases/);
   assert.doesNotMatch(html, /TEST ONLY sender amber river 2026|TEST ONLY recipient silver sky 2026/);
 });
