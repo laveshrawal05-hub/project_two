@@ -35,6 +35,14 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
 });
 
+test("a captured invitation remains visible during periodic private-space refresh", () => {
+  assert.match(html, /function showInviteAcceptance\(\)[\s\S]*?if \(!pendingInvite\) return false;[\s\S]*?acceptInvitePanel/);
+  const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
+  assert.match(refresh, /if \(showInviteAcceptance\(\)\) return;/);
+  const bootstrap = html.slice(html.indexOf("async function bootstrapForUser"), html.indexOf("async function renderRecords"));
+  assert.match(bootstrap, /if \(showInviteAcceptance\(\)\) return;/);
+});
+
 test("all recovery passphrase fields have accessible show/hide controls", () => {
   for (const id of [
     "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
