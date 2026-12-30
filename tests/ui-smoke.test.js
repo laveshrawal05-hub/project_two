@@ -45,11 +45,13 @@ test("invitation URL fragment reads both independent one-time values", () => {
 });
 
 test("a captured invitation remains visible during periodic private-space refresh", () => {
-  assert.match(html, /function showInviteAcceptance\(\)[\s\S]*?if \(!pendingInvite\) return false;[\s\S]*?acceptInvitePanel/);
+  assert.match(html, /async function showInviteAcceptance\(\)[\s\S]*?if \(!pendingInvite \|\| !currentUser\) return false;[\s\S]*?checkPrivateSpaceInvite[\s\S]*?acceptInvitePanel/);
+  assert.match(html, /result\?\.reason === "same_account"/);
+  assert.match(html, /result\?\.alreadyMember === true/);
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
-  assert.match(refresh, /if \(showInviteAcceptance\(\)\) return;/);
+  assert.match(refresh, /if \(await showInviteAcceptance\(\)\) return;/);
   const bootstrap = html.slice(html.indexOf("async function bootstrapForUser"), html.indexOf("async function renderRecords"));
-  assert.match(bootstrap, /if \(showInviteAcceptance\(\)\) return;/);
+  assert.match(bootstrap, /if \(await showInviteAcceptance\(\)\) return;/);
 });
 
 test("all recovery passphrase fields have accessible show/hide controls", () => {
@@ -66,7 +68,7 @@ test("all recovery passphrase fields have accessible show/hide controls", () => 
 
 test("the page's imported API surface exists and is callable", () => {
   for (const name of [
-    "createPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces", "revokePrivateSpaceInvite",
+    "createPrivateSpaceInvite", "checkPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces", "revokePrivateSpaceInvite",
     "addPrivateSpaceRecord", "listPrivateSpaceRecords", "uploadPrivateSpacePhoto",
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
@@ -102,7 +104,7 @@ test("recipients can paste an invitation link before or after signing in", () =>
   for (const id of ["authInviteUrl", "signedInInviteUrl", "continueAuthInvite", "continueSignedInInvite"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
-  assert.match(html, /function continueWithPastedInvite\(inputId, statusId\)/);
+  assert.match(html, /async function continueWithPastedInvite\(inputId, statusId\)/);
   assert.match(html, /takeInviteTokenFromUrl\(value\)/);
   assert.match(html, /sessionStorage\.setItem\(["']tw_pending_invite["']/);
   assert.match(html, /event\.key === "Enter"/);
@@ -132,4 +134,15 @@ test("refreshing a pending space trusts persistent invite storage, not the curre
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
   assert.match(refresh, /await showPendingPair\(pending\)/);
   assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
+});
+
+test("invitation entry verifies account eligibility before presenting the join action", () => {
+  assert.match(html, /id="inviteValidationNotice"/);
+  assert.match(html, /id="openExistingSpace"/);
+  assert.match(html, /id="switchInviteAccount"/);
+  assert.match(html, /id="retryInviteCheck"/);
+  assert.match(html, /Join &amp; enter private space/);
+  assert.match(html, /Opening your private space/);
+  assert.match(html, /No space has been joined/);
+  assert.match(html, /await checkPrivateSpaceInvite\(/);
 });
