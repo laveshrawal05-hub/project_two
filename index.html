@@ -532,11 +532,8 @@
       const pending = spaces.find(pair => pair.status === "pending" && pair.owner_uid === currentUser.uid);
       if (pending) {
         await showPendingPair(pending);
-        if (!sessionStorage.getItem("tw_invite_" + pending.pair_id)) {
-          setStatus("An invitation is pending, but its original link is not available in this browser session.");
-        } else {
-          setStatus("Your invitation is ready to share.");
-        }
+        // showPendingPair checks IndexedDB first, then migrates any legacy tab-scoped link.
+        // Do not override its state by checking sessionStorage here.
         return;
       }
       setStatus("");
