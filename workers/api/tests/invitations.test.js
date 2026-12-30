@@ -9,6 +9,13 @@ const encoder = new TextEncoder();
 const toBase64Url = value => Buffer.from(value).toString("base64url");
 const inviteId = "A".repeat(43);
 const inviteProof = "b".repeat(64);
+const pairId = "123e4567-e89b-42d3-a456-426614174000";
+const keyEnvelope = {
+  version: 1,
+  salt: "A".repeat(22),
+  iv: "B".repeat(16),
+  ciphertext: "C".repeat(64)
+};
 
 const keys = await crypto.subtle.generateKey({
   name: "RSASSA-PKCS1-v1_5",
@@ -50,6 +57,8 @@ function makeDb(row) {
     prepare(sql) {
       assert.match(sql, /FROM invitations/);
       assert.match(sql, /INNER JOIN pairs/);
+      assert.match(sql, /pairs\\.pair_id/);
+      assert.match(sql, /invitations\\.key_envelope/);
       return {
         bind(...values) {
           assert.equal(values.length, 2);
@@ -108,14 +117,16 @@ test("invitation check rejects the sender account before the join screen", async
 
 test("invitation check allows a different recipient account", async () => {
   const result = await checkAs("recipient-uid", {
+    pair_id: pairId,
     owner_uid: "sender-uid",
     partner_uid: null,
     status: "pending",
     consumed_at: null,
-    expires_at: Date.now() + 60_000
+    expires_at: Date.now() + 60_000,
+    key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { valid: true });
+  assert.deepEqual(result.body, { valid: true, pairId, keyEnvelope });
 });
 
 test("invitation check offers the existing space to an account that already joined", async () => {
