@@ -5,6 +5,13 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:8000",
   "http://127.0.0.1:5500"
 ]);
+
+// Cloudflare Pages immutable deployment hosts use an eight-character hex prefix.
+// Restrict the preview pattern to deployments of this exact Pages project.
+function isAllowedOrigin(origin) {
+  return ALLOWED_ORIGINS.has(origin) ||
+    /^https:\/\/[a-f0-9]{8}\.project-two-preview\.pages\.dev$/i.test(origin);
+}
 const encoder = new TextEncoder();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -15,7 +22,7 @@ function json(data, status = 200, origin = "") {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff"
   });
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");
@@ -505,10 +512,10 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
     if (request.method === "OPTIONS") {
-      if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+      if (!isAllowedOrigin(origin)) return json({ error: "Origin is not allowed" }, 403);
       return json({ ok: true }, 204, origin);
     }
-    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+    if (origin && !isAllowedOrigin(origin)) return json({ error: "Origin is not allowed" }, 403);
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "project-two-api", version: 1 }, 200, origin);
