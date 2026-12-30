@@ -44,7 +44,9 @@ test("Firebase Auth emulator creates, verifies, signs in and resets an email acc
   assert.ok(created.body.localId);
   assert.ok(created.body.idToken);
   assert.equal(created.body.email, email);
-  assert.equal(created.body.emailVerified, false);
+  const initialLookup = await authRequest("accounts:lookup", { idToken: created.body.idToken });
+  assert.equal(initialLookup.status, 200, JSON.stringify(initialLookup.body));
+  assert.equal(initialLookup.body.users?.[0]?.emailVerified, false);
 
   const signedIn = await authRequest("accounts:signInWithPassword", {
     email,
@@ -65,7 +67,9 @@ test("Firebase Auth emulator creates, verifies, signs in and resets an email acc
   const verified = await authRequest("accounts:update", { oobCode: verificationCode });
   assert.equal(verified.status, 200, JSON.stringify(verified.body));
   assert.equal(verified.body.email, email);
-  assert.equal(verified.body.emailVerified, true);
+  const verifiedLookup = await authRequest("accounts:lookup", { idToken: verified.body.idToken });
+  assert.equal(verifiedLookup.status, 200, JSON.stringify(verifiedLookup.body));
+  assert.equal(verifiedLookup.body.users?.[0]?.emailVerified, true);
 
   const verifiedSignIn = await authRequest("accounts:signInWithPassword", {
     email,
@@ -73,7 +77,8 @@ test("Firebase Auth emulator creates, verifies, signs in and resets an email acc
     returnSecureToken: true
   });
   assert.equal(verifiedSignIn.status, 200, JSON.stringify(verifiedSignIn.body));
-  assert.equal(verifiedSignIn.body.emailVerified, true);
+  const verifiedSignInLookup = await authRequest("accounts:lookup", { idToken: verifiedSignIn.body.idToken });
+  assert.equal(verifiedSignInLookup.body.users?.[0]?.emailVerified, true);
 
   const resetRequest = await authRequest("accounts:sendOobCode", {
     requestType: "PASSWORD_RESET",
