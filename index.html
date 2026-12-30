@@ -51,6 +51,15 @@
     .field>label{display:block;margin-bottom:8px}.password-control{display:flex;align-items:center;gap:8px}.password-control input{flex:1;min-width:0;width:100%}.password-toggle{flex:0 0 auto;min-width:66px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--rose);font-size:12px;font-weight:700}
     @media(max-width:760px){main{grid-template-columns:1fr;gap:28px;padding-top:20px}.intro{text-align:center}.intro p{margin:0 auto}.top-note{font-size:10px}.card{max-width:500px;width:100%;margin:auto}.intro h1{font-size:48px}}
     .google{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;color:#493743;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}.google:disabled{opacity:.6;cursor:wait}.google img{width:19px;height:19px}
+    .auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:#a88d9a;font-size:11px}
+    .auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--line)}
+    .email-auth .field{margin:12px 0}
+    .email-auth .field input{min-width:0}
+    .auth-secondary-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+    .text-action{border:0;background:transparent;padding:8px 0;color:var(--rose);font-size:12px;font-weight:700}
+    #emailSubmit{margin-top:6px}
+    #emailVerificationNotice{font-size:12px}
+
     .guide-steps{display:grid;gap:11px;margin:14px 0;padding:0;list-style:none;counter-reset:guide}
     .guide-steps li{position:relative;padding-left:38px;color:#765d6b;font-size:12px;line-height:1.65;counter-increment:guide}
     .guide-steps li:before{content:counter(guide);position:absolute;left:0;top:0;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#fff0f5;color:var(--rose);font-weight:800}
@@ -81,7 +90,7 @@
     <section class="card" aria-live="polite">
       <div id="auth">
         <h2>Welcome to your little universe</h2>
-        <p class="sub">Sign in securely with your Google account. No separate password to create.</p>
+        <p class="sub">Choose Google or use your email address to access your private space.</p>
         <div class="invite-paste" id="authInviteEntry">
           <label class="field" for="authInviteUrl"><span>Already have an invitation link?</span></label>
           <textarea id="authInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
@@ -96,7 +105,32 @@
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
           <span id="googleLoginLabel">Continue with Google</span>
         </button>
-        <div class="toast" id="authMessage" role="status"></div>
+        <div class="auth-divider"><span>or use email</span></div>
+        <form id="emailAuthForm" class="email-auth" novalidate>
+          <label class="field" for="authEmail"><span>Email address</span>
+            <input id="authEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+          </label>
+          <label class="field" for="authPassword"><span>Password</span>
+            <div class="password-control">
+              <input id="authPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Your password" required>
+              <button class="password-toggle" type="button" data-password-toggle="authPassword" data-password-label="account password" aria-label="Show account password" aria-pressed="false">Show</button>
+            </div>
+          </label>
+          <div id="emailConfirmField" class="field hidden">
+            <label for="authPasswordConfirm"><span>Confirm password</span></label>
+            <div class="password-control">
+              <input id="authPasswordConfirm" type="password" autocomplete="new-password" maxlength="128" placeholder="Enter the password again">
+              <button class="password-toggle" type="button" data-password-toggle="authPasswordConfirm" data-password-label="password confirmation" aria-label="Show password confirmation" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <button class="primary" id="emailSubmit" type="submit">Sign in with email</button>
+          <div class="auth-secondary-actions">
+            <button class="text-action" id="emailModeToggle" type="button">Create an account</button>
+            <button class="text-action" id="emailReset" type="button">Forgot password?</button>
+          </div>
+        </form>
+        <div id="emailVerificationNotice" class="guide-note hidden" role="status" aria-live="polite"></div>
+        <div class="toast" id="authMessage" role="status" aria-live="polite"></div>
       </div>
       <div id="diary" class="welcome">
         <div class="heart">♡</div>
@@ -250,7 +284,11 @@
 </div>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-  import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+    onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+    sendEmailVerification, sendPasswordResetEmail
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     createPrivateSpaceInvite,
     checkPrivateSpaceInvite,
@@ -304,6 +342,7 @@
     });
   });
   let currentUser = null;
+  let registeringWithEmail = false;
   let activePair = null;
   let activeTab = "diary";
   let pendingInvite = null;
@@ -763,6 +802,122 @@
     else renderRecords();
   }
 
+  function setEmailAuthMode(mode) {
+    const creating = mode === "create";
+    $("emailAuthForm").dataset.mode = creating ? "create" : "signin";
+    $("emailConfirmField").classList.toggle("hidden", !creating);
+    $("authPasswordConfirm").required = creating;
+    $("authPassword").autocomplete = creating ? "new-password" : "current-password";
+    $("emailSubmit").textContent = creating ? "Create account" : "Sign in with email";
+    $("emailModeToggle").textContent = creating
+      ? "Already have an account? Sign in"
+      : "Create an account";
+    $("emailReset").classList.toggle("hidden", creating);
+    $("emailVerificationNotice").classList.add("hidden");
+    $("authMessage").textContent = "";
+  }
+  setEmailAuthMode("signin");
+
+  function friendlyAuthError(error) {
+    const messages = {
+      "auth/invalid-email": "Enter a valid email address.",
+      "auth/email-already-in-use": "An account already exists for this email. Try signing in instead.",
+      "auth/weak-password": "Choose a stronger password with at least 8 characters.",
+      "auth/invalid-credential": "The email address or password is incorrect.",
+      "auth/user-not-found": "The email address or password is incorrect.",
+      "auth/wrong-password": "The email address or password is incorrect.",
+      "auth/too-many-requests": "Too many attempts. Please wait a little before trying again.",
+      "auth/network-request-failed": "Network error. Check your connection and try again.",
+      "auth/operation-not-allowed": "Email/password sign-in is not enabled for this Firebase project yet."
+    };
+    return messages[error?.code] || error?.message || "Authentication could not be completed. Please try again.";
+  }
+
+  $("emailModeToggle").addEventListener("click", () => {
+    setEmailAuthMode($("emailAuthForm").dataset.mode === "create" ? "signin" : "create");
+  });
+
+  $("emailAuthForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const email = $("authEmail").value.trim().toLowerCase();
+    const password = $("authPassword").value;
+    const creating = $("emailAuthForm").dataset.mode === "create";
+    if (!email || !password) {
+      $("authMessage").textContent = "Enter your email address and password.";
+      return;
+    }
+    if (creating) {
+      if (password.length < 8 || password.length > 128) {
+        $("authMessage").textContent = "Choose a password between 8 and 128 characters.";
+        $("authPassword").focus();
+        return;
+      }
+      if (password !== $("authPasswordConfirm").value) {
+        $("authMessage").textContent = "The passwords do not match.";
+        $("authPasswordConfirm").focus();
+        return;
+      }
+    }
+
+    const submit = $("emailSubmit");
+    submit.disabled = true;
+    $("emailModeToggle").disabled = true;
+    $("emailReset").disabled = true;
+    $("authMessage").textContent = creating ? "Creating your account…" : "Signing in…";
+    try {
+      if (creating) {
+        registeringWithEmail = true;
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        let verificationSent = false;
+        let verificationError = null;
+        try {
+          await sendEmailVerification(credential.user);
+          verificationSent = true;
+        } catch (error) {
+          verificationError = error;
+        }
+        await signOut(auth);
+        $("authPassword").value = "";
+        $("authPasswordConfirm").value = "";
+        $("emailVerificationNotice").classList.remove("hidden");
+        $("emailVerificationNotice").textContent = verificationSent
+          ? "Your account is created. We sent a verification link to " + email + ". Verify your email, then return here and sign in."
+          : "Your account is created, but the verification email could not be sent. Sign in again to request a fresh link. " +
+            (verificationError?.code === "auth/too-many-requests" ? "Email requests are temporarily limited." : "");
+        $("authMessage").textContent = "";
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+        $("authMessage").textContent = "Signed in. Preparing your private space…";
+      }
+    } catch (error) {
+      $("authMessage").textContent = friendlyAuthError(error);
+    } finally {
+      registeringWithEmail = false;
+      submit.disabled = false;
+      $("emailModeToggle").disabled = false;
+      $("emailReset").disabled = false;
+    }
+  });
+
+  $("emailReset").addEventListener("click", async () => {
+    const email = $("authEmail").value.trim().toLowerCase();
+    if (!email) {
+      $("authMessage").textContent = "Enter your email address first, then choose Forgot password.";
+      $("authEmail").focus();
+      return;
+    }
+    $("emailReset").disabled = true;
+    $("authMessage").textContent = "Requesting a password-reset email…";
+    try {
+      await sendPasswordResetEmail(auth, email);
+      $("authMessage").textContent = "If an account exists for that address, a password-reset link has been sent.";
+    } catch (error) {
+      $("authMessage").textContent = friendlyAuthError(error);
+    } finally {
+      $("emailReset").disabled = false;
+    }
+  });
+
   $("googleLogin").addEventListener("click", async () => {
     $("googleLogin").disabled = true;
     $("authMessage").textContent = "Connecting to Google…";
@@ -1185,8 +1340,32 @@
   });
 
   onAuthStateChanged(auth, user => {
-    if (user) bootstrapForUser(user);
-    else showSignedOut();
+    if (user && registeringWithEmail) return;
+    const usesEmailPassword = user?.providerData?.some(item => item.providerId === "password");
+    if (user && usesEmailPassword && !user.emailVerified) {
+      void (async () => {
+        let verificationSent = false;
+        try {
+          await sendEmailVerification(user);
+          verificationSent = true;
+        } catch {
+          // Firebase may rate-limit repeat verification emails. The account remains safe but blocked.
+        }
+        await signOut(auth).catch(() => {});
+        showSignedOut();
+        $("emailVerificationNotice").classList.remove("hidden");
+        $("emailVerificationNotice").textContent = verificationSent
+          ? "Please verify " + (user.email || "your email address") + " using the link we sent. Then sign in again to open your private space."
+          : "This email address is not verified yet. Check your inbox for the verification link, then try signing in again.";
+      })();
+      return;
+    }
+    if (user) {
+      $("emailVerificationNotice").classList.add("hidden");
+      bootstrapForUser(user);
+    } else {
+      showSignedOut();
+    }
   });
 
   // Poll text records while the shared space is visible. Hidden tabs stop
