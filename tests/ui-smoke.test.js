@@ -163,3 +163,29 @@ test("recipient prepares the encrypted key and backup before one-time redemption
   assert.ok(backup > decrypt && store > backup);
   assert.ok(consume > store);
 });
+
+test("email account access supports sign-in, verified registration and password reset", () => {
+  for (const id of [
+    "emailAuthForm", "authEmail", "authPassword", "emailConfirmField",
+    "authPasswordConfirm", "emailSubmit", "emailModeToggle", "emailReset",
+    "emailVerificationNotice"
+  ]) {
+    assert.match(html, new RegExp('\\\\bid="' + id + '"'));
+  }
+  assert.match(html, /createUserWithEmailAndPassword/);
+  assert.match(html, /signInWithEmailAndPassword/);
+  assert.match(html, /sendEmailVerification/);
+  assert.match(html, /sendPasswordResetEmail/);
+  assert.match(html, /user\\.emailVerified/);
+  assert.match(html, /Email\\/password sign-in is not enabled/);
+  assert.match(html, /passwords do not match/);
+  assert.match(html, /8 and 128 characters/);
+});
+
+test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
+  const tests = await readFile(new URL("./key-backup.test.js", import.meta.url), "utf8");
+  assert.match(tests, /TEST ONLY SENDER PHRASE/);
+  assert.match(tests, /TEST ONLY RECIPIENT PHRASE/);
+  assert.match(tests, /different test-only recovery phrases/);
+  assert.doesNotMatch(html, /TEST ONLY sender amber river 2026|TEST ONLY recipient silver sky 2026/);
+});
