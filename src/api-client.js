@@ -51,6 +51,17 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   }
 }
 
+export async function checkPrivateSpaceInvite(user, inviteId, inviteToken) {
+  if (typeof inviteId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(inviteId)) {
+    throw new Error("This invitation link is invalid.");
+  }
+  const inviteProof = await deriveInviteProof(inviteToken);
+  return apiRequest(user, "/v1/invitations/check", {
+    method: "POST",
+    body: { inviteId, inviteProof }
+  });
+}
+
 export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase) {
   await ensureKeyStoreAvailable();
   const result = await apiRequest(user, "/v1/invitations/redeem", {
