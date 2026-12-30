@@ -99,7 +99,7 @@
         </div>
         <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
           <strong>You've received a private invitation ♡</strong>
-          <p id="authInviteMessage">Sign in with your own Google account to continue. The invitation will appear after sign-in.</p>
+          <p id="authInviteMessage">Sign in with your own account using Google or email. The invitation will appear after sign-in.</p>
         </div>
         <button class="google" id="googleLogin" type="button">
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
@@ -150,7 +150,7 @@
             <p id="inviteValidationMessage"></p>
             <div class="action-row">
               <button class="secondary hidden" id="openExistingSpace" type="button">Open private space ♡</button>
-              <button class="secondary hidden" id="switchInviteAccount" type="button">Sign out and switch Google account</button>
+              <button class="secondary hidden" id="switchInviteAccount" type="button">Sign out and switch account</button>
               <button class="secondary hidden" id="retryInviteCheck" type="button">Check invitation again</button>
             </div>
           </div>
@@ -164,7 +164,7 @@
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
             <h3 class="guide-heading">You've been invited to a private space ♡</h3>
-            <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use the invited person's own Google account. It must be different from the account that created this invitation. If this is the creator's account, log out below and sign in with the recipient's account.</div>
+            <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use your own account, using Google or a verified email address. It must be different from the account that created this invitation. If this is the creator's account, log out and sign in with the recipient's account.</div>
             <ol class="guide-steps">
               <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
               <li><strong>Create your own recovery passphrase.</strong> It protects your encrypted recovery file on this device. It is not your Google password and does not need to match the other person's passphrase.</li>
@@ -441,9 +441,9 @@
     if (inviteCaptureError) {
       $("authInviteMessage").textContent = "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.";
     } else if (pendingInvite) {
-      $("authInviteMessage").textContent = "Invitation detected. Sign in with your own Google account (not the sender's account). After sign-in, the secure acceptance steps will appear here.";
+      $("authInviteMessage").textContent = "Invitation detected. Sign in with your own account using Google or email (not the sender's account). After sign-in, the secure acceptance steps will appear here.";
     } else {
-      $("authInviteMessage").textContent = "Sign in securely with your Google account. No separate password to create.";
+      $("authInviteMessage").textContent = "Sign in with Google or your email address to continue.";
     }
   }
   function updateProfile(user) {
