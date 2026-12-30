@@ -886,8 +886,10 @@
             (verificationError?.code === "auth/too-many-requests" ? "Email requests are temporarily limited." : "");
         $("authMessage").textContent = "";
       } else {
-        await signInWithEmailAndPassword(auth, email, password);
-        $("authMessage").textContent = "Signed in. Preparing your private space…";
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        $("authMessage").textContent = credential.user.emailVerified
+          ? "Signed in. Preparing your private space…"
+          : "Your email is not verified yet. Sending a verification link…";
       }
     } catch (error) {
       $("authMessage").textContent = friendlyAuthError(error);
@@ -1343,6 +1345,9 @@
     if (user && registeringWithEmail) return;
     const usesEmailPassword = user?.providerData?.some(item => item.providerId === "password");
     if (user && usesEmailPassword && !user.emailVerified) {
+      $("emailSubmit").disabled = true;
+      $("emailModeToggle").disabled = true;
+      $("emailReset").disabled = true;
       void (async () => {
         let verificationSent = false;
         try {
@@ -1357,6 +1362,9 @@
         $("emailVerificationNotice").textContent = verificationSent
           ? "Please verify " + (user.email || "your email address") + " using the link we sent. Then sign in again to open your private space."
           : "This email address is not verified yet. Check your inbox for the verification link, then try signing in again.";
+        $("emailSubmit").disabled = false;
+        $("emailModeToggle").disabled = false;
+        $("emailReset").disabled = false;
       })();
       return;
     }
