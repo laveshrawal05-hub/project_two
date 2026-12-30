@@ -86,18 +86,27 @@ test("recipients see invitation context before Google sign-in", () => {
   assert.match(html, /different from the account that created this invitation/);
 });
 
-test("invitation sharing supports copy, manual selection and native share", () => {
+test("invitation sharing reports clipboard success only after a confirmed write", () => {
   assert.match(html, /<textarea id="inviteLink"/);
   assert.match(html, /id="copyInvite"/);
   assert.match(html, /id="shareInvite"/);
   assert.match(html, /id="selectInvite"/);
   assert.match(html, /navigator\.share\(/);
-  assert.match(html, /navigator\.clipboard\?\.writeText/);
+  assert.match(html, /await navigator\.clipboard\.writeText\(value\)/);
   assert.match(html, /document\.execCommand\("copy"\)/);
-  assert.match(html, /function legacyCopyInvitationLink\(value\)/);
-  assert.match(html, /temporaryField\.setSelectionRange\(0, temporaryField\.value\.length\)/);
-  assert.match(html, /clipboardWrite = navigator\.clipboard\.writeText\(value\)/);
   assert.match(html, /setSelectionRange\(0, field\.value\.length\)/);
+  assert.doesNotMatch(html, /function legacyCopyInvitationLink\(value\)/);
+});
+
+test("recipients can paste an invitation link before or after signing in", () => {
+  for (const id of ["authInviteUrl", "signedInInviteUrl", "continueAuthInvite", "continueSignedInInvite"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /function continueWithPastedInvite\(inputId, statusId\)/);
+  assert.match(html, /takeInviteTokenFromUrl\(value\)/);
+  assert.match(html, /sessionStorage\.setItem\(["']tw_pending_invite["']/);
+  assert.match(html, /event\.key === "Enter"/);
+  assert.match(html, /showInviteAcceptance\(\)/);
 });
 
 
