@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { verifyFirebaseIdToken } from "../worker.js";
+import worker, { verifyFirebaseIdToken } from "../worker.js";
 
 if (!globalThis.crypto?.subtle) globalThis.crypto = webcrypto;
 
@@ -62,6 +62,28 @@ function keyFetcher(jwk) {
     }
   });
 }
+
+test("allows this project's immutable Pages preview origin and rejects unrelated origins", async () => {
+  const allowedOrigin = "https://b617d0ed.project-two-preview.pages.dev";
+  const allowed = await worker.fetch(new Request("https://project-two-api.twoworlds.workers.dev/v1/invitations", {
+    method: "OPTIONS",
+    headers: {
+      Origin: allowedOrigin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type"
+    }
+  }), {});
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), allowedOrigin);
+  assert.match(allowed.headers.get("access-control-allow-methods"), /POST/);
+
+  const rejected = await worker.fetch(new Request("https://project-two-api.twoworlds.workers.dev/v1/invitations", {
+    method: "OPTIONS",
+    headers: { Origin: "https://evil-preview.pages.dev" }
+  }), {});
+  assert.equal(rejected.status, 403);
+  assert.equal(rejected.headers.get("access-control-allow-origin"), null);
+});
 
 test("accepts a correctly signed Firebase ID token for this project", async () => {
   const keys = await makeKeyPair();
