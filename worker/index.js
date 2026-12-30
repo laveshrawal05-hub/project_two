@@ -187,6 +187,52 @@ async function createInvitation(request, env, uid) {
   return json({ pairId, expiresAt }, 201, request.headers.get("origin") || "");
 }
 
+async function checkInvitation(request, env, uid) {
+  const body = await readJson(request, 4096);
+  const inviteId = body?.inviteId;
+  const inviteProof = body?.inviteProof;
+  if (!TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProof !== "string" || !/^[a-f0-9]{64}$/.test(inviteProof) ||
+      Object.keys(body || {}).sort().join(",") !== "inviteId,inviteProof") {
+    return json({ error: "Invalid invitation check" }, 400, request.headers.get("origin") || "");
+  }
+
+  const tokenHash = await sha256Hex(inviteId);
+  const inviteProofHash = await sha256Hex(inviteProof);
+  const invitation = await env.DB.prepare(`
+    SELECT pairs.owner_uid, pairs.partner_uid, pairs.status,
+           invitations.consumed_at, invitations.expires_at
+    FROM invitations
+    INNER JOIN pairs ON pairs.pair_id = invitations.pair_id
+    WHERE invitations.token_hash = ? AND invitations.invite_proof_hash = ?
+    LIMIT 1
+  `).bind(tokenHash, inviteProofHash).first();
+
+  if (!invitation) {
+    return json({ valid: false, reason: "unavailable" }, 200, request.headers.get("origin") || "");
+  }
+
+  // A consumed link may still be used by either existing participant to open
+  // the already-connected space. It must never create a third membership.
+  if (invitation.status === "active" &&
+      (invitation.owner_uid === uid || invitation.partner_uid === uid)) {
+    return json({ valid: false, alreadyMember: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (invitation.status !== "pending" ||
+      invitation.partner_uid !== null ||
+      invitation.consumed_at !== null ||
+      Number(invitation.expires_at) <= Date.now()) {
+    return json({ valid: false, reason: "unavailable" }, 200, request.headers.get("origin") || "");
+  }
+
+  if (invitation.owner_uid === uid) {
+    return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
+  }
+
+  return json({ valid: true }, 200, request.headers.get("origin") || "");
+}
+
 async function redeemInvitation(request, env, uid) {
   const body = await readJson(request, 4096);
   const inviteId = body?.inviteId;
@@ -460,6 +506,9 @@ export default {
       const { uid } = await authenticate(request, env);
       if (request.method === "POST" && url.pathname === "/v1/invitations") {
         return await createInvitation(request, env, uid);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/invitations/check") {
+        return await checkInvitation(request, env, uid);
       }
       if (request.method === "POST" && url.pathname === "/v1/invitations/redeem") {
         return await redeemInvitation(request, env, uid);
