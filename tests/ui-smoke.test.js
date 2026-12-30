@@ -146,3 +146,20 @@ test("invitation entry verifies account eligibility before presenting the join a
   assert.match(html, /No space has been joined/);
   assert.match(html, /await checkPrivateSpaceInvite\(/);
 });
+
+test("recipient prepares the encrypted key and backup before one-time redemption", async () => {
+  const source = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const start = source.indexOf("export async function redeemPrivateSpaceInvite(");
+  const end = source.indexOf("\nexport async function listPrivateSpaces(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const flow = source.slice(start, end);
+  const preflight = flow.indexOf("checkPrivateSpaceInvite(");
+  const decrypt = flow.indexOf("decryptPairSecretFromInvite(");
+  const backup = flow.indexOf("createEncryptedKeyBackup(");
+  const store = flow.indexOf("storePairSecret(");
+  const consume = flow.indexOf('/v1/invitations/redeem');
+  assert.ok(preflight >= 0 && decrypt > preflight);
+  assert.ok(backup > decrypt && store > backup);
+  assert.ok(consume > store);
+});
