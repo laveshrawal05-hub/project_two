@@ -26,7 +26,7 @@
     .action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
     .secondary{border:1px solid var(--line);background:#fff;color:var(--rose);border-radius:11px;padding:11px 14px;font-weight:700;font-size:12px}
     .secondary:disabled,.primary:disabled{opacity:.55;cursor:wait}
-    .link-input{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff8fa;color:#7a5868;font-size:11px}
+    .link-input{display:block;width:100%;min-height:88px;resize:vertical;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff8fa;color:#67495a;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text}.copy-help{font-size:11px;line-height:1.55;color:var(--muted);margin:8px 0 0}
     .space-state{font-size:12px;color:var(--rose);line-height:1.6;min-height:18px}
     .record-tabs{display:flex;gap:7px;padding:4px;background:#fff1f5;border-radius:12px;margin:14px 0}
     .record-tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;color:#9a7b89;font-weight:700;font-size:12px}
@@ -79,9 +79,13 @@
       <div id="auth">
         <h2>Welcome to your little universe</h2>
         <p class="sub">Sign in securely with your Google account. No separate password to create.</p>
+        <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
+          <strong>You've received a private invitation ♡</strong>
+          <p id="authInviteMessage">Sign in with your own Google account to continue. The invitation will appear after sign-in.</p>
+        </div>
         <button class="google" id="googleLogin" type="button">
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
-          Continue with Google
+          <span id="googleLoginLabel">Continue with Google</span>
         </button>
         <div class="toast" id="authMessage" role="status"></div>
       </div>
@@ -102,6 +106,7 @@
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
             <h3 class="guide-heading">You've been invited to a private space ♡</h3>
+            <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use the invited person's own Google account. It must be different from the account that created this invitation. If this is the creator's account, log out below and sign in with the recipient's account.</div>
             <ol class="guide-steps">
               <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
               <li><strong>Create your own recovery passphrase.</strong> It protects your encrypted recovery file on this device. It is not your Google password and does not need to match the other person's passphrase.</li>
@@ -135,9 +140,12 @@
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
-            <label class="field"><span>One-time invitation link</span><input id="inviteLink" class="link-input" type="text" readonly aria-label="Private invitation link"></label>
+            <label class="field"><span>One-time invitation link</span><textarea id="inviteLink" class="link-input" rows="3" readonly spellcheck="false" autocomplete="off" aria-label="Private invitation link"></textarea></label>
+            <p class="copy-help">On a phone, use Share or Copy. You can also select the full link and choose Copy from your device menu.</p>
             <div class="action-row">
-              <button class="secondary" id="copyInvite" type="button">Copy invitation link</button>
+              <button class="secondary" id="copyInvite" type="button">Copy link</button>
+              <button class="secondary" id="shareInvite" type="button">Share link…</button>
+              <button class="secondary" id="selectInvite" type="button">Select link</button>
               <button class="secondary" id="refreshSpaces" type="button">Check connection</button>
               <button class="secondary" id="revokeInvite" type="button">Cancel this invite</button>
             </div>
@@ -344,6 +352,16 @@
     $("userEmail").textContent = "";
     $("userPhoto").removeAttribute("src");
     $("userPhoto").classList.add("hidden");
+    const hasInvite = Boolean(pendingInvite || inviteCaptureError);
+    $("authInviteNotice").classList.toggle("hidden", !hasInvite);
+    $("googleLoginLabel").textContent = pendingInvite ? "Sign in to accept invitation" : "Continue with Google";
+    if (inviteCaptureError) {
+      $("authInviteMessage").textContent = "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.";
+    } else if (pendingInvite) {
+      $("authInviteMessage").textContent = "Invitation detected. Sign in with your own Google account (not the sender's account). After sign-in, the secure acceptance steps will appear here.";
+    } else {
+      $("authInviteMessage").textContent = "Sign in securely with your Google account. No separate password to create.";
+    }
   }
   function updateProfile(user) {
     $("auth").classList.add("hidden");
@@ -457,7 +475,8 @@
     ownedPendingPairId = null;
     hideSpacePanels();
     $("acceptInvitePanel").classList.remove("hidden");
-    setStatus("Invitation found. Choose a recovery passphrase to securely join.");
+    $("inviteSignedInEmail").textContent = currentUser?.email || "your Google account";
+    setStatus("Invitation found. Check that this is the recipient's Google account, then choose a recovery passphrase to join.");
     return true;
   }
 
@@ -703,17 +722,81 @@
     }
   });
 
-  $("copyInvite").addEventListener("click", async () => {
-    const value = $("inviteLink").value;
-    if (!value) return setStatus("The invitation link is not available in this browser session.");
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Invitation link copied. Share it only with the intended person.");
-    } catch {
-      $("inviteLink").focus();
-      $("inviteLink").select();
-      setStatus("Select and copy the invitation link manually.");
+  function selectInvitationLink() {
+    const field = $("inviteLink");
+    if (!field.value) {
+      setStatus("The invitation link is not available in this browser session. Cancel this invite and create a fresh one.");
+      return false;
     }
+    field.focus({ preventScroll: true });
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    return true;
+  }
+
+  async function copyInvitationLink() {
+    const field = $("inviteLink");
+    const value = field.value;
+    if (!value) {
+      setStatus("The invitation link is not available in this browser session. Cancel this invite and create a fresh one.");
+      return false;
+    }
+    try {
+      if (navigator.clipboard?.writeText && globalThis.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch {
+      // Try the compatibility fallback below; some browsers deny clipboard permission.
+    }
+    selectInvitationLink();
+    try {
+      if (document.execCommand("copy")) return true;
+    } catch {
+      // Keep the link selected so the user can use the device's own Copy command.
+    }
+    return false;
+  }
+
+  $("copyInvite").addEventListener("click", async () => {
+    const copied = await copyInvitationLink();
+    setStatus(copied
+      ? "Invitation link copied. Send it privately to the intended person."
+      : "The full link is selected. Use Copy from your device menu, or press Ctrl+C (Cmd+C on Mac). On a phone, press and hold the selected link and tap Copy.");
+  });
+
+  $("selectInvite").addEventListener("click", () => {
+    if (selectInvitationLink()) {
+      setStatus("The full invitation link is selected. Use Copy from your device menu, or press Ctrl+C (Cmd+C on Mac).");
+    }
+  });
+
+  $("shareInvite").addEventListener("click", async () => {
+    const value = $("inviteLink").value;
+    if (!value) {
+      setStatus("The invitation link is not available in this browser session. Cancel this invite and create a fresh one.");
+      return;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Your private Two Worlds invitation",
+          text: "I've invited you to our private space. Open this link and sign in with your own Google account to join.",
+          url: value
+        });
+        setStatus("Share sheet opened. Send the invitation only to the intended person.");
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") {
+          setStatus("Sharing was cancelled. Your invitation is still available here.");
+          return;
+        }
+      }
+    }
+    const copied = await copyInvitationLink();
+    setStatus(copied
+      ? "Sharing is not available in this browser, so the invitation link was copied instead."
+      : "The full link is selected. Use Copy from your device menu, or press Ctrl+C (Cmd+C on Mac).");
   });
 
   $("revokeInvite").addEventListener("click", async () => {
