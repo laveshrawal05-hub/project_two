@@ -94,6 +94,9 @@ test("invitation sharing supports copy, manual selection and native share", () =
   assert.match(html, /navigator\.share\(/);
   assert.match(html, /navigator\.clipboard\?\.writeText/);
   assert.match(html, /document\.execCommand\("copy"\)/);
+  assert.match(html, /function legacyCopyInvitationLink\(value\)/);
+  assert.match(html, /temporaryField\.setSelectionRange\(0, temporaryField\.value\.length\)/);
+  assert.match(html, /clipboardWrite = navigator\.clipboard\.writeText\(value\)/);
   assert.match(html, /setSelectionRange\(0, field\.value\.length\)/);
 });
 
