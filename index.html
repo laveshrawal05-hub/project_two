@@ -345,7 +345,10 @@
   function restoreKeyBackupLink(pairId) {
     const existing = $("backupNotice").querySelector("a[data-pair-id]");
     if (existing?.dataset.pairId === pairId) return;
-    const saved = sessionStorage.getItem("tw_key_backup_" + pairId);
+    let saved = null;
+    try { saved = sessionStorage.getItem("tw_key_backup_" + pairId); } catch {
+      // The backup can be downloaded when first created even if session storage is blocked.
+    }
     if (saved) offerKeyBackup(pairId, saved);
   }
   function hideSpacePanels() {
@@ -847,8 +850,12 @@
     setStatus("Revoking the unused invitation…");
     try {
       await revokePrivateSpaceInvite(currentUser, pairId);
-      sessionStorage.removeItem("tw_invite_" + pairId);
-      sessionStorage.removeItem("tw_key_backup_" + pairId);
+      try {
+        sessionStorage.removeItem("tw_invite_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId);
+      } catch {
+        // Revocation must not depend on browser session storage being available.
+      }
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       $("backupNotice").replaceChildren();
