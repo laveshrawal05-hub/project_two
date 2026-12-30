@@ -27,6 +27,9 @@
     .secondary{border:1px solid var(--line);background:#fff;color:var(--rose);border-radius:11px;padding:11px 14px;font-weight:700;font-size:12px}
     .secondary:disabled,.primary:disabled{opacity:.55;cursor:wait}
     .link-input{display:block;width:100%;min-height:88px;resize:vertical;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff8fa;color:#67495a;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text}.copy-help{font-size:11px;line-height:1.55;color:var(--muted);margin:8px 0 0}
+    .invite-paste{margin:16px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff8fa}
+    .invite-paste .field{margin:0 0 8px}.invite-paste textarea{display:block;width:100%;min-height:58px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:var(--ink);font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text}
+    .invite-paste .secondary{width:100%;margin-top:9px}.invite-paste .toast{min-height:0;margin-top:7px}
     .space-state{font-size:12px;color:var(--rose);line-height:1.6;min-height:18px}
     .record-tabs{display:flex;gap:7px;padding:4px;background:#fff1f5;border-radius:12px;margin:14px 0}
     .record-tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;color:#9a7b89;font-weight:700;font-size:12px}
@@ -79,6 +82,12 @@
       <div id="auth">
         <h2>Welcome to your little universe</h2>
         <p class="sub">Sign in securely with your Google account. No separate password to create.</p>
+        <div class="invite-paste" id="authInviteEntry">
+          <label class="field" for="authInviteUrl"><span>Already have an invitation link?</span></label>
+          <textarea id="authInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
+          <button class="secondary" id="continueAuthInvite" type="button">Continue with invitation</button>
+          <div class="toast" id="authInviteEntryStatus" role="status" aria-live="polite"></div>
+        </div>
         <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
           <strong>You've received a private invitation ♡</strong>
           <p id="authInviteMessage">Sign in with your own Google account to continue. The invitation will appear after sign-in.</p>
@@ -102,6 +111,12 @@
         <p class="sub">A private space for the moments that matter.</p>
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
+          <div class="invite-paste" id="signedInInviteEntry">
+            <label class="field" for="signedInInviteUrl"><span>Have an invitation link? Paste it here</span></label>
+            <textarea id="signedInInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
+            <button class="secondary" id="continueSignedInInvite" type="button">Continue with invitation</button>
+            <div class="toast" id="signedInInviteEntryStatus" role="status" aria-live="polite"></div>
+          </div>
           <div id="backupNotice" class="space-state" role="status"></div>
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
@@ -513,6 +528,7 @@
 
   function showInviteAcceptance() {
     if (!pendingInvite) return false;
+    $("signedInInviteEntry").classList.add("hidden");
     activePair = null;
     ownedPendingPairId = null;
     hideSpacePanels();
@@ -817,34 +833,76 @@
       setStatus("The invitation link is not available in this browser session. Cancel this invite and create a fresh one.");
       return false;
     }
-
-    // Start the modern write during the original user gesture, but do not
-    // await a rejected permission request before trying the synchronous path.
-    let clipboardWrite = null;
+    // Report success only after the browser confirms the Clipboard API write.
     try {
       if (navigator.clipboard?.writeText && globalThis.isSecureContext) {
-        clipboardWrite = navigator.clipboard.writeText(value);
+        await navigator.clipboard.writeText(value);
+        return true;
       }
     } catch {
-      // Continue with the synchronous compatibility path.
-    }
-
-    const legacyCopied = legacyCopyInvitationLink(value);
-    if (legacyCopied) {
-      if (clipboardWrite) clipboardWrite.catch(() => {});
-      return true;
-    }
-    if (clipboardWrite) {
-      try {
-        await clipboardWrite;
-        return true;
-      } catch {
-        // Leave the visible link selected for a manual device-menu copy.
-      }
+      // Fall back to selecting the actual visible link field below.
     }
     selectInvitationLink();
+    try {
+      if (document.execCommand("copy") === true) return true;
+    } catch {
+      // Leave the visible link selected for manual copying.
+    }
     return false;
   }
+
+  function continueWithPastedInvite(inputId, statusId) {
+    const field = $(inputId);
+    const status = $(statusId);
+    const value = field.value.trim();
+    if (!value) {
+      status.textContent = "Paste the complete invitation link first.";
+      field.focus();
+      return;
+    }
+    try {
+      const parsed = takeInviteTokenFromUrl(value);
+      if (!parsed) throw new Error("This link does not contain a Two Worlds invitation.");
+      pendingInvite = parsed;
+      inviteCaptureError = "";
+      try { sessionStorage.setItem("tw_pending_invite", JSON.stringify(parsed)); } catch {
+        // Keep the invitation in memory for this tab if browser storage is blocked.
+      }
+      field.value = "";
+      status.textContent = currentUser
+        ? "Invitation link added. Check the Google account shown below, then continue."
+        : "Invitation link saved. Sign in with the invited person's Google account.";
+      if (currentUser) {
+        $("signedInInviteEntry").classList.add("hidden");
+        showInviteAcceptance();
+      } else {
+        $("authInviteEntry").classList.add("hidden");
+        showSignedOut();
+      }
+    } catch (error) {
+      status.textContent = error.message || "Could not read this invitation link. Paste the complete link, including the part after #.";
+      field.focus();
+    }
+  }
+
+  $("continueAuthInvite").addEventListener("click", () => {
+    continueWithPastedInvite("authInviteUrl", "authInviteEntryStatus");
+  });
+  $("authInviteUrl").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      continueWithPastedInvite("authInviteUrl", "authInviteEntryStatus");
+    }
+  });
+  $("continueSignedInInvite").addEventListener("click", () => {
+    continueWithPastedInvite("signedInInviteUrl", "signedInInviteEntryStatus");
+  });
+  $("signedInInviteUrl").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      continueWithPastedInvite("signedInInviteUrl", "signedInInviteEntryStatus");
+    }
+  });
 
   $("copyInvite").addEventListener("click", async () => {
     const copied = await copyInvitationLink();
