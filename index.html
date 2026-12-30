@@ -784,6 +784,32 @@
     return true;
   }
 
+  function legacyCopyInvitationLink(value) {
+    // Run this synchronously inside the click handler so the browser's user
+    // activation is still available when the modern Clipboard API is denied.
+    const temporaryField = document.createElement("textarea");
+    temporaryField.value = value;
+    temporaryField.setAttribute("readonly", "");
+    temporaryField.setAttribute("aria-hidden", "true");
+    temporaryField.style.position = "fixed";
+    temporaryField.style.top = "0";
+    temporaryField.style.left = "-10000px";
+    temporaryField.style.opacity = "0";
+    document.body.appendChild(temporaryField);
+    temporaryField.focus({ preventScroll: true });
+    temporaryField.select();
+    temporaryField.setSelectionRange(0, temporaryField.value.length);
+    let copied = false;
+    try {
+      copied = document.execCommand("copy") === true;
+    } catch {
+      copied = false;
+    } finally {
+      temporaryField.remove();
+    }
+    return copied;
+  }
+
   async function copyInvitationLink() {
     const field = $("inviteLink");
     const value = field.value;
@@ -791,20 +817,32 @@
       setStatus("The invitation link is not available in this browser session. Cancel this invite and create a fresh one.");
       return false;
     }
+
+    // Start the modern write during the original user gesture, but do not
+    // await a rejected permission request before trying the synchronous path.
+    let clipboardWrite = null;
     try {
       if (navigator.clipboard?.writeText && globalThis.isSecureContext) {
-        await navigator.clipboard.writeText(value);
-        return true;
+        clipboardWrite = navigator.clipboard.writeText(value);
       }
     } catch {
-      // Try the compatibility fallback below; some browsers deny clipboard permission.
+      // Continue with the synchronous compatibility path.
+    }
+
+    const legacyCopied = legacyCopyInvitationLink(value);
+    if (legacyCopied) {
+      if (clipboardWrite) clipboardWrite.catch(() => {});
+      return true;
+    }
+    if (clipboardWrite) {
+      try {
+        await clipboardWrite;
+        return true;
+      } catch {
+        // Leave the visible link selected for a manual device-menu copy.
+      }
     }
     selectInvitationLink();
-    try {
-      if (document.execCommand("copy")) return true;
-    } catch {
-      // Keep the link selected so the user can use the device's own Copy command.
-    }
     return false;
   }
 
