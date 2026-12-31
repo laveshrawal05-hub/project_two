@@ -197,6 +197,8 @@ test("fixed recovery passphrases exist only in tests and each participant can us
 
 test("the signed-in space is a two-page diary with cursor-based inline stickers", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /const pairSummary = \$\("pairSummary"\)/);
+  assert.match(book, /if \(pairSummary\) heading\.append\(pairSummary\)/);
   assert.match(book, /book-spread/);
   assert.match(book, /book-page-left/);
   assert.match(book, /book-page-right/);
