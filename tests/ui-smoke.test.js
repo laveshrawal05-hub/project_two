@@ -207,6 +207,11 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /observe\(\$\("diary"\)/);
   assert.match(book, /settingsScreen\.classList\.remove\("hidden"\)/);
   assert.match(book, /bookScreen\.classList\.remove\("hidden"\)/);
+  assert.match(book, /mobile-page-nav/);
+  assert.match(book, /function selectMobilePage\(side\)/);
+  assert.match(book, /leftPageButton\.textContent = "Our letters"/);
+  assert.match(book, /rightPageButton\.textContent = "Our little gallery"/);
+  assert.match(book, /book\.page-not-used/);
   assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
@@ -230,4 +235,13 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   } finally {
     await unlink(path).catch(() => {});
   }
+});
+
+test("a missing local key explains how to unlock the diary instead of looking like an empty chat", () => {
+  const start = html.indexOf("async function renderRecords()");
+  const end = html.indexOf("function clearPhotoObjectUrls()", start);
+  const flow = html.slice(start, end);
+  assert.match(flow, /private key for this space is not available on this device/);
+  assert.match(flow, /tw:open-settings/);
+  assert.match(flow, /Your private diary is locked on this device/);
 });
