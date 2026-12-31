@@ -395,6 +395,8 @@ test("Hide stays reachable on mobile and remains beside Save on wider layouts", 
   assert.match(book, /hideMessagesButton\.parentNode !== mobilePageNav/);
   assert.match(book, /recordFormActions\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
   assert.match(book, /mobile-page-nav #hideMessages\{/);
+  assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
+  assert.match(book, /isPhotosTab \? bookToolbar : recordFormActions/);
   assert.match(book, /aria-label: "Diary pages"/);
 });
 
