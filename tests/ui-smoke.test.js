@@ -32,6 +32,7 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.doesNotMatch(html, /localStorage/);
   assert.doesNotMatch(html, /window\.prompt/);
   assert.match(html, /Optional: protect a backup for a new device/);
+  assert.match(html, /<summary>Advanced: restore on a new device<\/summary>/);
   assert.match(html, /Without a backup, clearing this browser's data or losing this device can permanently remove access/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
