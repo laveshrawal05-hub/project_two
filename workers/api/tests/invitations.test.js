@@ -175,7 +175,7 @@ test("new invitations bind the intended Google email using only its hash", async
   const insert = statements[2];
   assert.match(insert.sql, /recipient_email_hash/);
   assert.equal(insert.values.includes(recipientEmail), false);
-  assert.equal(insert.values[7], await recipientHash(recipientEmail));
+  assert.equal(insert.values[7], await recipientHash(inviteId, recipientEmail));
 });
 
 test("redemption checks the verified recipient email hash before activating a pair", async () => {
@@ -236,7 +236,7 @@ test("invitation check allows a different recipient account", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
-    recipient_email_hash: await recipientHash("recipient@example.com"),
+    recipient_email_hash: await recipientHash(inviteId, "recipient@example.com"),
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.equal(result.status, 200);
@@ -263,7 +263,7 @@ test("invitation check rejects a different verified Google email", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
-    recipient_email_hash: await recipientHash("recipient@example.com"),
+    recipient_email_hash: await recipientHash(inviteId, "recipient@example.com"),
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.deepEqual(result.body, { valid: false, reason: "wrong_recipient" });
