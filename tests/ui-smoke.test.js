@@ -206,6 +206,7 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /\[\[sticker:/);
   assert.match(book, /\[\[photo:/);
   assert.match(book, /insertPhoto/);
+  assert.match(book, /EMOJI\.includes\(legacy\[1\]\)/);
   assert.match(book, /tw:upload-inline-photo/);
   assert.match(book, /tw:load-inline-photo/);
   assert.match(book, /form\.addEventListener\("submit", syncEditor, true\)/);
