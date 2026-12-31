@@ -507,6 +507,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showPendingPair(pair) {
     activePair = null;
+    privacyPinConfigured = false;
+    privacyLocked = false;
     ownedPendingPairId = pair.pair_id;
     hideSpacePanels();
     $("pendingPair").classList.remove("hidden");
@@ -633,6 +635,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function showNoPair() {
     activePair = null;
+    privacyPinConfigured = false;
+    privacyLocked = false;
     ownedPendingPairId = null;
     hideSpacePanels();
     $("noPair").classList.remove("hidden");
@@ -767,8 +771,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!$("records").children.length) {
       $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
     }
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
     try {
-      const items = await listPrivateSpaceRecords(currentUser, activePair.pair_id);
+      const items = await listPrivateSpaceRecords(currentUser, pairId);
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       const filtered = items.filter(item => item.type === activeTab);
       $("records").innerHTML = filtered.length ? filtered.map(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
@@ -796,6 +803,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         });
       });
     } catch (error) {
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (error?.message === "The private key for this space is not available on this device.") {
         const notice = document.createElement("div");
         notice.className = "empty";
@@ -824,16 +832,21 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   async function renderPhotos() {
     if (!currentUser || !activePair || privacyLocked) return;
     clearPhotoObjectUrls();
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    const renderUrls = [];
     $("photoGrid").innerHTML = '<div class="empty">Loading encrypted photos…</div>';
     try {
-      const photos = await listPrivateSpacePhotos(currentUser, activePair.pair_id);
+      const photos = await listPrivateSpacePhotos(currentUser, pairId);
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (!photos.length) {
         $("photoGrid").innerHTML = '<div class="empty">Your shared photos will live here. ♡</div>';
         return;
       }
       const cards = await Promise.all(photos.map(async photo => {
-        const blob = await downloadPrivateSpacePhoto(currentUser, activePair.pair_id, photo.media_id);
+        const blob = await downloadPrivateSpacePhoto(currentUser, pairId, photo.media_id);
         const url = URL.createObjectURL(blob);
+        renderUrls.push(url);
         photoObjectUrls.push(url);
         const date = photo.created_at ? new Date(photo.created_at).toLocaleDateString() : "A shared moment";
         const remove = photo.author_uid === currentUser.uid
@@ -842,6 +855,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         return '<article class="photo-card"><img src="' + url + '" alt="Private shared photo" loading="lazy"><small>' +
           escapeHtml(date) + '</small>' + remove + '</article>';
       }));
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) {
+        renderUrls.forEach(url => URL.revokeObjectURL(url));
+        photoObjectUrls = photoObjectUrls.filter(url => !renderUrls.includes(url));
+        return;
+      }
       $("photoGrid").innerHTML = cards.join("");
       $("photoGrid").querySelectorAll("[data-delete-photo]").forEach(button => {
         button.addEventListener("click", async () => {
@@ -858,6 +876,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         });
       });
     } catch (error) {
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       $("photoGrid").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these photos.") + '</div>';
       $("photoStatus").textContent = "No plaintext fallback was used.";
     }
