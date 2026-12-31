@@ -302,3 +302,16 @@ test("a forgotten device PIN can be reset only through the participant's encrypt
   assert.match(html, /The old device PIN was reset/);
   assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
 });
+
+test("the inline application module parses as JavaScript", async () => {
+  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  assert.ok(match, "application module must be present");
+  const path = join(tmpdir(), "project-two-inline-module-check-" + process.pid + ".mjs");
+  try {
+    await writeFile(path, match[1], "utf8");
+    const checked = spawnSync(process.execPath, ["--check", path], { encoding: "utf8" });
+    assert.equal(checked.status, 0, checked.stderr || checked.stdout);
+  } finally {
+    await unlink(path).catch(() => {});
+  }
+});
