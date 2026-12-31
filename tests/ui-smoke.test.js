@@ -468,3 +468,46 @@ test("connected space has a one-tap route to private messages", () => {
   assert.match(html, /id="startPrivateChat"/);
   assert.match(html, /setTab\("chat"\);[\s\S]*?recordBody.*?focus/);
 });
+
+
+test("deletion status polling does not hide and re-show the action buttons", () => {
+  const start = html.indexOf("async function refreshPairDeletionState()");
+  const end = html.indexOf("async function completePairDeletion(", start);
+  const flow = html.slice(start, end);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  assert.match(flow, /if \(deletionStatusInFlight\) return/);
+  assert.doesNotMatch(flow.slice(0, flow.indexOf("try {")), /classList\.add\(["']hidden["']\)/);
+  assert.match(flow, /classList\.toggle\(["']hidden["'], Boolean\(deletion\)\)/);
+  assert.match(flow, /Your current action remains available/);
+  assert.match(html, /class="secondary hidden" id="cancelDeleteSpace" type="button"/);
+  assert.match(html, /class="primary hidden" id="confirmDeleteSpace" type="button"/);
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  assert.doesNotMatch(active, /await refreshPairDeletionState\(\)/);
+});
+
+test("signed-in users have direct shortcuts for inviting, pending invitations and the diary book", () => {
+  for (const id of ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  const noPair = html.slice(html.indexOf("function showNoPair()"), html.indexOf("async function showInviteAcceptance()"));
+  assert.match(noPair, /invitePersonShortcut.*classList\.remove\("hidden"\)/);
+  const pending = html.slice(html.indexOf("async function showPendingPair("), html.indexOf("async function showActivePair("));
+  assert.match(pending, /viewPendingInviteShortcut.*classList\.remove\("hidden"\)/);
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  assert.match(active, /openDiaryBookShortcut.*classList\.remove\("hidden"\)/);
+  assert.match(html, /tw:open-diary-book/);
+});
+
+test("the diary book reconciles login state even when the privacy event fires before its script loads", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  assert.match(active, /dataPrivacyLocked|dataset\.privacyLocked = "pending"/);
+  assert.match(active, /dataset\.privacyLocked = String\(privacyLocked\)/);
+  assert.match(book, /pair\.dataset\.privacyLocked === "true"/);
+  assert.match(book, /pair\.dataset\.privacyLocked === "false"/);
+  assert.match(book, /document\.addEventListener\("tw:open-diary-book", showDiaryBook\)/);
+  assert.match(book, /if \(!pair\.classList\.contains\("hidden"\)\)/);
+  assert.match(book, /pair\.dataset\.privacyLocked = "true"/);
+  assert.match(book, /pair\.dataset\.privacyLocked = "false"/);
+});

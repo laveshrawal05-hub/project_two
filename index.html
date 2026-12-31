@@ -13,7 +13,9 @@
     header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}.brand{font-family:Georgia,serif;font-size:25px;letter-spacing:.3px}.brand span{color:var(--rose)}.top-note{font-size:12px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
     main{flex:1;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:7%;padding:35px 0 70px}.intro h1{font:clamp(42px,6vw,70px)/1.04 Georgia,serif;margin:0 0 22px;letter-spacing:-1.8px}.intro h1 em{color:var(--rose);font-weight:400}.intro p{font-size:16px;line-height:1.8;color:#866d7a;max-width:440px}.ornament{font-size:28px;color:#d98ba5;margin-bottom:22px}.card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px;padding:clamp(24px,4vw,40px);backdrop-filter:blur(14px)}
     .tabs{display:flex;gap:8px;padding:5px;background:#fff1f5;border-radius:14px;margin-bottom:27px}.tabs button{flex:1;border:0;background:transparent;padding:12px;border-radius:10px;color:#9a7b89;font-weight:600}.tabs button.active{background:white;color:var(--rose);box-shadow:0 3px 12px #8c496012}
-    h2{font:30px Georgia,serif;margin:0 0 8px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px;line-height:1.6}.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#806574;margin-bottom:8px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fffdfd;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #e88ca91c}.primary{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 8px 18px #d77d9b36;margin-top:8px}.switch{border:0;background:none;color:var(--rose);font-weight:700;padding:12px 0 0;width:100%;font-size:13px}.hidden{display:none!important}.welcome{display:none;text-align:center;width:100%;min-width:0}.welcome.show{display:block}.welcome .heart{font-size:42px;margin:4px}.welcome h2{font-size:34px;max-width:100%;margin-inline:auto;overflow-wrap:anywhere}.welcome .sub{max-width:100%;margin-inline:auto;text-align:center;overflow-wrap:anywhere}.diary-list{display:grid;gap:10px;margin:18px 0}.profile{display:flex;align-items:center;justify-content:center;gap:12px;width:fit-content;max-width:100%;flex-wrap:wrap;margin:0 auto 18px;padding:10px 13px;border:1px solid var(--line);border-radius:14px;background:#fff7fa;text-align:center}
+    h2{font:30px Georgia,serif;margin:0 0 8px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px;line-height:1.6}.field{display:block;margin:15px 0}.field span{display:block;font-size:12px;font-weight:700;color:#806574;margin-bottom:8px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:#fffdfd;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #e88ca91c}.primary{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 8px 18px #d77d9b36;margin-top:8px}.switch{border:0;background:none;color:var(--rose);font-weight:700;padding:12px 0 0;width:100%;font-size:13px}.hidden{display:none!important}.welcome{display:none;text-align:center;width:100%;min-width:0}.welcome.show{display:block}.welcome .heart{font-size:42px;margin:4px}.welcome h2{font-size:34px;max-width:100%;margin-inline:auto;overflow-wrap:anywhere}.welcome .sub{max-width:100%;margin-inline:auto;text-align:center;overflow-wrap:anywhere}.welcome-shortcuts{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 14px}
+    .welcome-shortcuts .secondary{min-height:42px}
+    .diary-list{display:grid;gap:10px;margin:18px 0}.profile{display:flex;align-items:center;justify-content:center;gap:12px;width:fit-content;max-width:100%;flex-wrap:wrap;margin:0 auto 18px;padding:10px 13px;border:1px solid var(--line);border-radius:14px;background:#fff7fa;text-align:center}
     .profile-photo{width:40px;height:40px;flex:0 0 40px;object-fit:cover;border-radius:50%;border:2px solid #f4dce5}
     .profile-details{min-width:0;max-width:100%;display:grid;gap:3px;text-align:center;overflow-wrap:anywhere}
     .profile-label{font-size:9px;letter-spacing:1.2px;font-weight:700;color:#a0808f}
@@ -144,6 +146,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <span class="profile-label">SIGNED IN AS</span>
             <span id="userEmail"></span>
           </div>
+        </div>
+        <div class="welcome-shortcuts" aria-label="Diary shortcuts">
+          <button class="secondary hidden" id="invitePersonShortcut" type="button">Invite your person ♡</button>
+          <button class="secondary hidden" id="viewPendingInviteShortcut" type="button">View invitation link ♡</button>
+          <button class="secondary hidden" id="openDiaryBookShortcut" type="button">Open diary book ♡</button>
         </div>
         <h2 id="hello">Your little universe</h2>
         <p class="sub">A private space for the moments that matter.</p>
@@ -277,10 +284,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
               <div class="space-state" id="deleteSpaceStatus" role="status">Checking deletion status…</div>
               <div class="action-row">
                 <button class="secondary" id="refreshDeleteState" type="button">Refresh status</button>
-                <button class="secondary" id="requestDeleteSpace" type="button">Request deletion</button>
-                <button class="secondary" id="cancelDeleteSpace" type="button">Cancel my request</button>
-                <button class="secondary" id="declineDeleteSpace" type="button">Decline request</button>
-                <button class="primary" id="confirmDeleteSpace" type="button">Confirm permanent deletion</button>
+                <button class="secondary" id="requestDeleteSpace" type="button" disabled>Request deletion</button>
+                <button class="secondary hidden" id="cancelDeleteSpace" type="button">Cancel my request</button>
+                <button class="secondary hidden" id="declineDeleteSpace" type="button">Decline request</button>
+                <button class="primary hidden" id="confirmDeleteSpace" type="button">Confirm permanent deletion</button>
               </div>
               <p class="key-note">This removes the shared cloud records and space. Previously downloaded recovery files, exports, and copies already stored on an individual device cannot be remotely erased.</p>
             </section>
@@ -372,6 +379,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let spacesRefreshInFlight = false;
   let lastKnownPendingPair = null;
   let inviteRecipientEmail = "";
+  let deletionStatusInFlight = false;
+  let deletionStatusPairId = null;
+  let deletionStatusReadyForPair = null;
   let cachedRecords = null;
   let cachedRecordsPairId = null;
   let editingRecordId = null;
@@ -460,6 +470,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     activePair = null;
     lastKnownPendingPair = null;
     inviteRecipientEmail = "";
+    ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
+    $("activePair").removeAttribute("data-privacy-locked");
     privacyPinConfigured = false;
     privacyLocked = false;
     $("diary").classList.remove("show");
@@ -510,6 +522,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showPendingPair(pair) {
     lastKnownPendingPair = pair;
+    ["invitePersonShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
+    $("viewPendingInviteShortcut").classList.remove("hidden");
+    $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
     privacyPinConfigured = false;
     privacyLocked = false;
@@ -556,7 +571,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   async function showActivePair(pair) {
     lastKnownPendingPair = null;
     inviteRecipientEmail = "";
+    ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
     activePair = pair;
+    $("activePair").dataset.privacyLocked = "pending";
+    if (deletionStatusReadyForPair !== pair.pair_id) {
+      $("requestDeleteSpace").disabled = true;
+      $("requestDeleteSpace").classList.remove("hidden");
+      ["cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"].forEach(id => $(id).classList.add("hidden"));
+      $("deleteSpaceStatus").textContent = "Checking deletion status…";
+    }
     ownedPendingPairId = null;
     hideSpacePanels();
     $("activePair").classList.remove("hidden");
@@ -577,7 +600,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       privacyLocked = true;
       setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
     }
-    await refreshPairDeletionState();
+    $("activePair").dataset.privacyLocked = String(privacyLocked);
+    $("openDiaryBookShortcut").classList.remove("hidden");
+    // Do not hold the diary-book transition on the independent deletion-status API.
+    refreshPairDeletionState();
     if (privacyLocked) {
       clearRenderedPrivateMedia();
       document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: true } }));
@@ -590,26 +616,43 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function refreshPairDeletionState() {
     if (!activePair || !currentUser) return;
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    // The seven-second poll must never hide the current action while the next
+    // status request is in flight. Keep the last confirmed controls on screen.
+    if (deletionStatusInFlight) return;
+    deletionStatusInFlight = true;
+    deletionStatusPairId = pairId;
     const requestButton = $("requestDeleteSpace");
     const cancelButton = $("cancelDeleteSpace");
     const declineButton = $("declineDeleteSpace");
     const confirmButton = $("confirmDeleteSpace");
-    [requestButton, cancelButton, declineButton, confirmButton].forEach(button => button.classList.add("hidden"));
     try {
-      const deletion = await getPairDeletionRequest(currentUser, activePair.pair_id);
+      const deletion = await getPairDeletionRequest(currentUser, pairId);
+      if (!currentUser || currentUser.uid !== userId || !activePair || activePair.pair_id !== pairId) return;
+      // Apply visibility only after a successful response. A network error leaves
+      // the previous, known-good action visible instead of making it blink away.
+      requestButton.classList.toggle("hidden", Boolean(deletion));
+      cancelButton.classList.toggle("hidden", !deletion || deletion.requester_uid !== userId);
+      declineButton.classList.toggle("hidden", !deletion || deletion.requester_uid === userId);
+      confirmButton.classList.toggle("hidden", !deletion || deletion.requester_uid === userId);
+      requestButton.disabled = false;
+      deletionStatusReadyForPair = pairId;
       if (!deletion) {
-        requestButton.classList.remove("hidden");
         $("deleteSpaceStatus").textContent = "No deletion request is pending.";
-      } else if (deletion.requester_uid === currentUser.uid) {
-        cancelButton.classList.remove("hidden");
+      } else if (deletion.requester_uid === userId) {
         $("deleteSpaceStatus").textContent = "Your request is waiting for the other participant to confirm.";
       } else {
-        declineButton.classList.remove("hidden");
-        confirmButton.classList.remove("hidden");
         $("deleteSpaceStatus").textContent = "The other participant requested deletion. Confirm only if you both agree.";
       }
     } catch (error) {
-      $("deleteSpaceStatus").textContent = error.message || "Could not check deletion status.";
+      if (currentUser?.uid === userId && activePair?.pair_id === pairId) {
+        $("deleteSpaceStatus").textContent = error.message || "Could not check deletion status. Your current action remains available.";
+      }
+    } finally {
+      deletionStatusInFlight = false;
+      deletionStatusPairId = null;
+      if (activePair && activePair.pair_id !== pairId) queueMicrotask(refreshPairDeletionState);
     }
   }
 
@@ -646,6 +689,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function showNoPair() {
     lastKnownPendingPair = null;
     inviteRecipientEmail = "";
+    ["viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
+    $("invitePersonShortcut").classList.remove("hidden");
+    $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
     privacyPinConfigured = false;
     privacyLocked = false;
@@ -682,6 +728,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
 
       if (result?.valid === true) {
+        ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
         $("signedInInviteEntry").classList.add("hidden");
         $("acceptInvitePanel").classList.remove("hidden");
         $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
@@ -1503,6 +1550,18 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
   $("refreshDeleteState").addEventListener("click", refreshPairDeletionState);
+  $("invitePersonShortcut").addEventListener("click", () => {
+    $("noPair").classList.remove("hidden");
+    $("noPair").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("recipientEmail").focus({ preventScroll: true });
+  });
+  $("viewPendingInviteShortcut").addEventListener("click", () => {
+    $("pendingPair").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("inviteLink").focus({ preventScroll: true });
+  });
+  $("openDiaryBookShortcut").addEventListener("click", () => {
+    document.dispatchEvent(new Event("tw:open-diary-book"));
+  });
   $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
   $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));
   $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
@@ -1735,6 +1794,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
-<script src="src/diary-book.js?v=dear-diary-search-return-noto-gifs-1" defer></script>
+<script src="src/diary-book.js?v=dear-diary-navigation-invite-deletion-stable-1" defer></script>
 </body>
 </html>
