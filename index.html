@@ -1402,12 +1402,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
   $("confirmDeleteSpace").addEventListener("click", () => completePairDeletion("confirm", "confirmDeleteSpace"));
 
-  function lockScreenRecoveryReset() {
-    return !privacyPinConfigured && document.querySelector(".privacy-lock-screen:not(.hidden)") !== null;
-  }
-
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
+    const wasPrivacyLocked = privacyLocked;
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
     if (!file || !passphrase) {
@@ -1424,7 +1421,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       privacyPinConfigured = false;
       privacyLocked = false;
       $("recoveryStatus").textContent = "Private key restored. The old device PIN was reset; you can create a new one in Settings.";
-      if (lockScreenRecoveryReset()) {
+      if (wasPrivacyLocked) {
         document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
       }
       if (activeTab === "photos") await renderPhotos();
