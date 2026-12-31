@@ -242,6 +242,7 @@
   left.append(records, recordPager, leftPageNumber);
   if (refreshRow) refreshRow.remove();
   new MutationObserver(() => updateRecordPages()).observe(records, { childList: true });
+  document.addEventListener("tw:records-reset-page", () => updateRecordPages(true));
 
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
   const rightTitle = el("h3", { className: "page-title", textContent: "Dear Diary" });
