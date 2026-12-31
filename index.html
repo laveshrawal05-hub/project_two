@@ -1297,7 +1297,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         ". Share this private link only with that Google account.";
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
-      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
+      ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
       $("revokeInvite").textContent = "Cancel invite";
       setStatus("Invite created for " + recipientEmail + ". Share the link only with that person.");
     } catch (error) {
