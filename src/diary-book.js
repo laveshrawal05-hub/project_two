@@ -86,6 +86,7 @@
 
   const hero = pair.querySelector(".stk");
   const topline = pair.querySelector(".space-topline");
+  const pairSummary = $("pairSummary");
   const help = pair.querySelector(".help-details");
   const photoPanel = $("photoPanel");
   const refreshRow = $("refreshRecords")?.closest(".action-row");
@@ -97,6 +98,8 @@
   const heading = el("div", { className: "book-heading" });
   if (hero) heading.append(hero);
   if (topline) heading.append(topline);
+  // Keep the status summary live: showActivePair updates this after revealing the book.
+  if (pairSummary) heading.append(pairSummary);
 
   const left = el("section", { className: "book-page book-page-left", "aria-label": "Our story" });
   const leftTitle = el("h3", { className: "page-title", textContent: "Our story" });
