@@ -201,6 +201,7 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /book-page-left/);
   assert.match(book, /book-page-right/);
   assert.match(book, /book-settings/);
+  assert.doesNotMatch(book, /settings\.append\(backupNotice\)/);
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
   assert.match(book, /\[\[sticker:/);
