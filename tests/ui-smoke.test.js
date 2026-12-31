@@ -461,7 +461,7 @@ test("invite screen offers quick share, WhatsApp and email actions", () => {
   assert.match(html, /https:\/\/wa\.me\/\?text=/);
   assert.match(html, /mailto:/);
   assert.match(html, /navigator\.share\(/);
-  assert.match(html, /only with that Google account/i);
+  assert.match(html, /Send this private link only to the intended person/i);
 });
 
 test("connected space has a one-tap route to private messages", () => {
