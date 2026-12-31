@@ -204,7 +204,14 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
   assert.match(book, /\[\[sticker:/);
+  assert.match(book, /\[\[photo:/);
+  assert.match(book, /insertPhoto/);
+  assert.match(book, /tw:upload-inline-photo/);
+  assert.match(book, /tw:load-inline-photo/);
   assert.match(book, /form\.addEventListener\("submit", syncEditor, true\)/);
+  assert.match(html, /tw:upload-inline-photo/);
+  assert.match(html, /tw:load-inline-photo/);
+  assert.match(html, /inlinePhotoObjectUrls/);
   assert.doesNotMatch(book, /Math\.round\(event\.clientY/);
 
   const path = join(tmpdir(), "project-two-diary-book-check-" + process.pid + ".mjs");
