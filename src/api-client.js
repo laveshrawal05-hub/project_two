@@ -1,0 +1,243 @@
+import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
+import { preparePhoto } from "./media.js";
+import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
+import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret } from "./key-store.js";
+import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
+import { validatePrivatePayload } from "./record-validation.js";
+
+export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
+
+async function apiRequest(user, path, options = {}) {
+  if (!user || typeof user.getIdToken !== "function") throw new Error("Sign in is required.");
+  const idToken = await user.getIdToken();
+  const response = await fetch(API_BASE_URL + path, {
+    method: options.method || "GET",
+    headers: {
+      authorization: "Bearer " + idToken,
+      ...(options.body ? { "content-type": "application/json" } : {})
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    cache: "no-store"
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("The private service returned an invalid response."); }
+  if (!response.ok) throw new Error(result?.error || "The private service request failed.");
+  return result;
+}
+
+export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, backupPassphrase) {
+  const pairId = crypto.randomUUID();
+  const pairSecret = generatePairSecret();
+  const inviteToken = generateInviteToken();
+  const inviteId = generateInviteId();
+  const keyBackup = await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase);
+  const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
+  const inviteProofHash = await deriveInviteProofHash(inviteToken);
+  await storePairSecret(pairId, pairSecret);
+  try {
+    const result = await apiRequest(user, "/v1/invitations", {
+      method: "POST",
+      body: { pairId, inviteId, inviteProofHash, keyEnvelope }
+    });
+    const inviteUrl = new URL(pageUrl);
+    inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
+    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt, keyBackup };
+  } catch (error) {
+    // Remove a local key if server-side invitation creation did not complete.
+    await removePairSecret(pairId).catch(() => {});
+    throw error;
+  }
+}
+
+export async function checkPrivateSpaceInvite(user, inviteId, inviteToken) {
+  if (typeof inviteId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(inviteId)) {
+    throw new Error("This invitation link is invalid.");
+  }
+  const inviteProof = await deriveInviteProof(inviteToken);
+  return apiRequest(user, "/v1/invitations/check", {
+    method: "POST",
+    body: { inviteId, inviteProof }
+  });
+}
+
+export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase) {
+  // Finish all local cryptographic work before consuming the one-time link.
+  // A bad passphrase, unsupported browser crypto, or damaged key envelope must
+  // not burn an invitation that the recipient has not successfully joined with.
+  await ensureKeyStoreAvailable();
+  const prepared = await checkPrivateSpaceInvite(user, inviteId, inviteToken);
+  if (prepared?.valid !== true || typeof prepared.pairId !== "string" || !prepared.keyEnvelope) {
+    if (prepared?.reason === "same_account") {
+      throw new Error("Sign out and use the recipient's different Google account.");
+    }
+    if (prepared?.alreadyMember) {
+      throw new Error("This account has already joined. Refresh your private spaces to open it.");
+    }
+    throw new Error("This invitation is no longer available. Ask the sender for a fresh link.");
+  }
+
+  const pairSecret = await decryptPairSecretFromInvite(
+    prepared.keyEnvelope, inviteToken, prepared.pairId
+  );
+  const keyBackup = await createEncryptedKeyBackup(
+    prepared.pairId, pairSecret, backupPassphrase
+  );
+
+  // Persist the already-prepared key before the irreversible server-side
+  // redemption. If the response is lost after the server commits, the local key
+  // is still present and the membership check below can safely confirm success.
+  await storePairSecret(prepared.pairId, pairSecret);
+
+  try {
+    const result = await apiRequest(user, "/v1/invitations/redeem", {
+      method: "POST",
+      body: { inviteId, inviteProof: await deriveInviteProof(inviteToken) }
+    });
+    if (result.pairId !== prepared.pairId) {
+      throw new Error("The accepted invitation did not match the prepared private key.");
+    }
+    return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup };
+  } catch (error) {
+    // A network failure can happen after the Worker committed the redemption.
+    // Confirm membership before deciding whether to keep the prepared local key.
+    let spaces = null;
+    try { spaces = await listPrivateSpaces(user); } catch {
+      // Outcome is ambiguous; retain the local key rather than risk losing access.
+    }
+    const active = spaces?.find(pair =>
+      pair.pair_id === prepared.pairId &&
+      pair.status === "active" &&
+      (pair.owner_uid === user.uid || pair.partner_uid === user.uid)
+    );
+    if (active) {
+      return { pairId: prepared.pairId, ownerUid: active.owner_uid, keyBackup };
+    }
+    if (spaces) await removePairSecret(prepared.pairId).catch(() => {});
+    throw error;
+  }
+}
+
+export async function listPrivateSpaces(user) {
+  return (await apiRequest(user, "/v1/pairs")).pairs;
+}
+
+export async function revokePrivateSpaceInvite(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/invitation", { method: "DELETE" });
+}
+
+export async function addPrivateSpaceRecord(user, pairId, type, payload) {
+  validatePrivatePayload(type, payload);
+  const key = await getPairSecretKey(pairId);
+  const encrypted = await encryptJson({ type, payload }, key, pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/entries", {
+    method: "POST",
+    body: encrypted
+  });
+  return result.entryId;
+}
+
+export async function listPrivateSpaceRecords(user, pairId) {
+  const key = await getPairSecretKey(pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/entries");
+  return Promise.all((result.entries || []).map(async item => {
+    const decrypted = await decryptJson({
+      version: item.version,
+      salt: item.salt,
+      iv: item.iv,
+      ciphertext: item.ciphertext
+    }, key, pairId);
+    validatePrivatePayload(decrypted.type, decrypted.payload);
+    return {
+      id: item.entry_id,
+      authorUid: item.author_uid,
+      createdAt: item.created_at,
+      type: decrypted.type,
+      ...decrypted.payload
+    };
+  }));
+}
+
+export function takeInviteTokenFromUrl(urlString = globalThis.location?.href) {
+  const url = new URL(urlString);
+  const params = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const inviteId = params.get("invite");
+  const inviteToken = params.get("secret");
+  if (!inviteId && !inviteToken) return null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(inviteId || "") ||
+      !/^[A-Za-z0-9_-]{43}$/.test(inviteToken || "")) {
+    throw new Error("This invitation link is invalid.");
+  }
+  return { inviteId, inviteToken };
+}
+
+export function clearInviteTokenFromUrl(urlString = globalThis.location?.href) {
+  const url = new URL(urlString);
+  url.hash = "";
+  globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
+}
+
+export async function uploadPrivateSpacePhoto(user, pairId, file) {
+  const key = await getPairSecretKey(pairId);
+  const compressed = await preparePhoto(file);
+  const envelope = await encryptBytes(compressed, key, pairId);
+  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media", {
+    method: "POST",
+    body: envelope
+  });
+  return result.mediaId;
+}
+
+export async function listPrivateSpacePhotos(user, pairId) {
+  return (await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media")).photos;
+}
+
+export async function downloadPrivateSpacePhoto(user, pairId, mediaId) {
+  const key = await getPairSecretKey(pairId);
+  const result = await apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId));
+  const bytes = await decryptBytes(result.photo, key, pairId);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
+export async function deletePrivateSpacePhoto(user, pairId, mediaId) {
+  return apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId),
+    { method: "DELETE" });
+}
+
+export async function restorePrivateSpaceKey(backupText, passphrase, expectedPairId) {
+  const restored = await restoreEncryptedKeyBackup(backupText, passphrase, expectedPairId);
+  await storePairSecret(restored.pairId, restored.pairSecret);
+  return { pairId: restored.pairId };
+}
+
+export async function deletePrivateSpaceRecord(user, pairId, entryId) {
+  return apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/entries/" + encodeURIComponent(entryId),
+    { method: "DELETE" });
+}
+
+export async function exportPrivateSpaceArchive(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/export");
+}
+
+export async function getPairDeletionRequest(user, pairId) {
+  return (await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion")).deletion;
+}
+
+export async function requestPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/request", { method: "POST" });
+}
+
+export async function cancelPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/cancel", { method: "POST" });
+}
+
+export async function declinePairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/decline", { method: "POST" });
+}
+
+export async function confirmPairDeletion(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/confirm", { method: "POST" });
+}

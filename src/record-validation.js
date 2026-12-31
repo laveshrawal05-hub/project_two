@@ -1,0 +1,32 @@
+const MAX_TEXT_LENGTH = 20_000;
+const ALLOWED_FIELDS = {
+  diary: new Set(["title", "body"]),
+  chat: new Set(["body"])
+};
+
+export function validatePrivatePayload(type, payload) {
+  const allowed = ALLOWED_FIELDS[type];
+  if (!allowed) throw new Error("Unsupported private record type.");
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("A record payload is required.");
+  }
+  const keys = Object.keys(payload);
+  if (keys.length !== allowed.size || keys.some(key => !allowed.has(key))) {
+    throw new Error("The private record contains unexpected fields.");
+  }
+  for (const key of keys) {
+    const value = payload[key];
+    if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
+      throw new Error(`Invalid private field: ${key}`);
+    }
+    if (!value.trim()) throw new Error(`Private field ${key} cannot be empty.`);
+  }
+  // The Worker/D1 envelope allows at most 40,000 base64url ciphertext chars.
+  // 28 KB of UTF-8 plaintext (including encrypted type/JSON overhead) stays
+  // safely below that limit after AES-GCM tag and base64url encoding.
+  const encodedBytes = new TextEncoder().encode(JSON.stringify({ type, payload })).byteLength;
+  if (encodedBytes > 28_000) {
+    throw new Error("This record is too large to sync securely. Shorten the text and try again.");
+  }
+  return true;
+}

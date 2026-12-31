@@ -1,0 +1,562 @@
+const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const ALLOWED_ORIGINS = new Set([
+  "https://laveshrawal05-hub.github.io",
+  "http://localhost:8000",
+  "http://127.0.0.1:5500"
+]);
+const encoder = new TextEncoder();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+function json(data, status = 200, origin = "") {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  });
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("vary", "Origin");
+    headers.set("access-control-allow-headers", "Authorization, Content-Type");
+    headers.set("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+    headers.set("access-control-max-age", "600");
+  }
+  return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
+}
+
+function decodeBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid base64url");
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function decodeJsonSegment(segment) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(segment)));
+}
+
+async function loadJwks(fetcher) {
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(FIREBASE_JWKS_URL);
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached.json();
+  }
+  const response = await fetcher(FIREBASE_JWKS_URL, { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error("Unable to retrieve Firebase signing keys");
+  const jwks = await response.json();
+  if (!Array.isArray(jwks.keys) || !jwks.keys.length) throw new Error("Firebase signing keys are unavailable");
+  if (cache) {
+    const cachedResponse = new Response(JSON.stringify(jwks), {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" }
+    });
+    await cache.put(cacheKey, cachedResponse);
+  }
+  return jwks;
+}
+
+// Verifies the Firebase ID token signature and the standard Firebase issuer,
+// audience, subject and time claims. No client-supplied UID is trusted.
+export async function verifyFirebaseIdToken(token, projectId, fetcher = globalThis.fetch) {
+  if (typeof token !== "string" || token.length > 8192) throw new Error("Invalid bearer token");
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Malformed bearer token");
+  const header = decodeJsonSegment(parts[0]);
+  const claims = decodeJsonSegment(parts[1]);
+  if (header.alg !== "RS256" || typeof header.kid !== "string") throw new Error("Unsupported token signature");
+  const jwks = await loadJwks(fetcher);
+  const jwk = jwks.keys.find(key => key.kid === header.kid && key.kty === "RSA" && key.use === "sig");
+  if (!jwk) throw new Error("Unknown Firebase signing key");
+  const publicKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const valid = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5",
+    publicKey,
+    decodeBase64Url(parts[2]),
+    encoder.encode(parts[0] + "." + parts[1])
+  );
+  if (!valid) throw new Error("Invalid bearer token signature");
+
+  const now = Math.floor(Date.now() / 1000);
+  const issuer = "https://securetoken.google.com/" + projectId;
+  if (claims.aud !== projectId || claims.iss !== issuer ||
+      typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 128 ||
+      !Number.isFinite(claims.exp) || claims.exp <= now - 60 ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 300 ||
+      !Number.isFinite(claims.auth_time) || claims.auth_time > now + 300) {
+    throw new Error("Invalid Firebase token claims");
+  }
+  return { uid: claims.sub };
+}
+
+function validateKeyEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{40,256}$/.test(value.ciphertext);
+}
+
+function validateRecordEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{22,40000}$/.test(value.ciphertext);
+}
+
+async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function readJson(request, maxBytes = 16_384) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > maxBytes) throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  const text = await request.text();
+  if (encoder.encode(text).length > maxBytes) throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  try { return JSON.parse(text); }
+  catch { throw Object.assign(new Error("Invalid JSON body"), { status: 400 }); }
+}
+
+async function authenticate(request, env) {
+  const value = request.headers.get("authorization") || "";
+  const match = /^Bearer (.+)$/.exec(value);
+  if (!match) throw Object.assign(new Error("Sign-in is required"), { status: 401 });
+  try {
+    return await verifyFirebaseIdToken(match[1], env.FIREBASE_PROJECT_ID);
+  } catch {
+    throw Object.assign(new Error("Your sign-in session is invalid or expired"), { status: 401 });
+  }
+}
+
+function rateLimitStatement(uid, action, windowStart) {
+  return {
+    sql: `INSERT INTO rate_limits (uid, action, window_start, count)
+      VALUES (?, ?, ?, 1)
+      ON CONFLICT(uid, action) DO UPDATE SET
+        count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.count + 1 ELSE 1 END,
+        window_start = excluded.window_start
+      RETURNING count`,
+    params: [uid, action, windowStart]
+  };
+}
+
+function requireDb(env) {
+  if (!env.DB || !env.FIREBASE_PROJECT_ID) throw new Error("Service configuration is incomplete");
+}
+
+async function createInvitation(request, env, uid) {
+  const body = await readJson(request);
+  const pairId = body?.pairId;
+  const inviteId = body?.inviteId;
+  const inviteProofHash = body?.inviteProofHash;
+  const keyEnvelope = body?.keyEnvelope;
+  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
+      !validateKeyEnvelope(keyEnvelope) ||
+      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId") {
+    return json({ error: "Invalid invitation request" }, 400, request.headers.get("origin") || "");
+  }
+
+  const now = Date.now();
+  const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
+  const expiresAt = now + 24 * 60 * 60 * 1000;
+  const tokenHash = await sha256Hex(inviteId);
+  const results = await env.DB.batch([
+    env.DB.prepare(rateLimitStatement(uid, "invite_create", windowStart).sql)
+      .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
+    env.DB.prepare(`INSERT INTO pairs (pair_id, owner_uid, partner_uid, status, created_at, activated_at)
+      SELECT ?, ?, NULL, 'pending', ?, NULL
+      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
+      .bind(pairId, uid, now, uid),
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
+      SELECT ?, ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, pairId, uid)
+  ]);
+  if ((results[1]?.meta?.changes || 0) !== 1) {
+    return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
+  }
+  if ((results[2]?.meta?.changes || 0) !== 1) throw new Error("Invitation could not be stored");
+  return json({ pairId, expiresAt }, 201, request.headers.get("origin") || "");
+}
+
+async function checkInvitation(request, env, uid) {
+  const body = await readJson(request, 4096);
+  const inviteId = body?.inviteId;
+  const inviteProof = body?.inviteProof;
+  if (!TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProof !== "string" || !/^[a-f0-9]{64}$/.test(inviteProof) ||
+      Object.keys(body || {}).sort().join(",") !== "inviteId,inviteProof") {
+    return json({ error: "Invalid invitation check" }, 400, request.headers.get("origin") || "");
+  }
+
+  const tokenHash = await sha256Hex(inviteId);
+  const inviteProofHash = await sha256Hex(inviteProof);
+  const invitation = await env.DB.prepare(`
+    SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.status,
+           invitations.consumed_at, invitations.expires_at, invitations.key_envelope
+    FROM invitations
+    INNER JOIN pairs ON pairs.pair_id = invitations.pair_id
+    WHERE invitations.token_hash = ? AND invitations.invite_proof_hash = ?
+    LIMIT 1
+  `).bind(tokenHash, inviteProofHash).first();
+
+  if (!invitation) {
+    return json({ valid: false, reason: "unavailable" }, 200, request.headers.get("origin") || "");
+  }
+
+  // A consumed link may still be used by either existing participant to open
+  // the already-connected space. It must never create a third membership.
+  if (invitation.status === "active" &&
+      (invitation.owner_uid === uid || invitation.partner_uid === uid)) {
+    return json({ valid: false, alreadyMember: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (invitation.status !== "pending" ||
+      invitation.partner_uid !== null ||
+      invitation.consumed_at !== null ||
+      Number(invitation.expires_at) <= Date.now()) {
+    return json({ valid: false, reason: "unavailable" }, 200, request.headers.get("origin") || "");
+  }
+
+  if (invitation.owner_uid === uid) {
+    return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
+  }
+
+  // Return the encrypted key envelope only after proving possession of the
+  // invitation secret and confirming this is an eligible, different account.
+  // It remains encrypted to the fragment secret and is not usable by the API.
+  let keyEnvelope;
+  try { keyEnvelope = JSON.parse(invitation.key_envelope); }
+  catch { throw new Error("Stored invitation is malformed"); }
+  if (!validateKeyEnvelope(keyEnvelope)) throw new Error("Stored invitation key is invalid");
+  return json({
+    valid: true,
+    pairId: invitation.pair_id,
+    keyEnvelope
+  }, 200, request.headers.get("origin") || "");
+}
+
+async function redeemInvitation(request, env, uid) {
+  const body = await readJson(request, 4096);
+  const inviteId = body?.inviteId;
+  const inviteProof = body?.inviteProof;
+  if (!TOKEN_RE.test(inviteId || "") ||
+      typeof inviteProof !== "string" || !/^[a-f0-9]{64}$/.test(inviteProof) ||
+      Object.keys(body || {}).sort().join(",") !== "inviteId,inviteProof") {
+    return json({ error: "Invalid invitation" }, 400, request.headers.get("origin") || "");
+  }
+  const now = Date.now();
+  const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
+  const tokenHash = await sha256Hex(inviteId);
+  const inviteProofHash = await sha256Hex(inviteProof);
+  const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
+  const results = await env.DB.batch([
+    env.DB.prepare(rate.sql).bind(...rate.params),
+    env.DB.prepare(`UPDATE pairs
+      SET partner_uid = ?, status = 'active', activated_at = ?
+      WHERE pair_id = (
+        SELECT pair_id FROM invitations
+        WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
+      )
+      AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
+      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, uid, uid),
+    env.DB.prepare(`UPDATE invitations
+      SET consumed_at = ?, consumed_by_uid = ?
+      WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
+      AND EXISTS (
+        SELECT 1 FROM pairs
+        WHERE pairs.pair_id = invitations.pair_id AND pairs.status = 'active' AND pairs.partner_uid = ?
+      )
+      RETURNING pair_id, owner_uid, key_envelope, expires_at`)
+      .bind(now, uid, tokenHash, inviteProofHash, now, uid)
+  ]);
+  const rows = results[2]?.results || [];
+  if (!rows.length) {
+    const count = results[0]?.results?.[0]?.count || 0;
+    return json({ error: count > 20 ? "Invitation attempts are temporarily limited." : "Invitation is invalid, expired, already used, or belongs to this account." },
+      count > 20 ? 429 : 400, request.headers.get("origin") || "");
+  }
+  let keyEnvelope;
+  try { keyEnvelope = JSON.parse(rows[0].key_envelope); }
+  catch { throw new Error("Stored invitation is malformed"); }
+  return json({
+    pairId: rows[0].pair_id,
+    ownerUid: rows[0].owner_uid,
+    keyEnvelope,
+    expiresAt: rows[0].expires_at
+  }, 200, request.headers.get("origin") || "");
+}
+
+async function listPairs(request, env, uid) {
+  const result = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid, status, created_at, activated_at
+    FROM pairs WHERE owner_uid = ? OR partner_uid = ? ORDER BY created_at DESC LIMIT 100`)
+    .bind(uid, uid).all();
+  return json({ pairs: result.results || [] }, 200, request.headers.get("origin") || "");
+}
+
+async function pairMembership(env, pairId, uid) {
+  return env.DB.prepare(`SELECT pair_id FROM pairs WHERE pair_id = ? AND status = 'active'
+    AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
+}
+
+
+export function validateMediaEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,iv,salt,version" &&
+    value.version === 1 &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{22,1400000}$/.test(value.ciphertext);
+}
+
+async function pairMedia(request, env, uid, pairId, mediaId = null) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (!mediaId && request.method === "GET") {
+    const result = await env.DB.prepare(`SELECT media_id, author_uid, created_at, byte_length
+      FROM media WHERE pair_id = ? ORDER BY created_at DESC, media_id DESC LIMIT 40`).bind(pairId).all();
+    return json({ photos: result.results || [] }, 200, request.headers.get("origin") || "");
+  }
+
+  if (!mediaId && request.method === "POST") {
+    const body = await readJson(request, 1_500_000);
+    if (!validateMediaEnvelope(body)) {
+      return json({ error: "Invalid or oversized encrypted photo. Choose a smaller image." }, 400, request.headers.get("origin") || "");
+    }
+    const mediaIdNew = crypto.randomUUID();
+    const createdAt = Date.now();
+    const byteLength = Math.floor(body.ciphertext.length * 3 / 4);
+    await env.DB.prepare(`INSERT INTO media (media_id, pair_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at)
+      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+      .bind(mediaIdNew, pairId, uid, body.salt, body.iv, body.ciphertext, byteLength, createdAt).run();
+    return json({ mediaId: mediaIdNew, authorUid: uid, byteLength, createdAt }, 201, request.headers.get("origin") || "");
+  }
+
+  if (!mediaId || !UUID_RE.test(mediaId)) {
+    return json({ error: "Invalid photo ID" }, 400, request.headers.get("origin") || "");
+  }
+
+  if (request.method === "GET") {
+    const item = await env.DB.prepare(`SELECT media_id, version, salt, iv, ciphertext, byte_length, created_at
+      FROM media WHERE pair_id = ? AND media_id = ? LIMIT 1`).bind(pairId, mediaId).first();
+    if (!item) return json({ error: "Photo not found" }, 404, request.headers.get("origin") || "");
+    return json({ photo: item }, 200, request.headers.get("origin") || "");
+  }
+
+  if (request.method === "DELETE") {
+    const deleted = await env.DB.prepare(`DELETE FROM media
+      WHERE pair_id = ? AND media_id = ? AND author_uid = ?`).bind(pairId, mediaId, uid).run();
+    if ((deleted.meta?.changes || 0) !== 1) {
+      return json({ error: "Photo not found or only its uploader can delete it" }, 404, request.headers.get("origin") || "");
+    }
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
+  return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
+}
+
+
+
+async function managePairDeletion(request, env, uid, pairId, action) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const pair = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid
+    FROM pairs WHERE pair_id = ? AND status = 'active'
+    AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
+  if (!pair) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (action === "status" && request.method === "GET") {
+    const deletion = await env.DB.prepare(`SELECT requester_uid, requested_at
+      FROM pair_deletions WHERE pair_id = ? LIMIT 1`).bind(pairId).first();
+    return json({ deletion: deletion || null }, 200, request.headers.get("origin") || "");
+  }
+
+  if (request.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405, request.headers.get("origin") || "");
+  }
+
+  if (action === "request") {
+    try {
+      await env.DB.prepare(`INSERT INTO pair_deletions (pair_id, requester_uid, requested_at)
+        VALUES (?, ?, ?)`).bind(pairId, uid, Date.now()).run();
+      return json({ requested: true }, 201, request.headers.get("origin") || "");
+    } catch {
+      return json({ error: "A deletion request is already pending." }, 409, request.headers.get("origin") || "");
+    }
+  }
+
+  if (action === "cancel") {
+    const result = await env.DB.prepare(`DELETE FROM pair_deletions
+      WHERE pair_id = ? AND requester_uid = ?`).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "Only the person who requested deletion can cancel it." }, 403, request.headers.get("origin") || "");
+    }
+    return json({ cancelled: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (action === "decline") {
+    const result = await env.DB.prepare(`DELETE FROM pair_deletions
+      WHERE pair_id = ? AND requester_uid <> ?`).bind(pairId, uid).run();
+    if ((result.meta?.changes || 0) !== 1) {
+      return json({ error: "There is no deletion request from the other participant." }, 404, request.headers.get("origin") || "");
+    }
+    return json({ declined: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (action === "confirm") {
+    const deletion = await env.DB.prepare(`SELECT requester_uid
+      FROM pair_deletions WHERE pair_id = ? LIMIT 1`).bind(pairId).first();
+    if (!deletion || deletion.requester_uid === uid) {
+      return json({ error: "The other participant must confirm a pending deletion request." }, 409, request.headers.get("origin") || "");
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM entries WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM media WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM invitations WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare("DELETE FROM pair_deletions WHERE pair_id = ?").bind(pairId),
+      env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
+        AND owner_uid = ? AND partner_uid = ?`).bind(pairId, pair.owner_uid, pair.partner_uid)
+    ]);
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
+  return json({ error: "Unknown deletion action" }, 404, request.headers.get("origin") || "");
+}
+
+async function exportPair(request, env, uid, pairId) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  const [entryResult, mediaResult] = await Promise.all([
+    env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+      FROM entries WHERE pair_id = ? ORDER BY created_at DESC, entry_id DESC LIMIT 201`).bind(pairId).all(),
+    env.DB.prepare(`SELECT media_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at
+      FROM media WHERE pair_id = ? ORDER BY created_at DESC, media_id DESC LIMIT 16`).bind(pairId).all()
+  ]);
+  const entries = entryResult.results || [];
+  const photos = mediaResult.results || [];
+  return json({
+    format: "project-two-encrypted-export",
+    version: 1,
+    pairId,
+    exportedAt: Date.now(),
+    entries: entries.slice(0, 200),
+    photos: photos.slice(0, 15),
+    truncated: {
+      entries: entries.length > 200,
+      photos: photos.length > 15
+    }
+  }, 200, request.headers.get("origin") || "");
+}
+
+async function pairEntries(request, env, uid, pairId, entryId = null) {
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const member = await pairMembership(env, pairId, uid);
+  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+
+  if (entryId) {
+    if (!UUID_RE.test(entryId) || request.method !== "DELETE") {
+      return json({ error: "Invalid record ID or method" }, 400, request.headers.get("origin") || "");
+    }
+    const deleted = await env.DB.prepare(`DELETE FROM entries
+      WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid).run();
+    if ((deleted.meta?.changes || 0) !== 1) {
+      return json({ error: "Record not found or only its author can delete it" }, 404, request.headers.get("origin") || "");
+    }
+    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+  }
+
+  if (request.method === "GET") {
+    const result = await env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+      FROM (
+        SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+        FROM entries WHERE pair_id = ? ORDER BY created_at DESC, entry_id DESC LIMIT 200
+      ) ORDER BY created_at ASC, entry_id ASC`).bind(pairId).all();
+    return json({ entries: result.results || [] }, 200, request.headers.get("origin") || "");
+  }
+
+  const body = await readJson(request, 48_000);
+  if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
+    return json({ error: "Invalid encrypted record" }, 400, request.headers.get("origin") || "");
+  }
+  const newEntryId = crypto.randomUUID();
+  const createdAt = Date.now();
+  await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
+    VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
+    .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
+  return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("origin") || "";
+    if (request.method === "OPTIONS") {
+      if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+      return json({ ok: true }, 204, origin);
+    }
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin is not allowed" }, 403);
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ ok: true, service: "project-two-api", version: 1 }, 200, origin);
+    }
+
+    try {
+      requireDb(env);
+      const { uid } = await authenticate(request, env);
+      if (request.method === "POST" && url.pathname === "/v1/invitations") {
+        return await createInvitation(request, env, uid);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/invitations/check") {
+        return await checkInvitation(request, env, uid);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/invitations/redeem") {
+        return await redeemInvitation(request, env, uid);
+      }
+      if (request.method === "GET" && url.pathname === "/v1/pairs") {
+        return await listPairs(request, env, uid);
+      }
+      const mediaCollectionMatch = /^\/v1\/pairs\/([^/]+)\/media$/.exec(url.pathname);
+      if (mediaCollectionMatch && (request.method === "GET" || request.method === "POST")) {
+        return await pairMedia(request, env, uid, mediaCollectionMatch[1]);
+      }
+      const mediaItemMatch = /^\/v1\/pairs\/([^/]+)\/media\/([^/]+)$/.exec(url.pathname);
+      if (mediaItemMatch && (request.method === "GET" || request.method === "DELETE")) {
+        return await pairMedia(request, env, uid, mediaItemMatch[1], mediaItemMatch[2]);
+      }
+      const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
+      if (deletionMatch) {
+        const action = deletionMatch[2] || "status";
+        return await managePairDeletion(request, env, uid, deletionMatch[1], action);
+      }
+      const exportMatch = /^\/v1\/pairs\/([^/]+)\/export$/.exec(url.pathname);
+      if (exportMatch && request.method === "GET") {
+        return await exportPair(request, env, uid, exportMatch[1]);
+      }
+      const entryItemMatch = /^\/v1\/pairs\/([^/]+)\/entries\/([^/]+)$/.exec(url.pathname);
+      if (entryItemMatch && request.method === "DELETE") {
+        return await pairEntries(request, env, uid, entryItemMatch[1], entryItemMatch[2]);
+      }
+      const entriesMatch = /^\/v1\/pairs\/([^/]+)\/entries$/.exec(url.pathname);
+      if (entriesMatch && (request.method === "GET" || request.method === "POST")) {
+        return await pairEntries(request, env, uid, entriesMatch[1]);
+      }
+      return json({ error: "Not found" }, 404, origin);
+    } catch (error) {
+      const status = error?.status || 500;
+      // Deliberately do not log request bodies, tokens, ciphertext or private content.
+      return json({ error: status < 500 ? error.message : "Service temporarily unavailable" }, status, origin);
+    }
+  }
+};

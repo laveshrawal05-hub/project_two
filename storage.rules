@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isPairMember(pairId) {
+      let pair = firestore.get(/databases/(default)/documents/pairs/$(pairId)).data;
+      return signedIn() && pair.status == 'active'
+        && pair.ownerUid != pair.partnerUid
+        && (pair.ownerUid == request.auth.uid || pair.partnerUid == request.auth.uid);
+    }
+    // Content type and size are guardrails, not proof of encryption.
+    match /pairs/{pairId}/{fileName} {
+      allow read: if isPairMember(pairId);
+      allow create, update: if isPairMember(pairId)
+        && request.resource != null && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType == 'application/octet-stream';
+      allow delete: if isPairMember(pairId);
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

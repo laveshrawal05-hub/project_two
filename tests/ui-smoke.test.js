@@ -1,0 +1,192 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import * as api from "../src/api-client.js";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+test("every script-referenced element ID exists exactly once in the page", () => {
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const idSet = new Set(ids);
+  const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+  const referencedIds = [...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(match => match[1]);
+  const missingIds = [...new Set(referencedIds)].filter(id => !idSet.has(id));
+  assert.deepEqual(duplicateIds, []);
+  assert.deepEqual(missingIds, []);
+});
+
+test("pairing, recovery, export and deletion controls are present", () => {
+  for (const id of [
+    "acceptInvitePanel", "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
+    "acceptInvite", "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
+    "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
+    "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
+    "exportSpace", "deleteSpaceStatus", "refreshDeleteState",
+    "requestDeleteSpace", "cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"
+  ]) {
+    assert.match(html, new RegExp('\\bid="' + id + '"'));
+  }
+  assert.doesNotMatch(html, /localStorage/);
+  assert.doesNotMatch(html, /window\.prompt/);
+  assert.match(html, /Choose a recovery passphrase/);
+  assert.match(html, /Download this file now/);
+  assert.match(html, /Share only the invitation link/);
+  assert.match(html, /Your partner creates a separate backup/);
+  assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
+});
+
+test("invitation URL fragment reads both independent one-time values", () => {
+  const inviteId = "A".repeat(43);
+  const inviteToken = "B".repeat(43);
+  const parsed = api.takeInviteTokenFromUrl(
+    "https://project-two-preview.pages.dev/#invite=" + inviteId + "&secret=" + inviteToken
+  );
+  assert.deepEqual(parsed, { inviteId, inviteToken });
+});
+
+test("a captured invitation remains visible during periodic private-space refresh", () => {
+  assert.match(html, /async function showInviteAcceptance\(\)[\s\S]*?if \(!pendingInvite \|\| !currentUser\) return false;[\s\S]*?checkPrivateSpaceInvite[\s\S]*?acceptInvitePanel/);
+  assert.match(html, /result\?\.reason === "same_account"/);
+  assert.match(html, /result\?\.alreadyMember === true/);
+  const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
+  assert.match(refresh, /if \(await showInviteAcceptance\(\)\) return;/);
+  const bootstrap = html.slice(html.indexOf("async function bootstrapForUser"), html.indexOf("async function renderRecords"));
+  assert.match(bootstrap, /if \(await showInviteAcceptance\(\)\) return;/);
+});
+
+test("all recovery passphrase fields have accessible show/hide controls", () => {
+  for (const id of [
+    "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
+    "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
+    "recoveryPassphrase"
+  ]) {
+    assert.match(html, new RegExp('data-password-toggle="' + id + '"'));
+    assert.match(html, new RegExp('id="' + id + '"[^>]*type="password"'));
+  }
+  assert.match(html, /button\.setAttribute\("aria-pressed", String\(reveal\)\)/);
+});
+
+test("the page's imported API surface exists and is callable", () => {
+  for (const name of [
+    "createPrivateSpaceInvite", "checkPrivateSpaceInvite", "redeemPrivateSpaceInvite", "listPrivateSpaces", "revokePrivateSpaceInvite",
+    "addPrivateSpaceRecord", "listPrivateSpaceRecords", "uploadPrivateSpacePhoto",
+    "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
+    "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
+    "requestPairDeletion", "cancelPairDeletion", "declinePairDeletion",
+    "confirmPairDeletion", "restorePrivateSpaceKey"
+  ]) {
+    assert.equal(typeof api[name], "function", name + " must be exported");
+  }
+});
+
+
+test("recipients see invitation context before Google sign-in", () => {
+  assert.match(html, /id="authInviteNotice"/);
+  assert.match(html, /Invitation detected/);
+  assert.match(html, /Sign in with your own account using Google or email/);
+  assert.match(html, /id="inviteSignedInEmail"/);
+  assert.match(html, /different from the account that created this invitation/);
+});
+
+test("invitation sharing reports clipboard success only after a confirmed write", () => {
+  assert.match(html, /<textarea id="inviteLink"/);
+  assert.match(html, /id="copyInvite"/);
+  assert.match(html, /id="shareInvite"/);
+  assert.match(html, /id="selectInvite"/);
+  assert.match(html, /navigator\.share\(/);
+  assert.match(html, /await navigator\.clipboard\.writeText\(value\)/);
+  assert.match(html, /document\.execCommand\("copy"\)/);
+  assert.match(html, /setSelectionRange\(0, field\.value\.length\)/);
+  assert.doesNotMatch(html, /function legacyCopyInvitationLink\(value\)/);
+});
+
+test("recipients can paste an invitation link before or after signing in", () => {
+  for (const id of ["authInviteUrl", "signedInInviteUrl", "continueAuthInvite", "continueSignedInInvite"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /async function continueWithPastedInvite\(inputId, statusId\)/);
+  assert.match(html, /takeInviteTokenFromUrl\(value\)/);
+  assert.match(html, /sessionStorage\.setItem\(["']tw_pending_invite["']/);
+  assert.match(html, /event\.key === "Enter"/);
+  assert.match(html, /showInviteAcceptance\(\)/);
+});
+
+
+test("pending invitation links are persisted beyond one browser tab", async () => {
+  const keyStore = await import("../src/key-store.js");
+  assert.equal(typeof keyStore.storePendingInvite, "function");
+  assert.equal(typeof keyStore.getPendingInvite, "function");
+  assert.match(html, /from "\.\/src\/key-store\.js"/);
+  assert.match(html, /await getPendingInvite\(pair\.pair_id\)/);
+  assert.match(html, /await storePendingInvite\(invite\.pairId, invite\.inviteUrl, invite\.expiresAt\)/);
+  assert.match(await readFile(new URL("../src/key-store.js", import.meta.url), "utf8"), /inviteExpiresAt/);
+});
+
+test("lost invitation links have a safe cancel-and-recreate path", () => {
+  assert.match(html, /id="lostInviteNotice"/);
+  assert.match(html, /Cancel &amp; start over/);
+  assert.match(html, /the service cannot reconstruct the one-time secret/i);
+  assert.match(html, /Create private space &amp; generate invitation/);
+});
+
+
+test("refreshing a pending space trusts persistent invite storage, not the current tab", () => {
+  const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
+  assert.match(refresh, /await showPendingPair\(pending\)/);
+  assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
+});
+
+test("invitation entry verifies account eligibility before presenting the join action", () => {
+  assert.match(html, /id="inviteValidationNotice"/);
+  assert.match(html, /id="openExistingSpace"/);
+  assert.match(html, /id="switchInviteAccount"/);
+  assert.match(html, /id="retryInviteCheck"/);
+  assert.match(html, /Join &amp; enter private space/);
+  assert.match(html, /Opening your private space/);
+  assert.match(html, /No space has been joined/);
+  assert.match(html, /await checkPrivateSpaceInvite\(/);
+});
+
+test("recipient prepares the encrypted key and backup before one-time redemption", async () => {
+  const source = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const start = source.indexOf("export async function redeemPrivateSpaceInvite(");
+  const end = source.indexOf("\nexport async function listPrivateSpaces(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const flow = source.slice(start, end);
+  const preflight = flow.indexOf("checkPrivateSpaceInvite(");
+  const decrypt = flow.indexOf("decryptPairSecretFromInvite(");
+  const backup = flow.indexOf("createEncryptedKeyBackup(");
+  const store = flow.indexOf("storePairSecret(");
+  const consume = flow.indexOf('/v1/invitations/redeem');
+  assert.ok(preflight >= 0 && decrypt > preflight);
+  assert.ok(backup > decrypt && store > backup);
+  assert.ok(consume > store);
+});
+
+test("email account access supports sign-in, verified registration and password reset", () => {
+  for (const id of [
+    "emailAuthForm", "authEmail", "authPassword", "emailConfirmField",
+    "authPasswordConfirm", "emailSubmit", "emailModeToggle", "emailReset",
+    "emailVerificationNotice"
+  ]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing email auth control: " + id);
+  }
+  assert.ok(html.includes("createUserWithEmailAndPassword"));
+  assert.ok(html.includes("signInWithEmailAndPassword"));
+  assert.ok(html.includes("Your private-space recovery passphrase is separate"));
+  assert.ok(html.includes("sendEmailVerification"));
+  assert.ok(html.includes("sendPasswordResetEmail"));
+  assert.ok(html.includes("user.emailVerified"));
+  assert.ok(html.includes("Email/password sign-in is not enabled"));
+  assert.ok(html.includes("The passwords do not match."));
+  assert.ok(html.includes("between 8 and 128 characters"));
+});
+
+test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
+  const tests = await readFile(new URL("./key-backup.test.js", import.meta.url), "utf8");
+  assert.match(tests, /TEST_ONLY_SENDER_PHRASE/);
+  assert.match(tests, /TEST_ONLY_RECIPIENT_PHRASE/);
+  assert.match(tests, /different test-only recovery phrases/);
+  assert.doesNotMatch(html, /TEST ONLY sender amber river 2026|TEST ONLY recipient silver sky 2026/);
+});

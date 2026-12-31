@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function pairExistsAndActive(pairId) {
+      let pair = get(/databases/$(database)/documents/pairs/$(pairId)).data;
+      return signedIn() && pair.status == 'active'
+        && pair.ownerUid != pair.partnerUid
+        && (pair.ownerUid == request.auth.uid || pair.partnerUid == request.auth.uid);
+    }
+    function validEncryptedEntry(data) {
+      return data.keys().hasAll(['version','salt','iv','ciphertext','authorUid','createdAt'])
+        && data.keys().hasOnly(['version','salt','iv','ciphertext','authorUid','createdAt'])
+        && data.version == 1
+        && data.salt is string && data.salt.size() == 22
+        && data.iv is string && data.iv.size() == 16
+        && data.ciphertext is string && data.ciphertext.size() >= 22
+        && data.ciphertext.size() <= 1200000
+        && data.authorUid is string && data.createdAt == request.time;
+    }
+    // Pair creation and invitation redemption are server-managed only.
+    // A trusted backend must validate and consume one-time invitations atomically.
+    match /pairs/{pairId} {
+      allow create, update, delete: if false;
+      allow get, list: if signedIn()
+        && resource.data.status == 'active'
+        && resource.data.ownerUid != resource.data.partnerUid
+        && (resource.data.ownerUid == request.auth.uid || resource.data.partnerUid == request.auth.uid);
+      match /entries/{entryId} {
+        allow read: if pairExistsAndActive(pairId);
+        allow create: if pairExistsAndActive(pairId)
+          && validEncryptedEntry(request.resource.data)
+          && request.resource.data.authorUid == request.auth.uid;
+        allow update: if pairExistsAndActive(pairId)
+          && validEncryptedEntry(request.resource.data)
+          && resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorUid == resource.data.authorUid;
+        allow delete: if pairExistsAndActive(pairId)
+          && resource.data.authorUid == request.auth.uid;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

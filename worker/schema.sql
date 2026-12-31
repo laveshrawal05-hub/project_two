@@ -1,0 +1,74 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS pairs (
+  pair_id TEXT PRIMARY KEY,
+  owner_uid TEXT NOT NULL,
+  partner_uid TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'active')),
+  created_at INTEGER NOT NULL,
+  activated_at INTEGER,
+  CHECK (partner_uid IS NULL OR partner_uid <> owner_uid),
+  CHECK (
+    (status = 'pending' AND partner_uid IS NULL AND activated_at IS NULL) OR
+    (status = 'active' AND partner_uid IS NOT NULL AND activated_at IS NOT NULL)
+  )
+);
+
+CREATE TABLE IF NOT EXISTS invitations (
+  token_hash TEXT PRIMARY KEY,
+  pair_id TEXT NOT NULL UNIQUE REFERENCES pairs(pair_id),
+  owner_uid TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  key_envelope TEXT NOT NULL,
+  invite_proof_hash TEXT NOT NULL CHECK (length(invite_proof_hash) = 64),
+  consumed_at INTEGER,
+  consumed_by_uid TEXT,
+  CHECK (
+    (consumed_at IS NULL AND consumed_by_uid IS NULL) OR
+    (consumed_at IS NOT NULL AND consumed_by_uid IS NOT NULL AND consumed_by_uid <> owner_uid)
+  )
+);
+
+CREATE TABLE IF NOT EXISTS entries (
+  entry_id TEXT PRIMARY KEY,
+  pair_id TEXT NOT NULL REFERENCES pairs(pair_id),
+  author_uid TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version = 1),
+  salt TEXT NOT NULL CHECK (length(salt) = 22),
+  iv TEXT NOT NULL CHECK (length(iv) = 16),
+  ciphertext TEXT NOT NULL CHECK (length(ciphertext) BETWEEN 22 AND 40000),
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pairs_owner ON pairs(owner_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pairs_partner ON pairs(partner_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_entries_pair_created ON entries(pair_id, created_at, entry_id);
+
+CREATE TABLE IF NOT EXISTS media (
+  media_id TEXT PRIMARY KEY,
+  pair_id TEXT NOT NULL REFERENCES pairs(pair_id),
+  author_uid TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version = 1),
+  salt TEXT NOT NULL CHECK (length(salt) = 22),
+  iv TEXT NOT NULL CHECK (length(iv) = 16),
+  ciphertext TEXT NOT NULL CHECK (length(ciphertext) BETWEEN 22 AND 1400000),
+  byte_length INTEGER NOT NULL CHECK (byte_length BETWEEN 1 AND 1050000),
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_media_pair_created ON media(pair_id, created_at DESC, media_id);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  uid TEXT NOT NULL,
+  action TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  count INTEGER NOT NULL CHECK (count > 0),
+  PRIMARY KEY (uid, action)
+);
+
+CREATE TABLE IF NOT EXISTS pair_deletions (
+  pair_id TEXT PRIMARY KEY REFERENCES pairs(pair_id),
+  requester_uid TEXT NOT NULL,
+  requested_at INTEGER NOT NULL
+);

@@ -1,0 +1,33 @@
+name: Security rules tests
+
+on:
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "storage.rules"
+      - "tests/**"
+      - "workers/**"
+      - "worker/**"
+      - "src/**"
+      - "firebase.json"
+      - "package.json"
+      - ".github/workflows/firestore-rules-tests.yml"
+  push:
+    branches:
+      - main
+      - "feat/**"
+
+jobs:
+  security-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run test:rules
+      - run: npm run test:storage
+      - run: npm run test:auth
+      - run: npm run test:worker
+      - run: npm run test:ui

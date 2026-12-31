@@ -1,0 +1,162 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto?.subtle) globalThis.crypto = webcrypto;
+import worker from "../worker.js";
+
+const PROJECT_ID = "project-two-904b3";
+const encoder = new TextEncoder();
+const toBase64Url = value => Buffer.from(value).toString("base64url");
+const inviteId = "A".repeat(43);
+const inviteProof = "b".repeat(64);
+const pairId = "123e4567-e89b-42d3-a456-426614174000";
+const keyEnvelope = {
+  version: 1,
+  salt: "A".repeat(22),
+  iv: "B".repeat(16),
+  ciphertext: "C".repeat(64)
+};
+
+const keys = await crypto.subtle.generateKey({
+  name: "RSASSA-PKCS1-v1_5",
+  modulusLength: 2048,
+  publicExponent: new Uint8Array([1, 0, 1]),
+  hash: "SHA-256"
+}, true, ["sign", "verify"]);
+const jwk = await crypto.subtle.exportKey("jwk", keys.publicKey);
+jwk.kid = "project-two-invitation-test-key";
+jwk.use = "sig";
+jwk.alg = "RS256";
+
+async function makeToken(uid) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = toBase64Url(JSON.stringify({
+    alg: "RS256",
+    typ: "JWT",
+    kid: jwk.kid
+  }));
+  const payload = toBase64Url(JSON.stringify({
+    aud: PROJECT_ID,
+    iss: "https://securetoken.google.com/" + PROJECT_ID,
+    sub: uid,
+    iat: now - 10,
+    exp: now + 3600,
+    auth_time: now - 20
+  }));
+  const input = header + "." + payload;
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    keys.privateKey,
+    encoder.encode(input)
+  );
+  return input + "." + toBase64Url(signature);
+}
+
+function makeDb(row) {
+  return {
+    prepare(sql) {
+      assert.match(sql, /FROM invitations/);
+      assert.match(sql, /INNER JOIN pairs/);
+      assert.match(sql, /pairs\.pair_id/);
+      assert.match(sql, /invitations\.key_envelope/);
+      return {
+        bind(...values) {
+          assert.equal(values.length, 2);
+          return {
+            first: async () => row
+          };
+        }
+      };
+    }
+  };
+}
+
+async function checkAs(uid, row) {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    assert.match(String(url), /securetoken@system\.gserviceaccount\.com/);
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const token = await makeToken(uid);
+    const response = await worker.fetch(new Request(
+      "https://project-two-api.twoworlds.workers.dev/v1/invitations/check",
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          origin: "https://project-two-preview.pages.dev"
+        },
+        body: JSON.stringify({ inviteId, inviteProof })
+      }
+    ), {
+      DB: makeDb(row),
+      FIREBASE_PROJECT_ID: PROJECT_ID
+    });
+    return { status: response.status, body: await response.json() };
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+}
+
+test("invitation check rejects the sender account before the join screen", async () => {
+  const result = await checkAs("sender-uid", {
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { valid: false, reason: "same_account" });
+});
+
+test("invitation check allows a different recipient account", async () => {
+  const result = await checkAs("recipient-uid", {
+    pair_id: pairId,
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000,
+    key_envelope: JSON.stringify(keyEnvelope)
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { valid: true, pairId, keyEnvelope });
+});
+
+test("invitation check offers the existing space to an account that already joined", async () => {
+  const result = await checkAs("recipient-uid", {
+    owner_uid: "sender-uid",
+    partner_uid: "recipient-uid",
+    status: "active",
+    consumed_at: Date.now(),
+    expires_at: Date.now() + 60_000
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { valid: false, alreadyMember: true });
+});
+
+test("invitation check rejects expired and consumed invitations for non-members", async () => {
+  const expired = await checkAs("other-uid", {
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() - 1
+  });
+  assert.deepEqual(expired.body, { valid: false, reason: "unavailable" });
+
+  const consumed = await checkAs("other-uid", {
+    owner_uid: "sender-uid",
+    partner_uid: "recipient-uid",
+    status: "active",
+    consumed_at: Date.now(),
+    expires_at: Date.now() + 60_000
+  });
+  assert.deepEqual(consumed.body, { valid: false, reason: "unavailable" });
+});
