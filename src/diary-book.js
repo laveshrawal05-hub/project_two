@@ -9,7 +9,7 @@
   const pair = $("activePair");
   const records = $("records");
   const form = $("recordForm");
-  const bodyField = $("recordBody")?.closest(".field");
+  let bodyField = $("recordBody")?.closest(".field");
   const bodyInput = $("recordBody");
   const tabs = pair?.querySelector(".record-tabs");
   if (!pair || !records || !form || !bodyField || !bodyInput || !tabs || pair.dataset.bookReady) return;
@@ -143,9 +143,13 @@
   editor.setAttribute("aria-label", "Write your diary page or private letter");
   editor.setAttribute("spellcheck", "true");
   editor.dataset.placeholder = "Start writing here…";
+  const bodyLabel = bodyField.querySelector("span");
+  const editorField = el("div", { className: bodyField.className });
+  bodyField.replaceWith(editorField);
+  editorField.append(bodyLabel, bodyInput, editor, tray);
+  bodyField = editorField;
   bodyInput.classList.add("native-record-body");
   bodyInput.required = false;
-  bodyField.append(editor, tray);
 
   let savedRange = null;
   function serializeEditor() {
