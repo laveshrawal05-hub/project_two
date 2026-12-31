@@ -492,7 +492,7 @@
       if (block && node.nextSibling && !value.endsWith("\n")) value += "\n";
     }
     visit(editor);
-    return value.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trimEnd();
+    return value.replace(/\u200B/g, "").replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trimEnd();
   }
 
   function syncEditor() {
@@ -568,6 +568,24 @@
     }
   }
 
+  function placeCaretAfter(node, selection) {
+    let caretNode = node.nextSibling;
+    let offset = 0;
+    if (!caretNode || caretNode.nodeType !== Node.TEXT_NODE) {
+      caretNode = document.createTextNode("\u200B");
+      node.parentNode.insertBefore(caretNode, node.nextSibling);
+      offset = caretNode.data.length;
+    }
+    const range = document.createRange();
+    range.setStart(caretNode, offset);
+    range.collapse(true);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    savedRange = range.cloneRange();
+  }
+
   function insertNode(node) {
     editor.focus();
     const selection = window.getSelection();
@@ -578,16 +596,11 @@
         : null;
     if (!range) {
       editor.append(node);
-      savedRange = null;
     } else {
       range.deleteContents();
       range.insertNode(node);
-      range.setStartAfter(node);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      savedRange = range.cloneRange();
     }
+    placeCaretAfter(node, selection);
     syncEditor();
   }
 
