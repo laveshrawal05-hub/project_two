@@ -769,7 +769,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         continue;
       }
       let line = "";
-      for (const word of paragraph.trim().split(/\s+/)) {
+      for (const word of (paragraph.trim().match(/\[\[[^\]]+\]\]|\S+/g) || [])) {
         const parts = /^\[\[[^\]]+\]\]$/.test(word)
           ? [word]
           : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
