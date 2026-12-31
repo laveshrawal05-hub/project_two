@@ -158,7 +158,7 @@ test("invitation check rejects a different verified Google email", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
-    recipient_email: "recipient@example.com",
+    recipient_email_hash: await recipientHash("recipient@example.com"),
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.deepEqual(result.body, { valid: false, reason: "wrong_recipient" });
