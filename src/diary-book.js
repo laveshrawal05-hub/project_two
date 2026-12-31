@@ -313,7 +313,7 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.classList?.contains("placed-object")) {
         const x = Math.max(0, Math.min(1000, Number(node.dataset.x) || 0));
-        const y = Math.max(0, Math.min(99_999, Number(node.dataset.y) || 0));
+        const y = Math.max(0, Math.min(10_000, Number(node.dataset.y) || 0));
         const size = Math.max(32, Math.min(180, Number(node.dataset.size) || 58));
         if (node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
           value += "[[sticker:" + node.dataset.sticker + "@" + x + "," + y + "," + size + "]]";
@@ -365,7 +365,7 @@
 
   function applyPlacementStyle(object) {
     const x = Math.max(0, Math.min(1000, Number(object.dataset.x) || 0));
-    const y = Math.max(0, Math.min(99_999, Number(object.dataset.y) || 0));
+    const y = Math.max(0, Math.min(10_000, Number(object.dataset.y) || 0));
     const size = Math.max(32, Math.min(180, Number(object.dataset.size) || 58));
     object.dataset.x = String(x);
     object.dataset.y = String(y);
@@ -488,7 +488,7 @@
     } else {
       const width = Math.max(1, editor.clientWidth);
       const x = Math.max(0, Math.min(1000, Math.round(placementPointer.x + (dx / width) * 1000)));
-      const y = Math.max(0, Math.min(99_999, Math.round(placementPointer.y + dy)));
+      const y = Math.max(0, Math.min(10_000, Math.round(placementPointer.y + dy)));
       activePlacement.dataset.x = String(x);
       activePlacement.dataset.y = String(y);
     }
@@ -560,7 +560,7 @@
         const positioned = match[4] !== undefined;
         const position = {
           x: Math.max(0, Math.min(1000, Number(match[4]) || 0)),
-          y: Math.max(0, Math.min(99_999, Number(match[5]) || 0)),
+          y: Math.max(0, Math.min(10_000, Number(match[5]) || 0)),
           size: Math.max(32, Math.min(180, Number(match[6]) || 58))
         };
         if (match[1] && PICS.includes(match[1])) {
