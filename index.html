@@ -897,7 +897,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !activePair || privacyLocked) return;
     const pin = event.detail?.pin;
     const confirmation = event.detail?.confirmation;
-    if (typeof pin !== "string" || !/^\\d{4,6}$/.test(pin)) {
+    if (typeof pin !== "string" || !/^\d{4,6}$/.test(pin)) {
       document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
         detail: { action: "set", ok: false, message: "Choose 4–6 numbers. A 6-digit PIN is recommended." }
       }));
