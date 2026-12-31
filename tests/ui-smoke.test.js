@@ -169,7 +169,7 @@ test("recipient prepares the encrypted key and backup before one-time redemption
   assert.ok(consume > store);
 });
 
-test("Google is the only interactive sign-in method", () => {
+test("Google is the only interactive sign-in method", async () => {
   assert.match(html, /id="googleLogin"/);
   assert.match(html, /signInWithPopup\(auth, provider\)/);
   assert.match(html, /provider\.setCustomParameters\(\{ prompt: "select_account" \}\)/);
@@ -196,7 +196,7 @@ test("fixed recovery passphrases exist only in tests and each participant can us
 });
 
 
-test("the signed-in space is a two-page diary with cursor-based inline stickers", async () => {
+test("the signed-in space is a two-page diary with fixed-line memory pagination and inline stickers", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const pairSummary = \$\("pairSummary"\)/);
   assert.match(book, /if \(pairSummary\) heading\.append\(pairSummary\)/);
