@@ -172,8 +172,11 @@ export async function getPrivacyPinConfig(pairId) {
   const db = await openDatabase();
   const record = await transactionRequest(db, "readonly", store => store.get(pairId));
   const config = record?.privacyPin;
-  if (!config || config.version !== 1 || config.iterations !== 600_000 ||
-      typeof config.salt !== "string" || typeof config.verifier !== "string") return null;
+  if (!config) return null;
+  if (config.version !== 1 || config.iterations !== 600_000 ||
+      typeof config.salt !== "string" || typeof config.verifier !== "string") {
+    throw new Error("The local privacy PIN record is damaged. Restore this device's private key from its backup.");
+  }
   return config;
 }
 
