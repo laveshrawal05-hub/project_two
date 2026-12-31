@@ -26,19 +26,26 @@ async function apiRequest(user, path, options = {}) {
   return result;
 }
 
-export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, backupPassphrase) {
+export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, recipientEmail, backupPassphrase = null) {
+  const normalizedRecipient = String(recipientEmail || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedRecipient)) {
+    throw new Error("Enter the Google email address of the person you want to invite.");
+  }
+  if (user?.email && normalizedRecipient === user.email.trim().toLowerCase()) {
+    throw new Error("Choose the other person's Google account, not your own.");
+  }
   const pairId = crypto.randomUUID();
   const pairSecret = generatePairSecret();
   const inviteToken = generateInviteToken();
   const inviteId = generateInviteId();
-  const keyBackup = await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase);
+  const keyBackup = backupPassphrase ? await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase) : null;
   const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
   const inviteProofHash = await deriveInviteProofHash(inviteToken);
   await storePairSecret(pairId, pairSecret);
   try {
     const result = await apiRequest(user, "/v1/invitations", {
       method: "POST",
-      body: { pairId, inviteId, inviteProofHash, keyEnvelope }
+      body: { pairId, inviteId, inviteProofHash, keyEnvelope, recipientEmail: normalizedRecipient }
     });
     const inviteUrl = new URL(pageUrl);
     inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
@@ -61,7 +68,7 @@ export async function checkPrivateSpaceInvite(user, inviteId, inviteToken) {
   });
 }
 
-export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase) {
+export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase = null) {
   // Finish all local cryptographic work before consuming the one-time link.
   // A bad passphrase, unsupported browser crypto, or damaged key envelope must
   // not burn an invitation that the recipient has not successfully joined with.
@@ -80,9 +87,9 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
   const pairSecret = await decryptPairSecretFromInvite(
     prepared.keyEnvelope, inviteToken, prepared.pairId
   );
-  const keyBackup = await createEncryptedKeyBackup(
-    prepared.pairId, pairSecret, backupPassphrase
-  );
+  const keyBackup = backupPassphrase
+    ? await createEncryptedKeyBackup(prepared.pairId, pairSecret, backupPassphrase)
+    : null;
 
   // Persist the already-prepared key before the irreversible server-side
   // redemption. If the response is lost after the server commits, the local key
@@ -139,8 +146,22 @@ export async function addPrivateSpaceRecord(user, pairId, type, payload) {
 
 export async function listPrivateSpaceRecords(user, pairId) {
   const key = await getPairSecretKey(pairId);
-  const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/entries");
-  return Promise.all((result.entries || []).map(async item => {
+  const encryptedItems = [];
+  let cursor = null;
+  do {
+    const base = "/v1/pairs/" + encodeURIComponent(pairId) + "/entries";
+    const path = cursor ? base + "?before=" + encodeURIComponent(cursor) : base;
+    const result = await apiRequest(user, path);
+    encryptedItems.push(...(result.entries || []));
+    cursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : null;
+  } while (cursor);
+
+  // The Worker returns each keyset page oldest-to-newest within that page,
+  // but subsequent pages are older. Sort the combined history before display.
+  encryptedItems.sort((a, b) => Number(a.created_at) - Number(b.created_at) ||
+    String(a.entry_id).localeCompare(String(b.entry_id)));
+
+  return Promise.all(encryptedItems.map(async item => {
     const decrypted = await decryptJson({
       version: item.version,
       salt: item.salt,
@@ -210,6 +231,15 @@ export async function restorePrivateSpaceKey(backupText, passphrase, expectedPai
   const restored = await restoreEncryptedKeyBackup(backupText, passphrase, expectedPairId);
   await storePairSecret(restored.pairId, restored.pairSecret);
   return { pairId: restored.pairId };
+}
+
+export async function updatePrivateSpaceRecord(user, pairId, entryId, type, payload) {
+  validatePrivatePayload(type, payload);
+  const key = await getPairSecretKey(pairId);
+  const encrypted = await encryptJson({ type, payload }, key, pairId);
+  return apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/entries/" + encodeURIComponent(entryId),
+    { method: "PUT", body: encrypted });
 }
 
 export async function deletePrivateSpaceRecord(user, pairId, entryId) {

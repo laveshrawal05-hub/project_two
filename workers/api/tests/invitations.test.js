@@ -39,6 +39,9 @@ async function makeToken(uid) {
     aud: PROJECT_ID,
     iss: "https://securetoken.google.com/" + PROJECT_ID,
     sub: uid,
+    email: uid === "recipient-uid" ? "recipient@example.com" : uid === "sender-uid" ? "sender@example.com" : "other@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
     iat: now - 10,
     exp: now + 3600,
     auth_time: now - 20
@@ -50,6 +53,11 @@ async function makeToken(uid) {
     encoder.encode(input)
   );
   return input + "." + toBase64Url(signature);
+}
+
+async function recipientHash(invite, email) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(invite + ":" + email));
+  return Buffer.from(digest).toString("hex");
 }
 
 function makeDb(row) {
@@ -69,6 +77,32 @@ function makeDb(row) {
       };
     }
   };
+}
+
+async function runAs(uid, url, body, DB) {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async urlValue => {
+    assert.match(String(urlValue), /securetoken@system\.gserviceaccount\.com/);
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const token = await makeToken(uid);
+    const response = await worker.fetch(new Request(url, {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + token,
+        "content-type": "application/json",
+        origin: "https://project-two-preview.pages.dev"
+      },
+      body: JSON.stringify(body)
+    }), { DB, FIREBASE_PROJECT_ID: PROJECT_ID });
+    return { status: response.status, body: await response.json() };
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 }
 
 async function checkAs(uid, row) {
@@ -103,6 +137,85 @@ async function checkAs(uid, row) {
   }
 }
 
+test("new invitations bind the intended Google email using only its hash", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          assert.equal(values.length, (sql.match(/\?/g) || []).length, sql);
+          const statement = { sql, values };
+          statements.push(statement);
+          return statement;
+        }
+      };
+    },
+    async batch(batchStatements) {
+      assert.equal(batchStatements.length, 3);
+      return [
+        { results: [{ count: 1 }] },
+        { meta: { changes: 1 } },
+        { meta: { changes: 1 } }
+      ];
+    }
+  };
+  const recipientEmail = "recipient@example.com";
+  const result = await runAs("sender-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/invitations",
+    {
+      pairId,
+      inviteId,
+      inviteProofHash: inviteProof,
+      keyEnvelope,
+      recipientEmail
+    },
+    DB
+  );
+  assert.equal(result.status, 201);
+  const insert = statements[2];
+  assert.match(insert.sql, /recipient_email_hash/);
+  assert.equal(insert.values.includes(recipientEmail), false);
+  assert.equal(insert.values[7], await recipientHash(inviteId, recipientEmail));
+});
+
+test("redemption checks the verified recipient email hash before activating a pair", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          assert.equal(values.length, (sql.match(/\?/g) || []).length, sql);
+          const statement = { sql, values };
+          statements.push(statement);
+          return statement;
+        }
+      };
+    },
+    async batch(batchStatements) {
+      assert.equal(batchStatements.length, 3);
+      return [
+        { results: [{ count: 1 }] },
+        { meta: { changes: 1 } },
+        { results: [{
+          pair_id: pairId,
+          owner_uid: "sender-uid",
+          key_envelope: JSON.stringify(keyEnvelope),
+          expires_at: Date.now() + 60_000
+        }] }
+      ];
+    }
+  };
+  const result = await runAs("recipient-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/invitations/redeem",
+    { inviteId, inviteProof },
+    DB
+  );
+  assert.equal(result.status, 200);
+  assert.equal(result.body.pairId, pairId);
+  assert.match(statements[1].sql, /recipient_email_hash = \?/);
+  assert.equal(statements[1].values[6], await recipientHash(inviteId, "recipient@example.com"));
+});
+
 test("invitation check rejects the sender account before the join screen", async () => {
   const result = await checkAs("sender-uid", {
     owner_uid: "sender-uid",
@@ -123,6 +236,7 @@ test("invitation check allows a different recipient account", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
+    recipient_email_hash: await recipientHash(inviteId, "recipient@example.com"),
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.equal(result.status, 200);
@@ -139,6 +253,20 @@ test("invitation check offers the existing space to an account that already join
   });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { valid: false, alreadyMember: true });
+});
+
+test("invitation check rejects a different verified Google email", async () => {
+  const result = await checkAs("other-uid", {
+    pair_id: pairId,
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000,
+    recipient_email_hash: await recipientHash(inviteId, "recipient@example.com"),
+    key_envelope: JSON.stringify(keyEnvelope)
+  });
+  assert.deepEqual(result.body, { valid: false, reason: "wrong_recipient" });
 });
 
 test("invitation check rejects expired and consumed invitations for non-members", async () => {

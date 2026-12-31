@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS invitations (
   consumed_at INTEGER,
   consumed_by_uid TEXT,
   invite_proof_hash TEXT,
+  recipient_email_hash TEXT,
   CHECK (
     (consumed_at IS NULL AND consumed_by_uid IS NULL) OR
     (consumed_at IS NOT NULL AND consumed_by_uid IS NOT NULL AND consumed_by_uid <> owner_uid)
@@ -81,6 +82,8 @@ CREATE INDEX IF NOT EXISTS idx_entries_pair_created
   ON entries(pair_id, created_at, entry_id);
 CREATE INDEX IF NOT EXISTS idx_media_pair_created
   ON media(pair_id, created_at DESC, media_id);
+CREATE INDEX IF NOT EXISTS idx_invitations_recipient_email_hash
+  ON invitations(recipient_email_hash, expires_at);
 CREATE INDEX IF NOT EXISTS idx_pairs_owner
   ON pairs(owner_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pairs_partner

@@ -26,7 +26,7 @@ function json(data, status = 200, origin = "") {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");
-    headers.set("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+    headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
@@ -107,7 +107,13 @@ export async function verifyFirebaseIdToken(token, projectId, fetcher = globalTh
       !Number.isFinite(claims.auth_time) || claims.auth_time > now + 300) {
     throw new Error("Invalid Firebase token claims");
   }
-  return { uid: claims.sub };
+  return {
+    uid: claims.sub,
+    email: typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null,
+    emailVerified: claims.email_verified === true,
+    signInProvider: typeof claims.firebase?.sign_in_provider === "string"
+      ? claims.firebase.sign_in_provider : null
+  };
 }
 
 function validateKeyEnvelope(value) {
@@ -171,19 +177,26 @@ function requireDb(env) {
   if (!env.DB || !env.FIREBASE_PROJECT_ID) throw new Error("Service configuration is incomplete");
 }
 
-async function createInvitation(request, env, uid) {
+async function createInvitation(request, env, identity) {
+  const { uid, email, emailVerified } = identity;
   const body = await readJson(request);
   const pairId = body?.pairId;
   const inviteId = body?.inviteId;
   const inviteProofHash = body?.inviteProofHash;
   const keyEnvelope = body?.keyEnvelope;
-  if (!UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
+  const recipientEmail = typeof body?.recipientEmail === "string" ? body.recipientEmail.trim().toLowerCase() : "";
+  const validEmail = value => typeof value === "string" &&
+    value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  if (identity.signInProvider !== "google.com" || !emailVerified ||
+      !validEmail(email) || !validEmail(recipientEmail) || recipientEmail === email ||
+      !UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
       typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
       !validateKeyEnvelope(keyEnvelope) ||
-      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId") {
-    return json({ error: "Invalid invitation request" }, 400, request.headers.get("origin") || "");
+      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId,recipientEmail") {
+    return json({ error: "Use a verified Google account and enter the other person's Google email address." }, 400, request.headers.get("origin") || "");
   }
 
+  const recipientEmailHash = await sha256Hex(inviteId + ":" + recipientEmail);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
@@ -195,10 +208,10 @@ async function createInvitation(request, env, uid) {
       SELECT ?, ?, NULL, 'pending', ?, NULL
       WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
       .bind(pairId, uid, now, uid),
-    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
-      SELECT ?, ?, ?, ?, ?, ?, ?
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash, recipient_email_hash)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
-      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, pairId, uid)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, recipientEmailHash, pairId, uid)
   ]);
   if ((results[1]?.meta?.changes || 0) !== 1) {
     return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
@@ -207,7 +220,8 @@ async function createInvitation(request, env, uid) {
   return json({ pairId, expiresAt }, 201, request.headers.get("origin") || "");
 }
 
-async function checkInvitation(request, env, uid) {
+async function checkInvitation(request, env, identity) {
+  const { uid, email, emailVerified } = identity;
   const body = await readJson(request, 4096);
   const inviteId = body?.inviteId;
   const inviteProof = body?.inviteProof;
@@ -221,7 +235,8 @@ async function checkInvitation(request, env, uid) {
   const inviteProofHash = await sha256Hex(inviteProof);
   const invitation = await env.DB.prepare(`
     SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.status,
-           invitations.consumed_at, invitations.expires_at, invitations.key_envelope
+           invitations.consumed_at, invitations.expires_at, invitations.key_envelope,
+           invitations.recipient_email_hash
     FROM invitations
     INNER JOIN pairs ON pairs.pair_id = invitations.pair_id
     WHERE invitations.token_hash = ? AND invitations.invite_proof_hash = ?
@@ -250,8 +265,15 @@ async function checkInvitation(request, env, uid) {
     return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
   }
 
+  const invitedEmailHash = email ? await sha256Hex(inviteId + ":" + email.trim().toLowerCase()) : null;
+  if (invitation.recipient_email_hash &&
+      (identity.signInProvider !== "google.com" || !emailVerified ||
+        invitedEmailHash !== invitation.recipient_email_hash)) {
+    return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
+  }
+
   // Return the encrypted key envelope only after proving possession of the
-  // invitation secret and confirming this is an eligible, different account.
+  // invitation secret and confirming this is the intended, different account.
   // It remains encrypted to the fragment secret and is not usable by the API.
   let keyEnvelope;
   try { keyEnvelope = JSON.parse(invitation.key_envelope); }
@@ -264,7 +286,12 @@ async function checkInvitation(request, env, uid) {
   }, 200, request.headers.get("origin") || "");
 }
 
-async function redeemInvitation(request, env, uid) {
+async function redeemInvitation(request, env, identity) {
+  const { uid, email, emailVerified } = identity;
+  const recipientEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (identity.signInProvider !== "google.com" || !emailVerified || !recipientEmail) {
+    return json({ error: "Sign in with the invited Google account." }, 403, request.headers.get("origin") || "");
+  }
   const body = await readJson(request, 4096);
   const inviteId = body?.inviteId;
   const inviteProof = body?.inviteProof;
@@ -277,6 +304,7 @@ async function redeemInvitation(request, env, uid) {
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const tokenHash = await sha256Hex(inviteId);
   const inviteProofHash = await sha256Hex(inviteProof);
+  const recipientEmailHash = await sha256Hex(inviteId + ":" + recipientEmail);
   const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
@@ -285,10 +313,11 @@ async function redeemInvitation(request, env, uid) {
       WHERE pair_id = (
         SELECT pair_id FROM invitations
         WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
+          AND (recipient_email_hash IS NULL OR recipient_email_hash = ?)
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
       AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
-      .bind(uid, now, tokenHash, inviteProofHash, now, uid, uid, uid),
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
@@ -438,41 +467,75 @@ async function exportPair(request, env, uid, pairId) {
 }
 
 async function pairEntries(request, env, uid, pairId, entryId = null) {
-  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, request.headers.get("origin") || "");
+  const origin = request.headers.get("origin") || "";
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, origin);
   const member = await pairMembership(env, pairId, uid);
-  if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
+  if (!member) return json({ error: "Private space not found" }, 404, origin);
 
   if (entryId) {
-    if (!UUID_RE.test(entryId) || request.method !== "DELETE") {
-      return json({ error: "Invalid record ID or method" }, 400, request.headers.get("origin") || "");
+    if (!UUID_RE.test(entryId)) return json({ error: "Invalid record ID" }, 400, origin);
+    if (request.method === "DELETE") {
+      const deleted = await env.DB.prepare(`DELETE FROM entries
+        WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid).run();
+      if ((deleted.meta?.changes || 0) !== 1) {
+        return json({ error: "Record not found or only its author can delete it" }, 404, origin);
+      }
+      return json({ deleted: true }, 200, origin);
     }
-    const deleted = await env.DB.prepare(`DELETE FROM entries
-      WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid).run();
-    if ((deleted.meta?.changes || 0) !== 1) {
-      return json({ error: "Record not found or only its author can delete it" }, 404, request.headers.get("origin") || "");
+    if (request.method === "PUT") {
+      const body = await readJson(request, 48_000);
+      if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
+        return json({ error: "Invalid encrypted record" }, 400, origin);
+      }
+      const updated = await env.DB.prepare(`UPDATE entries
+        SET version = 1, salt = ?, iv = ?, ciphertext = ?
+        WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`)
+        .bind(body.salt, body.iv, body.ciphertext, pairId, entryId, uid).run();
+      if ((updated.meta?.changes || 0) !== 1) {
+        return json({ error: "Record not found or only its author can edit it" }, 404, origin);
+      }
+      return json({ updated: true }, 200, origin);
     }
-    return json({ deleted: true }, 200, request.headers.get("origin") || "");
+    return json({ error: "Method not allowed" }, 405, origin);
   }
 
   if (request.method === "GET") {
-    const result = await env.DB.prepare(`SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
-      FROM (
-        SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
-        FROM entries WHERE pair_id = ? ORDER BY created_at DESC, entry_id DESC LIMIT 200
-      ) ORDER BY created_at ASC, entry_id ASC`).bind(pairId).all();
-    return json({ entries: result.results || [] }, 200, request.headers.get("origin") || "");
+    const cursorValue = new URL(request.url).searchParams.get("before");
+    let sql = `SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
+      FROM entries WHERE pair_id = ?`;
+    const bindings = [pairId];
+    if (cursorValue) {
+      const cursor = /^(\d{1,16}):([0-9a-f-]{36})$/i.exec(cursorValue);
+      if (!cursor) return json({ error: "Invalid record cursor" }, 400, origin);
+      sql += " AND (created_at < ? OR (created_at = ? AND entry_id < ?))";
+      bindings.push(Number(cursor[1]), Number(cursor[1]), cursor[2]);
+    }
+    sql += " ORDER BY created_at DESC, entry_id DESC LIMIT 201";
+    const result = await env.DB.prepare(sql).bind(...bindings).all();
+    const descending = result.results || [];
+    const hasMore = descending.length > 200;
+    const page = descending.slice(0, 200);
+    const nextCursor = hasMore && page.length
+      ? String(page[page.length - 1].created_at) + ":" + page[page.length - 1].entry_id
+      : null;
+    page.sort((a, b) => Number(a.created_at) - Number(b.created_at) ||
+      String(a.entry_id).localeCompare(String(b.entry_id)));
+    return json({ entries: page, nextCursor }, 200, origin);
   }
 
-  const body = await readJson(request, 48_000);
-  if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
-    return json({ error: "Invalid encrypted record" }, 400, request.headers.get("origin") || "");
+  if (request.method === "POST") {
+    const body = await readJson(request, 48_000);
+    if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
+      return json({ error: "Invalid encrypted record" }, 400, origin);
+    }
+    const newEntryId = crypto.randomUUID();
+    const createdAt = Date.now();
+    await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
+      VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
+      .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
+    return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, origin);
   }
-  const newEntryId = crypto.randomUUID();
-  const createdAt = Date.now();
-  await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
-    VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
-    .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
-  return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, request.headers.get("origin") || "");
+  return json({ error: "Method not allowed" }, 405, origin);
 }
 
 async function pairDeletion(request, env, uid, pairId, action) {
@@ -580,15 +643,16 @@ export default {
 
     try {
       requireDb(env);
-      const { uid } = await authenticate(request, env);
+      const identity = await authenticate(request, env);
+      const { uid } = identity;
       if (request.method === "POST" && url.pathname === "/v1/invitations") {
-        return await createInvitation(request, env, uid);
+        return await createInvitation(request, env, identity);
       }
       if (request.method === "POST" && url.pathname === "/v1/invitations/check") {
-        return await checkInvitation(request, env, uid);
+        return await checkInvitation(request, env, identity);
       }
       if (request.method === "POST" && url.pathname === "/v1/invitations/redeem") {
-        return await redeemInvitation(request, env, uid);
+        return await redeemInvitation(request, env, identity);
       }
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, uid);
@@ -615,7 +679,7 @@ export default {
         return await exportPair(request, env, uid, exportMatch[1]);
       }
       const entryItemMatch = /^\/v1\/pairs\/([^/]+)\/entries\/([^/]+)$/.exec(url.pathname);
-      if (entryItemMatch && request.method === "DELETE") {
+      if (entryItemMatch && (request.method === "DELETE" || request.method === "PUT")) {
         return await pairEntries(request, env, uid, entryItemMatch[1], entryItemMatch[2]);
       }
       const entriesMatch = /^\/v1\/pairs\/([^/]+)\/entries$/.exec(url.pathname);

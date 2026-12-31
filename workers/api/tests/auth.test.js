@@ -49,6 +49,7 @@ function validClaims(overrides = {}) {
     iat: now - 30,
     exp: now + 3600,
     auth_time: now - 60,
+    firebase: { sign_in_provider: "google.com" },
     ...overrides
   };
 }
@@ -76,6 +77,7 @@ test("allows this project's immutable Pages preview origin and rejects unrelated
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get("access-control-allow-origin"), allowedOrigin);
   assert.match(allowed.headers.get("access-control-allow-methods"), /POST/);
+  assert.match(allowed.headers.get("access-control-allow-methods"), /PUT/);
 
   const rejected = await worker.fetch(new Request("https://project-two-api.twoworlds.workers.dev/v1/invitations", {
     method: "OPTIONS",
@@ -89,7 +91,7 @@ test("accepts a correctly signed Firebase ID token for this project", async () =
   const keys = await makeKeyPair();
   const token = await makeToken(keys.privateKey, validClaims());
   const identity = await verifyFirebaseIdToken(token, PROJECT_ID, keyFetcher(keys.jwk));
-  assert.deepEqual(identity, { uid: "test-user-123" });
+  assert.deepEqual(identity, { uid: "test-user-123", email: null, emailVerified: false, signInProvider: "google.com" });
 });
 
 test("rejects expired Firebase ID tokens without an expiry grace period", async () => {

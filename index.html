@@ -113,40 +113,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         <p class="sub">Two of us, one little diary.</p>
         <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
           <strong>You've received a private invitation ♡</strong>
-          <p id="authInviteMessage">Sign in with your own account using Google or email. The invitation will appear after sign-in.</p>
+          <p id="authInviteMessage">Sign in with the Google account the sender invited.</p>
         </div>
         <button class="google" id="googleLogin" type="button">
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
           <span id="googleLoginLabel">Continue with Google</span>
         </button>
-        <p class="line">Pick your account. No new password.</p>
-<details class="fold"><summary>✉ Use email instead</summary>
-        <form id="emailAuthForm" class="email-auth" novalidate>
-          <label class="field" for="authEmail"><span>Email address</span>
-            <input id="authEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
-          </label>
-          <label class="field" for="authPassword"><span>Account password</span>
-            <div class="password-control">
-              <input id="authPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Your account password" required>
-              <button class="password-toggle" type="button" data-password-toggle="authPassword" data-password-label="account password" aria-label="Show account password" aria-pressed="false">Show</button>
-            </div>
-            <small class="field-hint">This signs you in. Your private-space recovery passphrase is separate and protects your encrypted key backup.</small>
-          </label>
-          <div id="emailConfirmField" class="field hidden">
-            <label for="authPasswordConfirm"><span>Confirm account password</span></label>
-            <div class="password-control">
-              <input id="authPasswordConfirm" type="password" autocomplete="new-password" maxlength="128" placeholder="Enter the password again">
-              <button class="password-toggle" type="button" data-password-toggle="authPasswordConfirm" data-password-label="password confirmation" aria-label="Show password confirmation" aria-pressed="false">Show</button>
-            </div>
-          </div>
-          <button class="primary" id="emailSubmit" type="submit">Sign in with email</button>
-          <div class="auth-secondary-actions">
-            <button class="text-action" id="emailModeToggle" type="button">Create an account</button>
-            <button class="text-action" id="emailReset" type="button">Forgot password?</button>
-          </div>
-        </form></details>
-        <div id="emailVerificationNotice" class="guide-note hidden" role="status" aria-live="polite"></div>
-        <div class="toast" id="authMessage" role="status" aria-live="polite"></div>
+        <p class="line">One Google login. No separate account password.</p>
+<div class="toast" id="authMessage" role="status" aria-live="polite"></div>
 <details class="fold" id="inviteFold"><summary>💌 Got an invite link?</summary>
         <div class="invite-paste" id="authInviteEntry">
           <label class="field" for="authInviteUrl"><span>Already have an invitation link?</span></label>
@@ -155,8 +129,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div class="toast" id="authInviteEntryStatus" role="status" aria-live="polite"></div>
         </div>
 </details>
-<h3>How logging in works</h3><div class="how"><div class="tape"><img src="assets/stickers/tap.svg" alt=""><b>Tap. You’re in.</b><small>Google, or email (verify it once).</small></div><div class="tape"><img src="assets/stickers/secret.svg" alt=""><b>Shh… a secret phrase.</b><small>It locks your backup, not your login.</small></div><div class="tape"><img src="assets/stickers/backup.svg" alt=""><b>Save it now, smile later.</b><small>New phone? Sign in, then add file + phrase.</small></div><div class="tape"><img src="assets/stickers/invite.svg" alt=""><b>One link. One person.</b><small>Works once, for 24 hours.</small></div></div>
-<p class="line">Sign in once. You stay in until you tap Log out.</p>
+<p class="line">Sign in with Google. Your private memories are encrypted on this device.</p>
 <details class="fold"><summary>Stuck? Peek here</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google window didn’t open? Allow pop-ups and tap again.</p><p>No verification mail? Check spam, then sign in again.</p><p>New phone? You need the backup file and the passphrase together.</p></details>
       </div>
       <div id="diary" class="welcome">
@@ -190,31 +163,27 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="backupNotice" class="space-state" role="status"></div>
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
-            <h3 class="guide-heading">You've been invited to a private space ♡</h3>
-            <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use your own account, using Google or a verified email address. It must be different from the account that created this invitation. If this is the creator's account, log out and sign in with the recipient's account.</div>
-            <ol class="guide-steps">
-              <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
-              <li><strong>Make your own phrase.</strong> It opens your own key file. It is not your Google password.</li>
-              <li><strong>Accept, then save your backup.</strong> After joining, download your own encrypted key backup. Keep the file and passphrase in separate safe places.</li>
-            </ol>
-            <div class="field"><label for="inviteRecoveryPassphrase"><span>Make your own recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
-            <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            <button class="primary" id="acceptInvite" type="button">Join &amp; enter private space ♡</button>
-            <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase. The service never receives that passphrase.</div>
+            <h3 class="guide-heading">You've been invited ♡</h3>
+            <p class="guide-note">This invitation is for <strong id="inviteSignedInEmail"></strong>. Check that this is the Google account the sender selected, then join.</p>
+            <details class="fold">
+              <summary>Optional: protect a backup for a new device</summary>
+              <p class="field-hint">You can skip this for the simplest setup. Without a backup, clearing this browser's data or losing this device can permanently remove access to the diary.</p>
+              <div class="field"><label for="inviteRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
+            </details>
+            <button class="primary" id="acceptInvite" type="button">Join our diary ♡</button>
           </div>
           <div id="noPair" class="space-panel hidden">
-            <h3 class="guide-heading">You're the person sending the invitation ♡</h3>
-            <p>Choose just one of the two accounts to create the private space. Sign in with that account, create a recovery passphrase, then select <strong>Create private space &amp; generate invitation</strong>. The other person should not create a second space; they should open your link and join.</p>
-            <ol class="guide-steps">
-              <li><strong>Choose a recovery passphrase.</strong> It is separate from your Google password and protects your recovery backup.</li>
-              <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
-              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and make their own phrase for their own key file.</li>
-            </ol>
-            <button class="secondary" id="makePhrase" type="button">✨ Make a phrase for me</button><p class="line">This phrase is only yours. Do not share it, and keep it away from your key file.</p>
-<div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
-            <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
-            <button class="primary" id="createSpace" type="button">Create private space &amp; generate invitation ♡</button>
+            <h3 class="guide-heading">Add your person ♡</h3>
+            <p>Enter the Google email address they use. Only that verified account will be able to accept this invitation.</p>
+            <label class="field" for="recipientEmail"><span>Their Google email</span><input id="recipientEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="name@gmail.com" required></label>
+            <details class="fold">
+              <summary>Optional: protect a backup for a new device</summary>
+              <p class="field-hint">Skip this to get started quickly. Without a backup, clearing browser data or losing this device can permanently remove access to the diary.</p>
+              <div class="field"><label for="createRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
+            </details>
+            <button class="primary" id="createSpace" type="button">Create private diary &amp; invite ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
           <div id="pendingPair" class="space-panel hidden"><img class="stk" src="assets/stickers/waiting.svg" alt="">
@@ -253,7 +222,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
                 <li><strong>Our diary:</strong> Save a titled memory. It is encrypted in your browser before it is sent.</li>
                 <li><strong>Private chat:</strong> Send a message to the other participant. The service stores ciphertext, not readable text.</li>
                 <li><strong>Photos:</strong> Choose an image; your browser resizes and encrypts it before upload.</li>
-                <li><strong>Keep your recovery backup:</strong> Each participant should keep their own encrypted backup file and its passphrase separately. They are needed together to restore on another device.</li>
+                <li><strong>Hide your diary:</strong> Use the optional device PIN when you want to keep the screen private.</li>
               </ol>
             </details>
             <div class="record-tabs">
@@ -269,6 +238,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="action-row">
               <button class="secondary" id="refreshRecords" type="button">Refresh memories</button>
             </div>
+            <div class="record-search-row"><input id="recordSearch" type="search" autocomplete="off" aria-label="Search memories and private messages" placeholder="Search memories and messages…"></div>
             <div class="record-list" id="records"></div>
             <div id="photoPanel" class="hidden">
               <p class="sub">Photos are resized and encrypted on this device before upload. The starter plan accepts compressed photos up to about 1 MB each.</p>
@@ -277,17 +247,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
               <div class="space-state" id="photoStatus" role="status"></div>
               <div class="photo-grid" id="photoGrid"></div>
             </div>
-            <div class="key-note">Private text and photos are encrypted in this browser before upload. Keep your devices and browser accounts secure.</div>
+            <div class="key-note">Your diary and photos are encrypted on this device before upload. The optional PIN only hides the screen on this device.</div>
             <section class="space-panel" aria-labelledby="spaceToolsTitle">
-              <div class="space-topline"><strong id="spaceToolsTitle">Your keys and data</strong><span>⌁</span></div>
-              <p>Restore this space on a new browser with your encrypted key backup. The recovery passphrase is not stored by the service.</p>
-              <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
-              <div class="field"><label for="recoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
-              <button class="secondary" id="restoreKey" type="button">Restore private key</button>
-              <div class="space-state" id="recoveryStatus" role="status"></div>
-              <div class="action-row">
-                <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
-              </div>
+              <div class="space-topline"><strong id="spaceToolsTitle">More options</strong><span>⌁</span></div>
+              <details class="fold">
+                <summary>Advanced: restore on a new device</summary>
+                <p>Normal use only needs Google sign-in. Open this only when moving to a new browser and restoring an encrypted backup.</p>
+                <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
+                <div class="field"><label for="recoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
+                <button class="secondary" id="restoreKey" type="button">Restore encrypted backup</button>
+                <div class="space-state" id="recoveryStatus" role="status"></div>
+                <div class="action-row">
+                  <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
+                </div>
+              </details>
             </section>
             <section class="space-panel" aria-labelledby="deleteSpaceTitle">
               <div class="space-topline"><strong id="deleteSpaceTitle">Delete shared space</strong><span>⌑</span></div>
@@ -315,8 +288,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import {
     getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
-    onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-    sendEmailVerification, sendPasswordResetEmail
+    onAuthStateChanged, signOut
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     createPrivateSpaceInvite,
@@ -331,6 +303,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     downloadPrivateSpacePhoto,
     deletePrivateSpacePhoto,
     deletePrivateSpaceRecord,
+    updatePrivateSpaceRecord,
     exportPrivateSpaceArchive,
     getPairDeletionRequest,
     requestPairDeletion,
@@ -374,7 +347,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     });
   });
   let currentUser = null;
-  let registeringWithEmail = false;
   let activePair = null;
   let activeTab = "diary";
   let pendingInvite = null;
@@ -383,6 +355,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let photoObjectUrls = [];
   const inlinePhotoObjectUrls = new Map();
   let recordsLoading = false;
+  let cachedRecords = null;
+  let cachedRecordsPairId = null;
+  let editingRecordId = null;
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
   let privacyLocked = false;
@@ -419,6 +394,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   function offerKeyBackup(pairId, backupText) {
+    if (typeof backupText !== "string" || !backupText) return;
     try { sessionStorage.setItem("tw_key_backup_" + pairId, backupText); } catch {
       // The download link below still works when session storage is unavailable.
     }
@@ -430,7 +406,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const heading = document.createElement("h3");
     heading.textContent = "Save your key file now";
     const explanation = document.createElement("p");
-    explanation.textContent = "Download this file now. You can’t get it again after closing this tab. New phone needs this file + your phrase.";
+    explanation.textContent = "Keep this encrypted file and its passphrase separately. Both are needed to restore on a new device.";
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
@@ -440,12 +416,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     anchor.addEventListener("click", () => {
       const status = document.createElement("div");
       status.className = "guide-status";
-      status.textContent = "Download started. Move the file to safe storage and keep its passphrase separately.";
+      status.textContent = "Download started. Store the file somewhere safe and keep its passphrase separately.";
       guide.append(status);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, { once: true });
     const safety = document.createElement("p");
-    safety.textContent = "Never send this file to anyone. Your partner creates a separate backup of their own.";
+    safety.textContent = "Never send this file or its passphrase to anyone, including your partner.";
     guide.append(heading, explanation, anchor, safety);
     $("backupNotice").append(guide);
   }
@@ -475,6 +451,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     // Shared phones: leave no password, passphrase or diary text behind after log out.
     document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
     $("records").innerHTML = "";
+    cachedRecords = null;
+    cachedRecordsPairId = null;
+    editingRecordId = null;
+    if ($("recordSearch")) $("recordSearch").value = "";
+    document.dispatchEvent(new Event("tw:clear-record-editor"));
     document.querySelectorAll(".letter-canvas").forEach(editor => {
       editor.replaceChildren();
       editor.style.minHeight = "";
@@ -489,9 +470,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (inviteCaptureError) {
       $("authInviteMessage").textContent = "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.";
     } else if (pendingInvite) {
-      $("authInviteMessage").textContent = "Invitation detected. Sign in with your own account using Google or email (not the sender's account). After sign-in, the secure acceptance steps will appear here.";
+      $("authInviteMessage").textContent = "Invitation detected. Sign in with the Google account the sender invited.";
     } else {
-      $("authInviteMessage").textContent = "Sign in with Google or your email address to continue.";
+      $("authInviteMessage").textContent = "Sign in with Google to continue.";
     }
   }
   function updateProfile(user) {
@@ -564,6 +545,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const localPin = await getPrivacyPinConfig(pair.pair_id);
       privacyPinConfigured = Boolean(localPin);
       privacyLocked = privacyPinConfigured;
+      if (privacyLocked) {
+        cachedRecords = null;
+        cachedRecordsPairId = null;
+      }
     } catch (error) {
       // Fail closed if the local privacy setting cannot be read.
       privacyPinConfigured = true;
@@ -676,7 +661,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("signedInInviteEntry").classList.add("hidden");
         $("acceptInvitePanel").classList.remove("hidden");
         $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
-        setStatus("Invitation verified. Create your recovery passphrase, then join and enter your shared space.");
+        setStatus("Invitation verified. Join to open your shared diary.");
         return true;
       }
 
@@ -697,10 +682,17 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       if (result?.reason === "same_account") {
         $("inviteValidationTitle").textContent = "This is the sender's Google account";
         $("inviteValidationMessage").textContent =
-          "The account that created this invitation cannot join it as the second person. Switch to the recipient's Google account; the invitation will stay saved.";
+          "Switch to the other person's Google account. The invitation will stay saved.";
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
-        setStatus("This invitation belongs to the Google account currently signed in.");
+        setStatus("Use the recipient's Google account.");
+      } else if (result?.reason === "wrong_recipient") {
+        $("inviteValidationTitle").textContent = "This invitation is for another Google account";
+        $("inviteValidationMessage").textContent =
+          "Sign out and use the Google account the sender entered. If that email was mistyped, ask them to cancel this invite and create a new one.";
+        $("signedInInviteEntry").classList.add("hidden");
+        $("switchInviteAccount").classList.remove("hidden");
+        setStatus("This invitation is linked to a different Google email.");
       } else {
         $("inviteValidationTitle").textContent = "This invitation is unavailable";
         $("inviteValidationMessage").textContent =
@@ -768,35 +760,118 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
-  async function renderRecords() {
+  function paginateRecordBody(value, maxLines = 11) {
+    // Keep the reading page visually predictable across phones and desktops.
+    // The stored, encrypted body remains untouched; this only divides its
+    // locally decrypted display into fixed-line pages.
+    const maxChars = globalThis.matchMedia?.("(max-width:760px)").matches ? 32 : 44;
+    const lines = [];
+    for (const paragraph of String(value || "").replace(/\r\n?/g, "\n").split("\n")) {
+      if (!paragraph) {
+        lines.push("");
+        continue;
+      }
+      let line = "";
+      for (const word of (paragraph.trim().match(/\[\[[^\]]+\]\]|\S+/g) || [])) {
+        const parts = /^\[\[[^\]]+\]\]$/.test(word)
+          ? [word]
+          : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
+        for (const part of parts) {
+          if (!line) line = part;
+          else if (line.length + 1 + part.length <= maxChars) line += " " + part;
+          else {
+            lines.push(line);
+            line = part;
+          }
+        }
+      }
+      lines.push(line);
+    }
+    const pages = [];
+    for (let index = 0; index < lines.length; index += maxLines) {
+      pages.push(lines.slice(index, index + maxLines).join("\n"));
+    }
+    return pages.length ? pages : [""];
+  }
+
+  async function renderRecords(useCache = false) {
     if (!currentUser || !activePair || activeTab === "photos" || recordsLoading || privacyLocked) return;
     recordsLoading = true;
     if (!$("records").children.length) {
-      $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
+      $("records").innerHTML = '<article class="record-card empty-record">Loading encrypted memories…</article>';
     }
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
     try {
-      const items = await listPrivateSpaceRecords(currentUser, pairId);
+      // listPrivateSpaceRecords follows the server cursor until the whole encrypted
+      // history has been fetched and decrypted locally; search never reaches the API.
+      let items;
+      if (useCache && cachedRecordsPairId === pairId && Array.isArray(cachedRecords)) {
+        items = cachedRecords;
+      } else {
+        items = await listPrivateSpaceRecords(currentUser, pairId);
+        cachedRecords = items;
+        cachedRecordsPairId = pairId;
+      }
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
-      const filtered = items.filter(item => item.type === activeTab);
-      $("records").innerHTML = filtered.length ? filtered.map(item => {
+      const query = $("recordSearch")?.value.trim().toLocaleLowerCase() || "";
+      const filtered = items.filter(item => {
+        if (item.type !== activeTab) return false;
+        if (!query) return true;
+        const title = activeTab === "diary" ? item.title || "" : "";
+        return (title + "\n" + (item.body || "")).toLocaleLowerCase().includes(query);
+      });
+      const cards = filtered.flatMap(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
-        const remove = item.authorUid === currentUser.uid
-          ? '<button class="secondary" data-delete-record="' + escapeHtml(item.id) + '" type="button">Delete</button>'
-          : '';
-        return '<article class="record-card"><strong>' + escapeHtml(title) + '</strong><small>' +
-          escapeHtml(date) + '</small><p>' + escapeHtml(item.body) + '</p>' + remove + '</article>';
-      }).join("") : '<div class="empty">' +
-        (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡") +
-        '</div>';
+        const pages = paginateRecordBody(item.body || "");
+        return pages.map((pageBody, pageIndex) => {
+          const actions = pageIndex === 0 && item.authorUid === currentUser.uid
+            ? '<div class="record-card-actions">' +
+              '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
+              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete" aria-label="Delete this record">×</button>' +
+              '</div>'
+            : "";
+          const pageTitle = pageIndex === 0 ? title : title + " · continued";
+          const pageDate = pageIndex === 0 ? date : "Continued on the next page";
+          return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
+            '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
+            '</strong><small>' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
+            '<p>' + escapeHtml(pageBody) + '</p></article>';
+        });
+      });
+      if (!cards.length) {
+        const emptyText = query
+          ? "No matching memories or messages."
+          : (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡");
+        cards.push('<article class="record-card empty-record">' + escapeHtml(emptyText) + '</article>');
+      }
+      $("records").innerHTML = cards.join("");
+      $("records").querySelectorAll("[data-edit-record]").forEach(button => {
+        button.addEventListener("click", () => {
+          const item = filtered.find(record => record.id === button.dataset.editRecord);
+          if (!item) return;
+          editingRecordId = item.id;
+          $("recordTitle").value = activeTab === "diary" ? item.title || "" : "";
+          $("recordBody").value = item.body || "";
+          document.dispatchEvent(new CustomEvent("tw:edit-record-content", {
+            detail: { title: $("recordTitle").value, body: item.body || "" }
+          }));
+          $("saveRecord").textContent = "Save changes ♡";
+          const cancel = document.getElementById("cancelEditRecord");
+          if (cancel) cancel.hidden = false;
+          setStatus("Editing your saved " + (activeTab === "diary" ? "memory" : "message") + ".");
+        });
+      });
       $("records").querySelectorAll("[data-delete-record]").forEach(button => {
         button.addEventListener("click", async () => {
+          if (editingRecordId === button.dataset.deleteRecord) cancelRecordEdit();
           button.disabled = true;
           setStatus("Deleting your encrypted record…");
           try {
             await deletePrivateSpaceRecord(currentUser, activePair.pair_id, button.dataset.deleteRecord);
+            cachedRecords = null;
+            cachedRecordsPairId = null;
             setStatus("Your record was deleted.");
             await renderRecords();
           } catch (error) {
@@ -808,8 +883,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     } catch (error) {
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (error?.message === "The private key for this space is not available on this device.") {
-        const notice = document.createElement("div");
-        notice.className = "empty";
+        const notice = document.createElement("article");
+        notice.className = "record-card empty-record";
         const openSettings = document.createElement("button");
         openSettings.type = "button";
         openSettings.className = "secondary";
@@ -817,15 +892,36 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         openSettings.addEventListener("click", () => document.dispatchEvent(new Event("tw:open-settings")));
         notice.append(openSettings);
         $("records").replaceChildren(notice);
-        setStatus("Your private diary is locked on this device. Open Settings and restore your encrypted key backup with your recovery passphrase.");
+        setStatus("This device does not have the private key for this diary. Restore it from your encrypted backup in Settings.");
       } else {
-        $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
+        $("records").innerHTML = '<article class="record-card empty-record">' + escapeHtml(error.message || "Could not decrypt these records.") + '</article>';
         setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
       }
     } finally {
       recordsLoading = false;
     }
   }
+
+  function cancelRecordEdit() {
+    editingRecordId = null;
+    $("recordForm").reset();
+    document.dispatchEvent(new Event("tw:clear-record-editor"));
+    $("saveRecord").textContent = activeTab === "diary" ? "Save this memory ♡" : "Send privately ♡";
+    const cancel = document.getElementById("cancelEditRecord");
+    if (cancel) cancel.hidden = true;
+  }
+
+  document.addEventListener("tw:records-search", () => {
+    cancelRecordEdit();
+    document.dispatchEvent(new Event("tw:records-reset-page"));
+    renderRecords(true);
+  });
+  $("refreshRecords").addEventListener("click", () => {
+    cachedRecords = null;
+    cachedRecordsPairId = null;
+    renderRecords();
+  });
+  document.addEventListener("tw:cancel-record-edit", cancelRecordEdit);
 
   function clearPhotoObjectUrls() {
     photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
@@ -903,6 +999,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function lockPrivateSpace() {
     if (!activePair || !privacyPinConfigured) return;
     privacyLocked = true;
+    cachedRecords = null;
+    cachedRecordsPairId = null;
     clearRenderedPrivateMedia();
     document.dispatchEvent(new Event("tw:privacy-lock-show"));
     setStatus("Your diary, letters and photos are hidden on this device.");
@@ -1003,6 +1101,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function setTab(tab) {
     if (privacyLocked) return;
+    cancelRecordEdit();
+    document.dispatchEvent(new Event("tw:records-reset-page"));
     activeTab = tab;
     $("diaryTab").classList.toggle("active", tab === "diary");
     $("chatTab").classList.toggle("active", tab === "chat");
@@ -1017,128 +1117,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       ? "Write it down, before the little details fade..."
       : "Write a private message...";
     $("saveRecord").textContent = tab === "diary" ? "Save this memory ♡" : "Send privately ♡";
+    $("recordSearch").placeholder = tab === "diary" ? "Search memories…" : "Search private messages…";
+    $("recordSearch").setAttribute("aria-label", tab === "diary" ? "Search memories" : "Search private messages");
+    $("recordSearch").value = "";
+    $("recordSearch").parentElement.classList.toggle("hidden", tab === "photos");
+    $("refreshRecords").classList.toggle("hidden", tab === "photos");
     $("recordForm").reset();
     if (tab === "photos") renderPhotos();
     else renderRecords();
   }
-
-  function setEmailAuthMode(mode) {
-    const creating = mode === "create";
-    $("emailAuthForm").dataset.mode = creating ? "create" : "signin";
-    $("emailConfirmField").classList.toggle("hidden", !creating);
-    $("authPasswordConfirm").required = creating;
-    $("authPassword").autocomplete = creating ? "new-password" : "current-password";
-    $("emailSubmit").textContent = creating ? "Create account" : "Sign in with email";
-    $("emailModeToggle").textContent = creating
-      ? "Already have an account? Sign in"
-      : "Create an account";
-    $("emailReset").classList.toggle("hidden", creating);
-    $("emailVerificationNotice").classList.add("hidden");
-    $("authMessage").textContent = "";
-  }
-  setEmailAuthMode("signin");
-
-  function friendlyAuthError(error) {
-    const messages = {
-      "auth/invalid-email": "Enter a valid email address.",
-      "auth/email-already-in-use": "An account already exists for this email. Try signing in instead.",
-      "auth/weak-password": "Choose a stronger password with at least 8 characters.",
-      "auth/invalid-credential": "The email address or password is incorrect.",
-      "auth/user-not-found": "The email address or password is incorrect.",
-      "auth/wrong-password": "The email address or password is incorrect.",
-      "auth/too-many-requests": "Too many attempts. Please wait a little before trying again.",
-      "auth/network-request-failed": "Network error. Check your connection and try again.",
-      "auth/operation-not-allowed": "Email/password sign-in is not enabled for this Firebase project yet."
-    };
-    return messages[error?.code] || error?.message || "Authentication could not be completed. Please try again.";
-  }
-
-  $("emailModeToggle").addEventListener("click", () => {
-    setEmailAuthMode($("emailAuthForm").dataset.mode === "create" ? "signin" : "create");
-  });
-
-  $("emailAuthForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const email = $("authEmail").value.trim().toLowerCase();
-    const password = $("authPassword").value;
-    const creating = $("emailAuthForm").dataset.mode === "create";
-    if (!email || !password) {
-      $("authMessage").textContent = "Enter your email address and password.";
-      return;
-    }
-    if (creating) {
-      if (password.length < 8 || password.length > 128) {
-        $("authMessage").textContent = "Choose a password between 8 and 128 characters.";
-        $("authPassword").focus();
-        return;
-      }
-      if (password !== $("authPasswordConfirm").value) {
-        $("authMessage").textContent = "The passwords do not match.";
-        $("authPasswordConfirm").focus();
-        return;
-      }
-    }
-
-    const submit = $("emailSubmit");
-    submit.disabled = true;
-    $("emailModeToggle").disabled = true;
-    $("emailReset").disabled = true;
-    $("authMessage").textContent = creating ? "Creating your account…" : "Signing in…";
-    try {
-      if (creating) {
-        registeringWithEmail = true;
-        const credential = await createUserWithEmailAndPassword(auth, email, password);
-        let verificationSent = false;
-        let verificationError = null;
-        try {
-          await sendEmailVerification(credential.user);
-          verificationSent = true;
-        } catch (error) {
-          verificationError = error;
-        }
-        await signOut(auth);
-        $("authPassword").value = "";
-        $("authPasswordConfirm").value = "";
-        $("emailVerificationNotice").classList.remove("hidden");
-        $("emailVerificationNotice").textContent = verificationSent
-          ? "Your account is created. We sent a verification link to " + email + ". Verify your email, then return here and sign in."
-          : "Your account is created, but the verification email could not be sent. Sign in again to request a fresh link. " +
-            (verificationError?.code === "auth/too-many-requests" ? "Email requests are temporarily limited." : "");
-        $("authMessage").textContent = "";
-      } else {
-        const credential = await signInWithEmailAndPassword(auth, email, password);
-        $("authMessage").textContent = credential.user.emailVerified
-          ? "Signed in. Preparing your private space…"
-          : "Your email is not verified yet. Sending a verification link…";
-      }
-    } catch (error) {
-      $("authMessage").textContent = friendlyAuthError(error);
-    } finally {
-      registeringWithEmail = false;
-      submit.disabled = false;
-      $("emailModeToggle").disabled = false;
-      $("emailReset").disabled = false;
-    }
-  });
-
-  $("emailReset").addEventListener("click", async () => {
-    const email = $("authEmail").value.trim().toLowerCase();
-    if (!email) {
-      $("authMessage").textContent = "Enter your email address first, then choose Forgot password.";
-      $("authEmail").focus();
-      return;
-    }
-    $("emailReset").disabled = true;
-    $("authMessage").textContent = "Requesting a password-reset email…";
-    try {
-      await sendPasswordResetEmail(auth, email);
-      $("authMessage").textContent = "If an account exists for that address, a password-reset link has been sent.";
-    } catch (error) {
-      $("authMessage").textContent = friendlyAuthError(error);
-    } finally {
-      $("emailReset").disabled = false;
-    }
-  });
 
   $("googleLogin").addEventListener("click", async () => {
     $("googleLogin").disabled = true;
@@ -1162,19 +1149,19 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !pendingInvite) return;
     const passphrase = $("inviteRecoveryPassphrase").value;
     const confirmation = $("inviteRecoveryConfirm").value;
-    if (passphrase.length < 12 || passphrase.length > 256) {
-      setStatus("Use a recovery passphrase between 12 and 256 characters.");
+    if ((passphrase || confirmation) && (passphrase.length < 12 || passphrase.length > 256)) {
+      setStatus("Use at least 12 characters for an optional backup passphrase.");
       return;
     }
     if (passphrase !== confirmation) {
-      setStatus("The recovery passphrases do not match.");
+      setStatus("The two backup passphrases do not match.");
       return;
     }
     $("acceptInvite").disabled = true;
-    setStatus("Verifying invitation and preparing your encrypted recovery file…");
+    setStatus("Joining your private diary…");
     try {
       const joined = await redeemPrivateSpaceInvite(
-        currentUser, pendingInvite.inviteId, pendingInvite.inviteToken, passphrase
+        currentUser, pendingInvite.inviteId, pendingInvite.inviteToken, passphrase || null
       );
       $("inviteRecoveryPassphrase").value = "";
       $("inviteRecoveryConfirm").value = "";
@@ -1184,7 +1171,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
       pendingInvite = null;
       inviteCheckCache = null;
-      setStatus("Invitation accepted. Opening your private space…");
+      setStatus("You're connected. Opening your private diary…");
       await refreshSpaces();
     } catch (error) {
       setStatus(error.message || "The invitation could not be accepted. The link remains available for retry.");
@@ -1195,22 +1182,30 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("createSpace").addEventListener("click", async () => {
     if (!currentUser) return;
+    const recipientEmail = $("recipientEmail").value.trim().toLowerCase();
     const recoveryPassphrase = $("createRecoveryPassphrase").value;
     const confirmation = $("confirmCreateRecoveryPassphrase").value;
-    if (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256) {
-      $("createSpaceStatus").textContent = "Use a recovery passphrase between 12 and 256 characters.";
+    if (!recipientEmail) {
+      $("createSpaceStatus").textContent = "Enter the other person's Google email address.";
+      $("recipientEmail").focus();
+      return;
+    }
+    if ((recoveryPassphrase || confirmation) && (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
+      $("createSpaceStatus").textContent = "Use at least 12 characters for an optional backup passphrase.";
       $("createRecoveryPassphrase").focus();
       return;
     }
     if (recoveryPassphrase !== confirmation) {
-      $("createSpaceStatus").textContent = "The recovery passphrases do not match. Check both fields and try again.";
+      $("createSpaceStatus").textContent = "The two backup passphrases do not match.";
       $("confirmCreateRecoveryPassphrase").focus();
       return;
     }
     $("createSpace").disabled = true;
-    $("createSpaceStatus").textContent = "Creating your encrypted space and one-time invitation…";
+    $("createSpaceStatus").textContent = "Creating your private diary…";
     try {
-      const invite = await createPrivateSpaceInvite(currentUser, globalThis.location.href, recoveryPassphrase);
+      const invite = await createPrivateSpaceInvite(
+        currentUser, globalThis.location.href, recipientEmail, recoveryPassphrase || null
+      );
       $("createRecoveryPassphrase").value = "";
       $("confirmCreateRecoveryPassphrase").value = "";
       offerKeyBackup(invite.pairId, invite.keyBackup);
@@ -1225,12 +1220,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await storePendingInvite(invite.pairId, invite.inviteUrl, invite.expiresAt).catch(() => {});
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
       await showPendingPair(pair);
-      // Keep the freshly returned link visible even if persistent storage is unavailable.
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
       ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
-      $("revokeInvite").textContent = "Cancel this invite";
-      setStatus("Your private space is ready. Your invitation link is saved on this device for 24 hours. Share it privately.");
+      $("revokeInvite").textContent = "Cancel invite";
+      setStatus("Invite created for " + recipientEmail + ". Share the link only with that person.");
     } catch (error) {
       $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
       setStatus("");
@@ -1546,12 +1540,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const payload = activeTab === "diary"
       ? { title: $("recordTitle").value.trim(), body }
       : { body };
+    const recordId = editingRecordId;
     $("saveRecord").disabled = true;
-    setStatus("Encrypting on this device and saving…");
+    setStatus(recordId ? "Encrypting your changes…" : "Encrypting on this device and saving…");
     try {
-      await addPrivateSpaceRecord(currentUser, activePair.pair_id, activeTab, payload);
-      $("recordForm").reset();
-      setStatus(activeTab === "diary" ? "Your memory was encrypted and saved. ♡" : "Your message was encrypted and sent. ♡");
+      if (recordId) {
+        await updatePrivateSpaceRecord(currentUser, activePair.pair_id, recordId, activeTab, payload);
+        setStatus("Your changes were saved privately. ♡");
+      } else {
+        await addPrivateSpaceRecord(currentUser, activePair.pair_id, activeTab, payload);
+        setStatus(activeTab === "diary" ? "Your memory was encrypted and saved. ♡" : "Your message was encrypted and sent. ♡");
+      }
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cancelRecordEdit();
       await renderRecords();
     } catch (error) {
       setStatus(error.message || "The encrypted record could not be saved.");
@@ -1577,16 +1579,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("retryInviteCheck").addEventListener("click", async () => {
     inviteCheckCache = null;
     await showInviteAcceptance();
-  });
-
-  $("makePhrase").addEventListener("click", () => {
-    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
-    const phrase = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n, i) => (i && i % 4 === 0 ? "-" : "") + abc[n % abc.length]).join("");
-    for (const id of ["createRecoveryPassphrase", "confirmCreateRecoveryPassphrase"]) {
-      $(id).value = phrase;
-      if ($(id).type === "password") document.querySelector('[data-password-toggle="' + id + '"]').click();
-    }
-    navigator.clipboard?.writeText(phrase).catch(() => {});
   });
 
   $("logout").addEventListener("click", async () => {
@@ -1617,38 +1609,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   onAuthStateChanged(auth, user => {
-    if (user && registeringWithEmail) return;
-    const usesEmailPassword = user?.providerData?.some(item => item.providerId === "password");
-    if (user && usesEmailPassword && !user.emailVerified) {
-      $("emailSubmit").disabled = true;
-      $("emailModeToggle").disabled = true;
-      $("emailReset").disabled = true;
-      void (async () => {
-        let verificationSent = false;
-        try {
-          await sendEmailVerification(user);
-          verificationSent = true;
-        } catch {
-          // Firebase may rate-limit repeat verification emails. The account remains safe but blocked.
-        }
-        await signOut(auth).catch(() => {});
-        showSignedOut();
-        $("emailVerificationNotice").classList.remove("hidden");
-        $("emailVerificationNotice").textContent = verificationSent
-          ? "Please verify " + (user.email || "your email address") + " using the link we sent. Then sign in again to open your private space."
-          : "This email address is not verified yet. Check your inbox for the verification link, then try signing in again.";
-        $("emailSubmit").disabled = false;
-        $("emailModeToggle").disabled = false;
-        $("emailReset").disabled = false;
-      })();
-      return;
-    }
-    if (user) {
-      $("emailVerificationNotice").classList.add("hidden");
-      bootstrapForUser(user);
-    } else {
-      showSignedOut();
-    }
+    if (user) bootstrapForUser(user);
+    else showSignedOut();
   });
 
   // Poll text records while the shared space is visible. Hidden tabs stop
@@ -1660,6 +1622,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
-<script src="src/diary-book.js?v=dear-diary-handwriting-3" defer></script>
+<script src="src/diary-book.js?v=dear-diary-reading-pages-4" defer></script>
 </body>
 </html>
