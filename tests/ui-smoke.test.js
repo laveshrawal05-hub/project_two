@@ -217,6 +217,8 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /record-pager/);
   assert.match(book, /function updateRecordPages\(reset = false\)/);
   assert.match(book, /recordPageLabel\.textContent/);
+  assert.match(html, /function paginateRecordBody\(value, maxLines = 11\)/);
+  assert.match(html, /const maxChars = globalThis\.matchMedia/);
   assert.match(book, /recordPageHead\.append\(recordPageHeadCopy, refreshButton\)/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
   assert.match(book, /bookScreen\.append\(bookToolbar,\s*tabs,\s*mobilePageNav,\s*spread\)/);
