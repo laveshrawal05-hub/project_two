@@ -288,16 +288,17 @@ test("the diary editor supports draggable, resizable stickers and emoji objects"
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /object-resize-handle/);
   assert.match(book, /pointermove/);
-  assert.match(book, /dataset\\.x/);
-  assert.match(book, /dataset\\.y/);
-  assert.match(book, /dataset\\.size/);
+  assert.match(book, /dataset\.x/);
+  assert.match(book, /dataset\.y/);
+  assert.match(book, /dataset\.size/);
   assert.match(book, /\[\[emoji:/);
   assert.match(book, /bear-bunny-hug/);
 });
 \n
-test("a forgotten device PIN can be reset only through the participant's encrypted key backup", () => {
+test("a forgotten device PIN can be reset only through the participant's encrypted key backup", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(html, /tw:privacy-recovery-request/);
   assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
   assert.match(html, /The old device PIN was reset/);
-  assert.match(html, /Forgot PIN\? Restore with my recovery backup/);
+  assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
 });
