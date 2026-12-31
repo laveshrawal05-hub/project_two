@@ -542,6 +542,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const localPin = await getPrivacyPinConfig(pair.pair_id);
       privacyPinConfigured = Boolean(localPin);
       privacyLocked = privacyPinConfigured;
+      if (privacyLocked) {
+        cachedRecords = null;
+        cachedRecordsPairId = null;
+      }
     } catch (error) {
       // Fail closed if the local privacy setting cannot be read.
       privacyPinConfigured = true;
@@ -1112,6 +1116,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("saveRecord").textContent = tab === "diary" ? "Save this memory ♡" : "Send privately ♡";
     $("recordSearch").placeholder = tab === "diary" ? "Search memories…" : "Search private messages…";
     $("recordSearch").setAttribute("aria-label", tab === "diary" ? "Search memories" : "Search private messages");
+    $("recordSearch").value = "";
+    $("recordSearch").parentElement.classList.toggle("hidden", tab === "photos");
+    $("refreshRecords").classList.toggle("hidden", tab === "photos");
     $("recordForm").reset();
     if (tab === "photos") renderPhotos();
     else renderRecords();
