@@ -41,6 +41,7 @@ async function makeToken(uid) {
     sub: uid,
     email: uid === "recipient-uid" ? "recipient@example.com" : uid === "sender-uid" ? "sender@example.com" : "other@example.com",
     email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
     iat: now - 10,
     exp: now + 3600,
     auth_time: now - 20
