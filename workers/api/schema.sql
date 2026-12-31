@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS invitations (
   consumed_at INTEGER,
   consumed_by_uid TEXT,
   invite_proof_hash TEXT,
+  recipient_email TEXT,
   CHECK (
     (consumed_at IS NULL AND consumed_by_uid IS NULL) OR
     (consumed_at IS NOT NULL AND consumed_by_uid IS NOT NULL AND consumed_by_uid <> owner_uid)
