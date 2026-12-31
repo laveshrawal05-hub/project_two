@@ -31,6 +31,10 @@
     .invite-paste{margin:16px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff8fa}
     .invite-paste .field{margin:0 0 8px}.invite-paste textarea{display:block;width:100%;min-height:58px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:var(--ink);font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text}
     .invite-paste .secondary{width:100%;margin-top:9px}.invite-paste .toast{min-height:0;margin-top:7px}
+    .invite-actions{margin-top:12px}
+    .invite-actions .secondary{flex:1;min-width:112px}
+    .invite-tools .secondary{font-size:11px;padding:9px 11px}
+    .invite-target{margin:8px 0 0;font-size:12px;line-height:1.55;color:#806574;overflow-wrap:anywhere}
     .space-state{font-size:12px;color:var(--rose);line-height:1.6;min-height:18px}
     .record-tabs{display:flex;gap:7px;padding:4px;background:#fff1f5;border-radius:12px;margin:14px 0}
     .record-tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;color:#9a7b89;font-weight:700;font-size:12px}
@@ -200,12 +204,16 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
               <p>For security, the service cannot reconstruct the one-time secret. Select “Cancel &amp; start over” below, then create a fresh invitation. Your old unused link will stop working.</p>
             </div>
             <label class="field"><span>One-time invitation link</span><textarea id="inviteLink" class="link-input" rows="3" readonly spellcheck="false" autocomplete="off" aria-label="Private invitation link"></textarea></label>
-            <p class="copy-help">On a phone, use Share or Copy. You can also select the full link and choose Copy from your device menu.</p>
-            <div class="action-row">
+            <p class="invite-target" id="inviteTargetMessage">Send this private link only to the intended person. They must sign in with the Google account entered above.</p>
+            <div class="action-row invite-actions">
+              <button class="secondary" id="shareInvite" type="button">Share invite…</button>
+              <button class="secondary" id="whatsappInvite" type="button">WhatsApp</button>
+              <button class="secondary" id="emailInvite" type="button">Email</button>
               <button class="secondary" id="copyInvite" type="button">Copy link</button>
-              <button class="secondary" id="shareInvite" type="button">Share link…</button>
-              <button class="secondary" id="selectInvite" type="button">Select link</button>
+            </div>
+            <div class="action-row invite-tools">
               <button class="secondary" id="refreshSpaces" type="button">Check connection</button>
+              <button class="secondary" id="selectInvite" type="button">Select link</button>
               <button class="secondary" id="revokeInvite" type="button">Cancel this invite</button>
             </div>
             <details class="help-details">
@@ -216,6 +224,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
+            <div class="action-row"><button class="secondary" id="startPrivateChat" type="button">Write a private message ♡</button></div>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -358,6 +367,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let pendingRecordsRender = false;
   let pendingRecordsRenderUseCache = true;
   let pendingRestoreRecordPageIndex = null;
+  let inviteCreationInProgress = false;
+  let inviteCreationEpoch = 0;
+  let spacesRefreshInFlight = false;
+  let lastKnownPendingPair = null;
+  let inviteRecipientEmail = "";
   let cachedRecords = null;
   let cachedRecordsPairId = null;
   let editingRecordId = null;
@@ -444,6 +458,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function showSignedOut() {
     currentUser = null;
     activePair = null;
+    lastKnownPendingPair = null;
+    inviteRecipientEmail = "";
     privacyPinConfigured = false;
     privacyLocked = false;
     $("diary").classList.remove("show");
@@ -493,6 +509,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function showPendingPair(pair) {
+    lastKnownPendingPair = pair;
     activePair = null;
     privacyPinConfigured = false;
     privacyLocked = false;
@@ -523,20 +540,22 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (invite?.url) {
       $("inviteLink").value = invite.url;
       $("lostInviteNotice").classList.add("hidden");
-      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
+      ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
       $("revokeInvite").textContent = "Cancel this invite";
       setStatus("Your invitation is ready to share. It is saved on this device until it expires.");
     } else {
       $("inviteLink").value = "";
       $("inviteLink").placeholder = "Link unavailable — cancel this invite and create a fresh one.";
       $("lostInviteNotice").classList.remove("hidden");
-      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = true);
+      ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = true);
       $("revokeInvite").textContent = "Cancel & start over";
       setStatus("This unused invitation is still pending, but its one-time link is missing from this device. Cancel it and create a fresh invitation.");
     }
   }
 
   async function showActivePair(pair) {
+    lastKnownPendingPair = null;
+    inviteRecipientEmail = "";
     activePair = pair;
     ownedPendingPairId = null;
     hideSpacePanels();
@@ -625,6 +644,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   function showNoPair() {
+    lastKnownPendingPair = null;
+    inviteRecipientEmail = "";
     activePair = null;
     privacyPinConfigured = false;
     privacyLocked = false;
@@ -720,32 +741,52 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function refreshSpaces() {
-    if (!currentUser) return;
-    // A pending invitation must take precedence over the periodic account refresh.
-    // Otherwise the 15-second refresh can hide the acceptance panel before the
-    // recipient has time to read it or enter their recovery passphrase.
+    if (!currentUser || inviteCreationInProgress) return;
+    // A pending recipient invitation must take precedence over account refresh.
     if (await showInviteAcceptance()) return;
-    setStatus("Checking your private spaces…");
+    // Ignore overlapping polls. A request started before invite creation must not
+    // overwrite the newly-created screen when it eventually resolves.
+    if (spacesRefreshInFlight) return;
+    spacesRefreshInFlight = true;
+    const refreshUserId = currentUser.uid;
+    const refreshEpoch = inviteCreationEpoch;
     try {
+      setStatus("Checking your private spaces…");
       const spaces = await listPrivateSpaces(currentUser);
+      if (!currentUser || currentUser.uid !== refreshUserId ||
+          inviteCreationInProgress || refreshEpoch !== inviteCreationEpoch) return;
       const active = spaces.find(pair => pair.status === "active");
       if (active) {
         setStatus("Your private space is connected.");
         await showActivePair(active);
         return;
       }
-      const pending = spaces.find(pair => pair.status === "pending" && pair.owner_uid === currentUser.uid);
+      const pending = spaces.find(pair => pair.status === "pending" && pair.owner_uid === refreshUserId);
       if (pending) {
         await showPendingPair(pending);
-        // showPendingPair checks IndexedDB first, then migrates any legacy tab-scoped link.
-        // Do not override its state by checking sessionStorage here.
+        return;
+      }
+      // Keep the locally-created pending state if a just-created pair has not
+      // appeared in a list response yet. Never make the one-time link disappear.
+      if (lastKnownPendingPair?.owner_uid === refreshUserId) {
+        await showPendingPair(lastKnownPendingPair);
+        setStatus("Your invitation is saved on this device. Check connection again shortly for updates.");
         return;
       }
       setStatus("");
       showNoPair();
     } catch (error) {
-      setStatus(error.message || "Could not load your private spaces.");
-      showNoPair();
+      // A temporary network/API error is not proof that the user's space is gone.
+      // Preserve the last rendered panel and any one-time invitation link.
+      if (currentUser?.uid === refreshUserId) {
+        setStatus((error.message || "Could not load your private spaces.") +
+          " Your current screen and invitation link are still here. Try again shortly.");
+        if (!lastKnownPendingPair && !activePair && !pendingInvite) {
+          $("noPair").classList.remove("hidden");
+        }
+      }
+    } finally {
+      spacesRefreshInFlight = false;
     }
   }
 
@@ -1229,6 +1270,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       return;
     }
     $("createSpace").disabled = true;
+    inviteCreationInProgress = true;
+    inviteCreationEpoch += 1;
+    inviteRecipientEmail = recipientEmail;
     $("createSpaceStatus").textContent = "Creating your private diary…";
     try {
       const invite = await createPrivateSpaceInvite(
@@ -1247,16 +1291,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
       await storePendingInvite(invite.pairId, invite.inviteUrl, invite.expiresAt).catch(() => {});
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
+      lastKnownPendingPair = pair;
       await showPendingPair(pair);
+      $("inviteTargetMessage").textContent = "Invitation created for " + recipientEmail +
+        ". Share this private link only with that Google account.";
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
-      ["copyInvite", "shareInvite", "selectInvite"].forEach(id => $(id).disabled = false);
+      ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
       $("revokeInvite").textContent = "Cancel invite";
       setStatus("Invite created for " + recipientEmail + ". Share the link only with that person.");
     } catch (error) {
       $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
       setStatus("");
     } finally {
+      inviteCreationInProgress = false;
       $("createSpace").disabled = false;
     }
   });
@@ -1374,10 +1422,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       try {
         await navigator.share({
           title: "Your private Two Worlds invitation",
-          text: "I've invited you to our private space. Open this link and sign in with your own Google account to join.",
+          text: "I've invited you to our private space. Open this link and sign in with the Google account the sender selected to join.",
           url: value
         });
-        setStatus("Share sheet opened. Send the invitation only to the intended person.");
+        setStatus("Choose the intended person in the share sheet. The invitation remains available here.");
         return;
       } catch (error) {
         if (error?.name === "AbortError") {
@@ -1390,6 +1438,37 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setStatus(copied
       ? "Sharing is not available in this browser, so the invitation link was copied instead."
       : "The full link is selected. Use Copy from your device menu, or press Ctrl+C (Cmd+C on Mac).");
+  });
+
+  $("whatsappInvite").addEventListener("click", () => {
+    const value = $("inviteLink").value;
+    if (!value) {
+      setStatus("The invitation link is not available. Cancel this invite and create a fresh one.");
+      return;
+    }
+    const email = inviteRecipientEmail || $("recipientEmail").value.trim();
+    const message = "I've invited you to our private Two Worlds space. Open this link and sign in with " +
+      (email ? email + " (the invited Google account)" : "the Google account the sender selected") +
+      " to join.\n\n" + value;
+    const shareUrl = "https://wa.me/?text=" + encodeURIComponent(message);
+    window.open(shareUrl, "_blank", "noopener,noreferrer");
+    setStatus("WhatsApp opened in a new tab when available. Choose the intended contact and send the invitation.");
+  });
+
+  $("emailInvite").addEventListener("click", () => {
+    const value = $("inviteLink").value;
+    if (!value) {
+      setStatus("The invitation link is not available. Cancel this invite and create a fresh one.");
+      return;
+    }
+    const email = inviteRecipientEmail || $("recipientEmail").value.trim();
+    const subject = "Your private Two Worlds invitation";
+    const body = "I've invited you to our private Two Worlds space. Open this link and sign in with " +
+      (email ? email + " (the invited Google account)" : "the Google account the sender selected") +
+      " to join.\n\n" + value;
+    const to = email ? encodeURIComponent(email) : "";
+    window.location.href = "mailto:" + to + "?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(body);
   });
 
   $("revokeInvite").addEventListener("click", async () => {
@@ -1411,6 +1490,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("backupNotice").replaceChildren();
       $("inviteLink").value = "";
       ownedPendingPairId = null;
+      lastKnownPendingPair = null;
+      inviteRecipientEmail = "";
       setStatus("Invitation cancelled. You can now create a fresh private space.");
       await refreshSpaces();
     } catch (error) {
@@ -1560,6 +1641,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("diaryTab").addEventListener("click", () => setTab("diary"));
   $("chatTab").addEventListener("click", () => setTab("chat"));
   $("photosTab").addEventListener("click", () => setTab("photos"));
+  $("startPrivateChat").addEventListener("click", () => {
+    setTab("chat");
+    $("recordBody").focus({ preventScroll: true });
+  });
 
   $("recordForm").addEventListener("submit", async event => {
     event.preventDefault();
