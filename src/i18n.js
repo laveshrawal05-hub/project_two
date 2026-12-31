@@ -35,6 +35,7 @@ const HI = {
 "＋ Photo":"＋ तस्वीर",
 "Settings":"सेटिंग्स",
 "Back to diary":"डायरी में वापस जाएँ",
+"← Back to diary":"← डायरी में वापस जाएँ",
 "Your keys, recovery and account controls. Your diary stays on its own pages.":"आपकी चाबियाँ, रिकवरी और अकाउंट नियंत्रण। डायरी अपने अलग पन्नों पर रहेगी।"
 
 };
