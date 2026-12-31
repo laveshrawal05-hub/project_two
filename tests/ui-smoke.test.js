@@ -395,7 +395,8 @@ test("emoji-only insertion leaves a usable caret for writing immediately afterwa
 test("Hide stays reachable on mobile and remains beside Save on wider layouts", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /function syncHideButtonPlacement\(\)/);
-  assert.match(book, /hideMessagesButton\.parentNode !== mobilePageNav/);
+  assert.match(book, /hideMessagesButton\.parentNode !== destination/);
+  assert.match(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
   assert.match(book, /recordFormActions\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
   assert.match(book, /mobile-page-nav #hideMessages\{/);
   assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
