@@ -89,7 +89,7 @@ test("accepts a correctly signed Firebase ID token for this project", async () =
   const keys = await makeKeyPair();
   const token = await makeToken(keys.privateKey, validClaims());
   const identity = await verifyFirebaseIdToken(token, PROJECT_ID, keyFetcher(keys.jwk));
-  assert.deepEqual(identity, { uid: "test-user-123" });
+  assert.deepEqual(identity, { uid: "test-user-123", email: null, emailVerified: false });
 });
 
 test("rejects expired Firebase ID tokens without an expiry grace period", async () => {
