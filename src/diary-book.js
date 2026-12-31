@@ -574,7 +574,7 @@
 
   function loadEditorContent(value) {
     const raw = typeof value === "string" ? value : "";
-    const token = /\\[\\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\\]\\]/gi;
+    const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\]\]/gi;
     const fragment = document.createDocumentFragment();
     let start = 0, match;
     while ((match = token.exec(raw))) {
