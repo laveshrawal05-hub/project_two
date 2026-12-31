@@ -855,7 +855,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             detail: { title: $("recordTitle").value, body: item.body || "" }
           }));
           $("saveRecord").textContent = "Save changes ♡";
-          const cancel = $("cancelEditRecord");
+          const cancel = document.getElementById("cancelEditRecord");
           if (cancel) cancel.hidden = false;
           setStatus("Editing your saved " + (activeTab === "diary" ? "memory" : "message") + ".");
         });
@@ -904,7 +904,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("recordForm").reset();
     document.dispatchEvent(new Event("tw:clear-record-editor"));
     $("saveRecord").textContent = activeTab === "diary" ? "Save this memory ♡" : "Send privately ♡";
-    const cancel = $("cancelEditRecord");
+    const cancel = document.getElementById("cancelEditRecord");
     if (cancel) cancel.hidden = true;
   }
 
