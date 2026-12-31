@@ -759,14 +759,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     // locally decrypted display into fixed-line pages.
     const maxChars = globalThis.matchMedia?.("(max-width:760px)").matches ? 32 : 44;
     const lines = [];
-    for (const paragraph of String(value || "").replace(/\\r\\n?/g, "\\n").split("\\n")) {
+    for (const paragraph of String(value || "").replace(/\r\n?/g, "\n").split("\n")) {
       if (!paragraph) {
         lines.push("");
         continue;
       }
       let line = "";
-      for (const word of paragraph.trim().split(/\\s+/)) {
-        const parts = /^\\[\\[[^\\]]+\\]\\]$/.test(word)
+      for (const word of paragraph.trim().split(/\s+/)) {
+        const parts = /^\[\[[^\]]+\]\]$/.test(word)
           ? [word]
           : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
         for (const part of parts) {
@@ -782,7 +782,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     const pages = [];
     for (let index = 0; index < lines.length; index += maxLines) {
-      pages.push(lines.slice(index, index + maxLines).join("\\n"));
+      pages.push(lines.slice(index, index + maxLines).join("\n"));
     }
     return pages.length ? pages : [""];
   }
