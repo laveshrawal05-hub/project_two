@@ -86,7 +86,6 @@
   const keyNote = pair.querySelector(".key-note");
   const toolsPanel = pair.querySelector('[aria-labelledby="spaceToolsTitle"]');
   const deletePanel = pair.querySelector('[aria-labelledby="deleteSpaceTitle"]');
-  const backupNotice = $("backupNotice");
   const exportNotice = $("exportNotice");
 
   const heading = el("div", { className: "book-heading" });
