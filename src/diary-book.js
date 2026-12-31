@@ -18,14 +18,40 @@
     { name: "strawberry-pair", label: "Sweet pair" },
     { name: "sparkle-heart", label: "Sparkly heart" }
   ];
-  const PICS = STICKER_ITEMS.map(item => item.name);
+  const ANIMATED_ITEMS = [
+    { name: "noto-smiling-hearts", label: "Smiling face with hearts", emoji: "🥰", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f970/512.gif" },
+    { name: "noto-kiss", label: "Face blowing a kiss", emoji: "😘", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f618/512.gif" },
+    { name: "noto-heart-eyes", label: "Heart eyes", emoji: "😍", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60d/512.gif" },
+    { name: "noto-party", label: "Party face", emoji: "🥳", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f973/512.gif" },
+    { name: "noto-joy", label: "Face with tears of joy", emoji: "😂", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f602/512.gif" },
+    { name: "noto-sobbing", label: "Loudly crying face", emoji: "😭", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.gif" },
+    { name: "noto-mind-blown", label: "Mind blown", emoji: "🤯", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92f/512.gif" },
+    { name: "noto-thumbs-up", label: "Thumbs up", emoji: "👍", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44d/512.gif" },
+    { name: "noto-party-popper", label: "Party popper", emoji: "🎉", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.gif" }
+  ];
+  const PICS = [...STICKER_ITEMS, ...ANIMATED_ITEMS].map(item => item.name);
   const EMOJI = [
     "💗", "💖", "💘", "💝", "💕", "💞", "💓", "❤️", "🩷", "😘", "🥰", "😍",
     "🫶", "💌", "🌸", "🌷", "🌹", "🌻", "🌼", "🪷", "🧸", "🐻", "🐰", "🐱",
     "🐼", "🦋", "🍓", "🍒", "🍑", "🍰", "🧋", "☕", "✨", "⭐", "🌙", "🌈",
-    "🥹", "🥺", "😂", "😚", "😴", "🤗", "🙈", "💐", "🎀", "💫"
+    "🥹", "🥺", "😂", "😚", "😴", "🤗", "🙈", "💐", "🎀", "💫",
+    "🤍", "🩵", "💜", "🧡", "💛", "💚", "💙", "🖤", "💟", "💌", "🫠",
+    "🫧", "🪻", "🌺", "🐣", "🍀", "🪄", "🎂", "🎁", "🎈", "🎊", "🥳", "🫂"
   ];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
+  const findSticker = name => [...STICKER_ITEMS, ...ANIMATED_ITEMS].find(item => item.name === name);
+  const stickerSource = name => findSticker(name)?.src || "assets/stickers/" + name + ".svg";
+  function createStickerImage(name, className = "", alt = "") {
+    const image = el("img", { src: stickerSource(name), alt, draggable: false });
+    if (className) image.className = className;
+    image.loading = "lazy";
+    image.decoding = "async";
+    const item = findSticker(name);
+    if (item?.emoji) image.addEventListener("error", () => {
+      image.replaceWith(el("span", { className: "placed-emoji", textContent: item.emoji }));
+    }, { once: true });
+    return image;
+  }
 
   const pair = $("activePair");
   const records = $("records");
@@ -94,6 +120,9 @@
     ".sticker-category{grid-column:1/-1;margin:7px 0 0;color:#987181;font:600 11px Georgia,serif}",
     ".sticker-choice,.emoji-choice{width:100%;height:43px;display:grid;place-items:center;padding:4px;border:1px solid #ecd8df;border-radius:10px;background:#fff;cursor:pointer}",
     ".sticker-choice img{width:100%;height:100%;object-fit:contain}.emoji-choice{font-size:22px}",
+    ".sticker-choice.animated-sticker-choice img{object-fit:contain}",
+    ".sticker-credit{grid-column:1/-1;margin:2px 0 4px;color:#9a7b89;font:10px/1.5 Georgia,serif}",
+    ".sticker-credit a{color:#97617a;text-decoration:underline}",
     ".privacy-panel{padding:16px;border:1px solid #ead1db;border-radius:14px;background:#fff8fa;margin:12px 0}",
     ".privacy-panel h4{margin:0 0 7px;color:#853e60;font:18px Georgia,serif}",
     ".privacy-panel p{font-size:12px;line-height:1.65;color:#806574}",
@@ -215,6 +244,8 @@
   recordPager.append(previousRecordPage, recordPageLabel, nextRecordPage);
   let recordPageGroups = [];
   let recordPageIndex = 0;
+  let previousRecordSearch = "";
+  let searchReturnPageIndex = null;
   function updateRecordPages(reset = false) {
     const cards = [...records.querySelectorAll(".record-card")];
     if (reset) recordPageIndex = 0;
@@ -270,7 +301,18 @@
   });
   if (recordSearch) {
     recordSearch.addEventListener("input", () => {
-      document.dispatchEvent(new CustomEvent("tw:records-search", { detail: { query: recordSearch.value } }));
+      const query = recordSearch.value.trim();
+      let restorePageIndex = null;
+      if (!previousRecordSearch && query) {
+        searchReturnPageIndex = recordPageIndex;
+      } else if (previousRecordSearch && !query) {
+        restorePageIndex = searchReturnPageIndex;
+        searchReturnPageIndex = null;
+      }
+      previousRecordSearch = query;
+      document.dispatchEvent(new CustomEvent("tw:records-search", {
+        detail: { query, restorePageIndex }
+      }));
     });
   }
   const leftPageNumber = el("div", { className: "page-number", textContent: "01" });
@@ -284,7 +326,22 @@
     recordLayoutObserver.observe(records);
   }
   window.addEventListener("resize", () => requestAnimationFrame(() => updateRecordPages()));
-  document.addEventListener("tw:records-reset-page", () => updateRecordPages(true));
+  document.addEventListener("tw:records-reset-page", () => {
+    if (!recordSearch?.value.trim()) {
+      previousRecordSearch = "";
+      searchReturnPageIndex = null;
+    }
+    updateRecordPages(true);
+  });
+  document.addEventListener("tw:records-restore-page", event => {
+    const requestedPage = Number(event.detail?.pageIndex);
+    if (!Number.isInteger(requestedPage) || requestedPage < 0) return;
+    requestAnimationFrame(() => {
+      recordPageIndex = Math.min(requestedPage, Math.max(0, recordPageGroups.length - 1));
+      updateRecordPages();
+      records.scrollTop = 0;
+    });
+  });
 
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
   const rightTitle = el("h3", { className: "page-title", textContent: "Dear Diary" });
@@ -427,11 +484,29 @@
   for (const item of STICKER_ITEMS) {
     const button = el("button", { type: "button", className: "sticker-choice", title: item.label });
     button.setAttribute("aria-label", "Insert " + item.label + " sticker");
-    button.append(el("img", { src: "assets/stickers/" + item.name + ".svg", alt: "" }));
+    button.append(createStickerImage(item.name));
     trayItems.append(button);
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertSticker(item.name));
   }
+  trayItems.append(el("div", { className: "sticker-category", textContent: "Animated emoji GIFs · Noto" }));
+  for (const item of ANIMATED_ITEMS) {
+    const button = el("button", { type: "button", className: "sticker-choice animated-sticker-choice", title: item.label });
+    button.setAttribute("aria-label", "Insert animated " + item.label);
+    button.append(createStickerImage(item.name));
+    trayItems.append(button);
+    button.addEventListener("pointerdown", event => event.preventDefault());
+    button.addEventListener("click", () => insertSticker(item.name));
+  }
+  const animatedCredit = el("p", { className: "sticker-credit" });
+  const animatedCreditLink = el("a", {
+    href: "https://googlefonts.github.io/noto-emoji-animation/",
+    target: "_blank",
+    rel: "noopener noreferrer",
+    textContent: "Animated Noto Emoji by Google"
+  });
+  animatedCredit.append(animatedCreditLink, document.createTextNode(" · CC BY 4.0"));
+  trayItems.append(animatedCredit);
   trayItems.append(el("div", { className: "sticker-category", textContent: "Emoji shelf" }));
   for (const face of EMOJI) {
     const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
@@ -592,7 +667,7 @@
     object.dataset.size = String(position?.size ?? 58);
     if (kind === "sticker") {
       object.dataset.sticker = value;
-      object.append(el("img", { src: "assets/stickers/" + value + ".svg", alt: "", draggable: false }));
+      object.append(createStickerImage(value));
     } else {
       object.dataset.emoji = value;
       object.append(el("span", { className: "placed-emoji", textContent: value }));
@@ -830,7 +905,7 @@
       const legacy = /^::st\|([^|]+)\|(pl|pr)\|\d{1,3}\|\d{1,5}$/.exec(raw);
       if (legacy) {
         if (PICS.includes(legacy[1])) {
-          const image = el("img", { src: "assets/stickers/" + legacy[1] + ".svg", alt: legacy[1] + " sticker", className: "inline-sticker" });
+          const image = createStickerImage(legacy[1], "inline-sticker", legacy[1] + " sticker");
           paragraph.replaceChildren(image);
         } else if (EMOJI.includes(legacy[1])) {
           paragraph.textContent = legacy[1];
@@ -855,7 +930,7 @@
             if (object) fragment.append(object);
             maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.size + 18);
           } else {
-            fragment.append(el("img", { src: "assets/stickers/" + match[1] + ".svg", alt: match[1] + " sticker", className: "inline-sticker" }));
+            fragment.append(createStickerImage(match[1], "inline-sticker", match[1] + " sticker"));
           }
         } else if (match[2]) {
           let face = "";

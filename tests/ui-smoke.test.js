@@ -418,3 +418,27 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.match(book, /photosToLoad\.forEach\(loadEditablePhoto\)/);
   assert.match(book, /Remove this " \+ label/);
 });
+
+test("clearing search restores the reading page that was active before the search", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(book, /let searchReturnPageIndex = null/);
+  assert.match(book, /searchReturnPageIndex = recordPageIndex/);
+  assert.match(book, /restorePageIndex = searchReturnPageIndex/);
+  assert.match(book, /tw:records-restore-page/);
+  assert.match(html, /pendingRestoreRecordPageIndex = restorePageIndex/);
+  assert.match(html, /detail: \{ pageIndex \}/);
+  assert.match(html, /if \(recordsLoading\) \{/);
+  assert.match(html, /pendingRecordsRenderUseCache/);
+});
+
+test("the sticker shelf includes licensed animated Noto GIFs and attribution", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /const ANIMATED_ITEMS = \[/);
+  assert.match(book, /fonts\.gstatic\.com\/s\/e\/notoemoji\/latest\/1f970\/512\.gif/);
+  assert.match(book, /Animated emoji GIFs · Noto/);
+  assert.match(book, /Animated Noto Emoji by Google/);
+  assert.match(book, /CC BY 4\.0/);
+  assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
+  assert.match(book, /function createStickerImage\(name, className = "", alt = ""\)/);
+});
