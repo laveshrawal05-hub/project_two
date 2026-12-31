@@ -2,8 +2,29 @@
 // The original encrypted form, API and key handling remain the source of truth.
 (() => {
   const $ = id => document.getElementById(id);
-  const PICS = ["duo", "together", "waiting", "inbox", "oops"];
-  const EMOJI = ["💗", "💌", "🌸", "🧸", "🍓", "✨", "😘", "🥺", "😂", "🫶"];
+  const STICKER_ITEMS = [
+    { name: "duo", label: "Our little duo" },
+    { name: "together", label: "Together" },
+    { name: "waiting", label: "Waiting for you" },
+    { name: "inbox", label: "Love note" },
+    { name: "oops", label: "Oops!" },
+    { name: "bear-bunny-hug", label: "Bear & bunny hug" },
+    { name: "bear-bunny-kiss", label: "A little kiss" },
+    { name: "bear-bunny-heart", label: "Heart for us" },
+    { name: "tea-date", label: "Tea date" },
+    { name: "sleepy-duo", label: "Sleepy together" },
+    { name: "love-letter", label: "A love letter" },
+    { name: "flower-bouquet", label: "Flowers for you" },
+    { name: "strawberry-pair", label: "Sweet pair" },
+    { name: "sparkle-heart", label: "Sparkly heart" }
+  ];
+  const PICS = STICKER_ITEMS.map(item => item.name);
+  const EMOJI = [
+    "💗", "💖", "💘", "💝", "💕", "💞", "💓", "❤️", "🩷", "😘", "🥰", "😍",
+    "🫶", "💌", "🌸", "🌷", "🌹", "🌻", "🌼", "🪷", "🧸", "🐻", "🐰", "🐱",
+    "🐼", "🦋", "🍓", "🍒", "🍑", "🍰", "🧋", "☕", "✨", "⭐", "🌙", "🌈",
+    "🥹", "🥺", "😂", "😚", "😴", "🤗", "🙈", "💐", "🎀", "💫"
+  ];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
 
   const pair = $("activePair");
@@ -54,7 +75,29 @@
     ".book-page .field input{border:0;border-bottom:1px solid #e5ccd5;border-radius:0;background:#fffdf8;padding:9px 3px;color:#4b3443;font:17px Kalam,cursive;box-shadow:none}",
     ".book-page .field input:focus{border-color:#c56f90;box-shadow:0 1px 0 #c56f90}",
     ".book-page textarea.native-record-body{display:none!important}",
-    ".letter-canvas{min-height:285px;width:100%;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 3px 12px;background:transparent;color:#493444;font:17px/1.95 Kalam,cursive;caret-color:#c34878;cursor:text}",
+    ".letter-canvas{position:relative;min-height:360px;width:100%;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 3px 12px;background:transparent;color:#493444;font:17px/1.95 Kalam,cursive;caret-color:#c34878;cursor:text}",
+    ".placed-object{position:absolute;z-index:3;display:grid;place-items:center;box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;line-height:1;transform:translateZ(0)}",
+    ".placed-object:active,.placed-object.is-selected{cursor:grabbing;outline:1px dashed #cf7b9b;outline-offset:3px;border-radius:8px}",
+    ".placed-object>img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}",
+    ".placed-emoji{display:grid;place-items:center;width:100%;height:100%;font-family:system-ui,sans-serif;line-height:1;pointer-events:none}",
+    ".object-resize-handle{position:absolute;right:-7px;bottom:-7px;width:17px;height:17px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#ca7193;color:#fff;font:700 10px/1 system-ui;cursor:nwse-resize;box-shadow:0 1px 4px #55304455}",
+    ".saved-placement{pointer-events:none;cursor:default}.saved-placement .object-resize-handle{display:none}",
+    ".sticker-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:7px;margin-top:10px}",
+    ".sticker-category{grid-column:1/-1;margin:7px 0 0;color:#987181;font:600 11px Georgia,serif}",
+    ".sticker-choice,.emoji-choice{width:100%;height:43px;display:grid;place-items:center;padding:4px;border:1px solid #ecd8df;border-radius:10px;background:#fff;cursor:pointer}",
+    ".sticker-choice img{width:100%;height:100%;object-fit:contain}.emoji-choice{font-size:22px}",
+    ".privacy-panel{padding:16px;border:1px solid #ead1db;border-radius:14px;background:#fff8fa;margin:12px 0}",
+    ".privacy-panel h4{margin:0 0 7px;color:#853e60;font:18px Georgia,serif}",
+    ".privacy-panel p{font-size:12px;line-height:1.65;color:#806574}",
+    ".privacy-pin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}",
+    ".privacy-pin-form .field{margin:5px 0}.privacy-pin-form .secondary{align-self:end;min-height:42px}",
+    ".privacy-status{min-height:18px;margin:8px 0 0;color:#a14d70;font-size:11px}",
+    ".privacy-lock-screen{max-width:460px;margin:clamp(48px,12vh,120px) auto;padding:30px 24px;text-align:center;border:1px solid #e6ccd6;border-radius:20px;background:linear-gradient(150deg,#fffdf9,#fff4f7);box-shadow:0 20px 55px #57364a22}",
+    ".privacy-lock-mark{font-size:42px}.privacy-lock-screen h3{margin:8px 0;color:#853e60;font:27px Georgia,serif}",
+    ".privacy-lock-screen p{color:#8d7180;font-size:12px;line-height:1.7}",
+    ".privacy-lock-screen input{width:100%;margin:12px 0 8px;padding:14px;border:1px solid #e3cbd4;border-radius:12px;background:#fff;text-align:center;letter-spacing:8px;font-size:22px}",
+    ".privacy-lock-screen .primary{margin-top:5px}.privacy-lock-error{min-height:20px;color:#b34f72;font-size:12px}",
+    "@media(max-width:540px){.privacy-pin-form{grid-template-columns:1fr}.privacy-lock-screen{margin:50px 10px;padding:24px 18px}.sticker-choice,.emoji-choice{height:38px}}",
     ".letter-canvas:empty:before{content:attr(data-placeholder);color:#b8a2ab;pointer-events:none}",
     ".letter-canvas img.inline-sticker{width:45px;height:45px;object-fit:contain;vertical-align:middle;margin:0 3px;user-select:none}",
     ".letter-canvas img.inline-photo{display:inline-block;max-width:150px;max-height:125px;object-fit:cover;vertical-align:middle;margin:4px;border:3px solid #fff;box-shadow:0 2px 7px #57364a25}",
@@ -142,11 +185,27 @@
   const bookHelp = el("details", { className: "book-help" });
   bookHelp.append(el("summary", { textContent: "How to use your book" }));
   if (help) bookHelp.append(help);
+  const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide messages 🔒" });
+  hideMessagesButton.setAttribute("aria-label", "Hide all diary messages and photos behind the device privacy PIN");
   const settingsButton = el("button", { type: "button", className: "secondary", textContent: "Settings" });
   settingsButton.setAttribute("aria-label", "Open settings, backup and privacy");
-  bookToolbar.append(bookHelp, settingsButton);
+  bookToolbar.append(bookHelp, hideMessagesButton, settingsButton);
 
   const settingsScreen = el("section", { className: "settings-screen hidden", "aria-label": "Settings, backup and privacy" });
+  const lockScreen = el("section", { className: "privacy-lock-screen hidden", "aria-label": "Unlock your private diary" });
+  const lockForm = el("form", { className: "privacy-lock-form" });
+  const unlockPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "current-password", placeholder: "••••••", required: true });
+  const unlockButton = el("button", { type: "submit", className: "primary", textContent: "Unlock our memories ♡" });
+  const unlockStatus = el("div", { className: "privacy-lock-error", role: "status", "aria-live": "polite" });
+  lockScreen.append(
+    el("div", { className: "privacy-lock-mark", textContent: "🔒💗" }),
+    el("h3", { textContent: "Our memories are tucked away" }),
+    el("p", { textContent: "Enter your private device PIN to open the diary, letters and photos." })
+  );
+  const unlockField = el("label", { className: "field" });
+  unlockField.append(el("span", { textContent: "Your 4–6 digit PIN" }), unlockPin);
+  lockForm.append(unlockField, unlockButton, unlockStatus);
+  lockScreen.append(lockForm);
   const settingsHead = el("div", { className: "settings-screen-head" });
   const settingsHeadText = el("div");
   settingsHeadText.append(
@@ -156,6 +215,31 @@
   const backButton = el("button", { type: "button", className: "secondary", textContent: "← Back to diary" });
   settingsHead.append(settingsHeadText, backButton);
   const settingsContent = el("div", { className: "settings-screen-content" });
+  const privacyPanel = el("section", { className: "privacy-panel", "aria-label": "Hide diary with a device PIN" });
+  privacyPanel.append(
+    el("h4", { textContent: "A little privacy lock 🔒" }),
+    el("p", { textContent: "Hide all diary memories, letters and photos behind a PIN on this device. Choose 6 digits if possible; 4–6 digits are accepted. This PIN is separate from your recovery passphrase and is never shared with your partner or the service." })
+  );
+  const pinSetupForm = el("form", { className: "privacy-pin-form" });
+  const setupPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "new-password", placeholder: "4–6 digits", required: true });
+  const confirmPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "new-password", placeholder: "Repeat PIN", required: true });
+  const setupField = el("label", { className: "field" });
+  setupField.append(el("span", { textContent: "Create PIN" }), setupPin);
+  const confirmField = el("label", { className: "field" });
+  confirmField.append(el("span", { textContent: "Confirm PIN" }), confirmPin);
+  const savePinButton = el("button", { type: "submit", className: "secondary", textContent: "Save privacy PIN" });
+  pinSetupForm.append(setupField, confirmField, savePinButton);
+  const removePinForm = el("form", { className: "privacy-pin-form" });
+  const currentPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "current-password", placeholder: "Current PIN", required: true });
+  const currentPinField = el("label", { className: "field" });
+  currentPinField.append(el("span", { textContent: "Remove PIN (enter current PIN)" }), currentPin);
+  const removePinButton = el("button", { type: "submit", className: "secondary", textContent: "Remove privacy PIN" });
+  removePinForm.append(currentPinField, removePinButton);
+  const pinStatus = el("div", { className: "privacy-status", role: "status", "aria-live": "polite" });
+  privacyPanel.append(pinSetupForm, removePinForm, pinStatus,
+    el("p", { textContent: "The PIN is stored only in this browser's local key store. It is a quick screen lock against casual viewing, not a replacement for your phone's own lock or the diary's end-to-end encryption. Keep your recovery backup and phrase safe." })
+  );
+  settingsContent.append(privacyPanel);
   if (keyNote) settingsContent.append(keyNote);
   if (toolsPanel) settingsContent.append(toolsPanel);
   if (deletePanel) settingsContent.append(deletePanel);
@@ -164,21 +248,24 @@
 
   const tray = el("details", { className: "sticker-picker" });
   tray.append(el("summary", { textContent: "Add a little magic — stickers & emoji" }));
+  tray.append(el("p", { className: "page-write-note", textContent: "Choose a sticker or emoji, then drag it anywhere on the page. Use the little corner dot to resize." }));
   const trayItems = el("div", { className: "sticker-tray" });
-  for (const name of PICS) {
-    const button = el("button", { type: "button", className: "sticker-choice", title: "Insert " + name });
-    button.setAttribute("aria-label", "Insert " + name + " sticker");
-    button.append(el("img", { src: "assets/stickers/" + name + ".svg", alt: "" }));
+  trayItems.append(el("div", { className: "sticker-category", textContent: "Little couple stickers" }));
+  for (const item of STICKER_ITEMS) {
+    const button = el("button", { type: "button", className: "sticker-choice", title: item.label });
+    button.setAttribute("aria-label", "Insert " + item.label + " sticker");
+    button.append(el("img", { src: "assets/stickers/" + item.name + ".svg", alt: "" }));
     trayItems.append(button);
     button.addEventListener("pointerdown", event => event.preventDefault());
-    button.addEventListener("click", () => insertSticker(name));
+    button.addEventListener("click", () => insertSticker(item.name));
   }
+  trayItems.append(el("div", { className: "sticker-category", textContent: "Emoji shelf" }));
   for (const face of EMOJI) {
     const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
-    button.setAttribute("aria-label", "Insert " + face);
+    button.setAttribute("aria-label", "Insert " + face + " emoji");
     trayItems.append(button);
     button.addEventListener("pointerdown", event => event.preventDefault());
-    button.addEventListener("click", () => insertNode(document.createTextNode(face)));
+    button.addEventListener("click", () => insertEmoji(face));
   }
   const photoButton = el("button", { type: "button", className: "emoji-choice", textContent: "＋ Photo" });
   photoButton.style.width = "auto";
@@ -224,6 +311,17 @@
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.classList?.contains("placed-object")) {
+        const x = Math.max(0, Math.min(1000, Number(node.dataset.x) || 0));
+        const y = Math.max(0, Math.min(99_999, Number(node.dataset.y) || 0));
+        const size = Math.max(32, Math.min(180, Number(node.dataset.size) || 58));
+        if (node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
+          value += "[[sticker:" + node.dataset.sticker + "@" + x + "," + y + "," + size + "]]";
+        } else if (node.dataset.emoji && EMOJI.includes(node.dataset.emoji)) {
+          value += "[[emoji:" + encodeURIComponent(node.dataset.emoji) + "@" + x + "," + y + "," + size + "]]";
+        }
+        return;
+      }
       if (node.tagName === "IMG" && node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
         value += "[[sticker:" + node.dataset.sticker + "]]";
         return;
@@ -247,6 +345,63 @@
 
   function syncEditor() {
     bodyInput.value = serializeEditor();
+  }
+
+  function placementAtCaret() {
+    const bounds = editor.getBoundingClientRect();
+    let left = 18;
+    let top = 18 + editor.scrollTop;
+    const range = savedRange && editor.contains(savedRange.commonAncestorContainer) ? savedRange : null;
+    if (range) {
+      const caret = range.getBoundingClientRect();
+      if (caret.width || caret.height) {
+        left = caret.left - bounds.left + editor.scrollLeft;
+        top = caret.top - bounds.top + editor.scrollTop;
+      }
+    }
+    const x = bounds.width > 0 ? Math.max(0, Math.min(950, Math.round((left / bounds.width) * 1000))) : 80;
+    return { x, y: Math.max(8, Math.round(top)), size: 58 };
+  }
+
+  function applyPlacementStyle(object) {
+    const x = Math.max(0, Math.min(1000, Number(object.dataset.x) || 0));
+    const y = Math.max(0, Math.min(99_999, Number(object.dataset.y) || 0));
+    const size = Math.max(32, Math.min(180, Number(object.dataset.size) || 58));
+    object.dataset.x = String(x);
+    object.dataset.y = String(y);
+    object.dataset.size = String(size);
+    object.style.left = "clamp(0px, " + (x / 10) + "%, calc(100% - " + size + "px))";
+    object.style.top = y + "px";
+    object.style.width = size + "px";
+    object.style.height = size + "px";
+    const emoji = object.querySelector(".placed-emoji");
+    if (emoji) emoji.style.fontSize = Math.round(size * 0.78) + "px";
+  }
+
+  function createPlacementObject(kind, value, position, readOnly = false) {
+    if (kind === "sticker" && !PICS.includes(value)) return null;
+    if (kind === "emoji" && !EMOJI.includes(value)) return null;
+    const object = el("span", { className: "placed-object" + (readOnly ? " saved-placement" : "") });
+    object.setAttribute("contenteditable", "false");
+    object.setAttribute("role", "img");
+    object.setAttribute("aria-label", kind === "sticker" ? value + " sticker" : value);
+    object.dataset.x = String(position?.x ?? 80);
+    object.dataset.y = String(position?.y ?? 18);
+    object.dataset.size = String(position?.size ?? 58);
+    if (kind === "sticker") {
+      object.dataset.sticker = value;
+      object.append(el("img", { src: "assets/stickers/" + value + ".svg", alt: "", draggable: false }));
+    } else {
+      object.dataset.emoji = value;
+      object.append(el("span", { className: "placed-emoji", textContent: value }));
+    }
+    if (!readOnly) {
+      const handle = el("span", { className: "object-resize-handle", textContent: "↘" });
+      handle.setAttribute("aria-label", "Resize this sticker or emoji");
+      object.append(handle);
+    }
+    applyPlacementStyle(object);
+    return object;
   }
 
   function rememberCaret() {
@@ -282,11 +437,14 @@
 
   function insertSticker(name) {
     if (!PICS.includes(name)) return;
-    const sticker = el("img", { src: "assets/stickers/" + name + ".svg", alt: name + " sticker", className: "inline-sticker" });
-    sticker.dataset.sticker = name;
-    sticker.setAttribute("contenteditable", "false");
-    sticker.draggable = false;
-    insertNode(sticker);
+    const sticker = createPlacementObject("sticker", name, placementAtCaret());
+    if (sticker) insertNode(sticker);
+  }
+
+  function insertEmoji(face) {
+    if (!EMOJI.includes(face)) return;
+    const emoji = createPlacementObject("emoji", face, placementAtCaret());
+    if (emoji) insertNode(emoji);
   }
 
   function insertPhoto(mediaId) {
@@ -299,6 +457,65 @@
     document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId } }));
   }
 
+  let activePlacement = null;
+  let placementPointer = null;
+  editor.addEventListener("pointerdown", event => {
+    const object = event.target.closest?.(".placed-object:not(.saved-placement)");
+    if (!object || !editor.contains(object) || event.button !== 0) return;
+    event.preventDefault();
+    activePlacement = object;
+    placementPointer = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: Number(object.dataset.x) || 0,
+      y: Number(object.dataset.y) || 0,
+      size: Number(object.dataset.size) || 58,
+      resizing: Boolean(event.target.closest(".object-resize-handle"))
+    };
+    records.querySelectorAll(".placed-object.is-selected").forEach(item => item.classList.remove("is-selected"));
+    object.classList.add("is-selected");
+    editor.focus({ preventScroll: true });
+    editor.setPointerCapture(event.pointerId);
+  });
+  editor.addEventListener("pointermove", event => {
+    if (!activePlacement || !placementPointer || placementPointer.pointerId !== event.pointerId) return;
+    const dx = event.clientX - placementPointer.startX;
+    const dy = event.clientY - placementPointer.startY;
+    if (placementPointer.resizing) {
+      const size = Math.max(32, Math.min(180, placementPointer.size + Math.round((dx + dy) / 2)));
+      activePlacement.dataset.size = String(size);
+    } else {
+      const width = Math.max(1, editor.clientWidth);
+      const x = Math.max(0, Math.min(1000, Math.round(placementPointer.x + (dx / width) * 1000)));
+      const y = Math.max(0, Math.min(99_999, Math.round(placementPointer.y + dy)));
+      activePlacement.dataset.x = String(x);
+      activePlacement.dataset.y = String(y);
+    }
+    applyPlacementStyle(activePlacement);
+  });
+  function finishPlacement(event) {
+    if (!activePlacement || !placementPointer || placementPointer.pointerId !== event.pointerId) return;
+    if (editor.hasPointerCapture(event.pointerId)) editor.releasePointerCapture(event.pointerId);
+    activePlacement.classList.remove("is-selected");
+    activePlacement = null;
+    placementPointer = null;
+    syncEditor();
+  }
+  editor.addEventListener("pointerup", finishPlacement);
+  editor.addEventListener("pointercancel", finishPlacement);
+  editor.addEventListener("keydown", event => {
+    if ((event.key === "Delete" || event.key === "Backspace") && activePlacement) {
+      event.preventDefault();
+      activePlacement.remove();
+      activePlacement = null;
+      placementPointer = null;
+      syncEditor();
+    }
+  });
+  editor.addEventListener("dragstart", event => {
+    if (event.target.closest?.(".placed-object")) event.preventDefault();
+  });
   editor.addEventListener("input", syncEditor);
   editor.addEventListener("keyup", rememberCaret);
   editor.addEventListener("pointerup", rememberCaret);
@@ -335,20 +552,52 @@
         }
         continue;
       }
-      const token = /\[\[(?:sticker:(duo|together|waiting|inbox|oops)|photo:([0-9a-f-]{36}))\]\]/g;
+      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36}))(?:@([0-9]{1,3}),([0-9]{1,5}),([0-9]{1,3}))?)\]\]/gi;
       const fragment = document.createDocumentFragment();
-      let start = 0, match;
+      let start = 0, match, maxPlacementBottom = 0;
       while ((match = token.exec(raw))) {
         if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
-        if (match[1]) {
-          fragment.append(el("img", { src: "assets/stickers/" + match[1] + ".svg", alt: match[1] + " sticker", className: "inline-sticker" }));
-        } else {
+        const positioned = match[4] !== undefined;
+        const position = {
+          x: Math.max(0, Math.min(1000, Number(match[4]) || 0)),
+          y: Math.max(0, Math.min(99_999, Number(match[5]) || 0)),
+          size: Math.max(32, Math.min(180, Number(match[6]) || 58))
+        };
+        if (match[1] && PICS.includes(match[1])) {
+          if (positioned) {
+            const object = createPlacementObject("sticker", match[1], position, true);
+            if (object) fragment.append(object);
+            maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.size + 18);
+          } else {
+            fragment.append(el("img", { src: "assets/stickers/" + match[1] + ".svg", alt: match[1] + " sticker", className: "inline-sticker" }));
+          }
+        } else if (match[2]) {
+          let face = "";
+          try { face = decodeURIComponent(match[2]); } catch {}
+          if (EMOJI.includes(face)) {
+            if (positioned) {
+              const object = createPlacementObject("emoji", face, position, true);
+              if (object) fragment.append(object);
+              maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.size + 18);
+            } else {
+              fragment.append(document.createTextNode(face));
+            }
+          } else {
+            fragment.append(document.createTextNode(match[0]));
+          }
+        } else if (match[3]) {
           const image = el("img", { alt: "Private photo", className: "inline-photo" });
-          image.dataset.photoId = match[2];
+          image.dataset.photoId = match[3];
           fragment.append(image);
-          document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[2] } }));
+          document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[3] } }));
+        } else {
+          fragment.append(document.createTextNode(match[0]));
         }
         start = match.index + match[0].length;
+      }
+      if (maxPlacementBottom) {
+        paragraph.style.position = "relative";
+        paragraph.style.minHeight = Math.max(220, maxPlacementBottom) + "px";
       }
       if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
       if (fragment.childNodes.length) paragraph.replaceChildren(fragment);
@@ -401,9 +650,85 @@
   updatePageLabels();
 
   bookScreen.append(bookToolbar, tabs, mobilePageNav, spread);
+  hideMessagesButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:privacy-lock-request")));
+  pinSetupForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const pin = setupPin.value;
+    const confirmation = confirmPin.value;
+    setupPin.value = "";
+    confirmPin.value = "";
+    document.dispatchEvent(new CustomEvent("tw:privacy-pin-set", { detail: { pin, confirmation } }));
+  });
+  removePinForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const pin = currentPin.value;
+    currentPin.value = "";
+    document.dispatchEvent(new CustomEvent("tw:privacy-pin-remove", { detail: { pin } }));
+  });
+  lockForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const pin = unlockPin.value;
+    unlockPin.value = "";
+    document.dispatchEvent(new CustomEvent("tw:privacy-unlock-request", { detail: { pin } }));
+  });
+  document.addEventListener("tw:privacy-pin-required", () => {
+    heading.classList.remove("hidden");
+    bookScreen.classList.add("hidden");
+    lockScreen.classList.add("hidden");
+    settingsScreen.classList.remove("hidden");
+    pinStatus.textContent = "Create a device PIN below before hiding your messages.";
+  });
+  document.addEventListener("tw:privacy-lock-show", () => {
+    heading.classList.add("hidden");
+    bookScreen.classList.add("hidden");
+    settingsScreen.classList.add("hidden");
+    lockScreen.classList.remove("hidden");
+    unlockStatus.textContent = "";
+    unlockPin.value = "";
+    records.replaceChildren();
+    editor.replaceChildren();
+    bodyInput.value = "";
+    $("photoGrid")?.replaceChildren();
+    activePlacement = null;
+    placementPointer = null;
+    savedRange = null;
+    unlockPin.focus({ preventScroll: true });
+  });
+  document.addEventListener("tw:privacy-lock-state", event => {
+    if (event.detail?.locked) {
+      document.dispatchEvent(new Event("tw:privacy-lock-show"));
+    } else {
+      lockScreen.classList.add("hidden");
+      heading.classList.remove("hidden");
+      bookScreen.classList.remove("hidden");
+    }
+  });
+  document.addEventListener("tw:privacy-unlock-result", event => {
+    if (event.detail?.ok) {
+      lockScreen.classList.add("hidden");
+      heading.classList.remove("hidden");
+      bookScreen.classList.remove("hidden");
+      settingsScreen.classList.add("hidden");
+      unlockStatus.textContent = "";
+    } else {
+      unlockStatus.textContent = event.detail?.message || "That PIN did not match. Try again.";
+      unlockPin.focus({ preventScroll: true });
+    }
+  });
+  document.addEventListener("tw:privacy-pin-result", event => {
+    pinStatus.textContent = event.detail?.message || (event.detail?.ok ? "Privacy PIN updated." : "The PIN could not be updated.");
+    if (event.detail?.action === "set" && event.detail?.ok) {
+      setupPin.value = "";
+      confirmPin.value = "";
+    }
+    if (event.detail?.action === "remove" && event.detail?.ok) {
+      currentPin.value = "";
+    }
+  });
   document.addEventListener("tw:open-settings", () => settingsButton.click());
   settingsButton.addEventListener("click", () => {
     bookScreen.classList.add("hidden");
+    lockScreen.classList.add("hidden");
     settingsScreen.classList.remove("hidden");
   });
   backButton.addEventListener("click", () => {
@@ -411,7 +736,7 @@
     bookScreen.classList.remove("hidden");
   });
 
-  pair.replaceChildren(heading, bookScreen, settingsScreen);
+  pair.replaceChildren(heading, bookScreen, settingsScreen, lockScreen);
 
   // The diary book, not the account settings, is the default signed-in screen.
   function syncOpenState() {
