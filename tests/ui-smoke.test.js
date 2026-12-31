@@ -408,6 +408,8 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.match(book, /object\.remove\(\)/);
   assert.match(book, /function createEditablePhoto\(mediaId\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
+  assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
+  assert.match(book, /aria-label", "Inserted private photo"/);
   assert.match(book, /node\.classList\?\.contains\("deletable-inline-photo"\)/);
   assert.match(book, /photosToLoad\.forEach\(loadEditablePhoto\)/);
   assert.match(book, /Remove this " \+ label/);
