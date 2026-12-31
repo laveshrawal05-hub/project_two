@@ -388,3 +388,24 @@ test("emoji-only insertion leaves a usable caret for writing immediately afterwa
   assert.match(book, /placeCaretAfter\(node, selection\)/);
   assert.match(book, /replace\(\/\\u200B\/g, ""\)/);
 });
+
+test("Hide stays reachable on mobile and remains beside Save on wider layouts", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /function syncHideButtonPlacement\(\)/);
+  assert.match(book, /hideMessagesButton\.parentNode !== mobilePageNav/);
+  assert.match(book, /recordFormActions\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /mobile-page-nav #hideMessages\{/);
+  assert.match(book, /aria-label: "Diary pages"/);
+});
+
+test("emoji, stickers and inline photos have explicit remove controls in the editor", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /function attachDeleteControl\(object, label\)/);
+  assert.match(book, /className: "object-delete-handle"/);
+  assert.match(book, /object\.remove\(\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId\)/);
+  assert.match(book, /className: "deletable-inline-photo"/);
+  assert.match(book, /node\.classList\?\.contains\("deletable-inline-photo"\)/);
+  assert.match(book, /photosToLoad\.forEach\(loadEditablePhoto\)/);
+  assert.match(book, /Remove this " \+ label/);
+});
