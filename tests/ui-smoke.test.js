@@ -294,3 +294,10 @@ test("the diary editor supports draggable, resizable stickers and emoji objects"
   assert.match(book, /\[\[emoji:/);
   assert.match(book, /bear-bunny-hug/);
 });
+\n
+test("a forgotten device PIN can be reset only through the participant's encrypted key backup", () => {
+  assert.match(html, /tw:privacy-recovery-request/);
+  assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
+  assert.match(html, /The old device PIN was reset/);
+  assert.match(html, /Forgot PIN\? Restore with my recovery backup/);
+});
