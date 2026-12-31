@@ -355,6 +355,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let photoObjectUrls = [];
   const inlinePhotoObjectUrls = new Map();
   let recordsLoading = false;
+  let pendingRecordsRender = false;
+  let pendingRecordsRenderUseCache = true;
+  let pendingRestoreRecordPageIndex = null;
   let cachedRecords = null;
   let cachedRecordsPairId = null;
   let editingRecordId = null;
@@ -795,7 +798,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function renderRecords(useCache = false) {
-    if (!currentUser || !activePair || activeTab === "photos" || recordsLoading || privacyLocked) return;
+    if (!currentUser || !activePair || activeTab === "photos" || privacyLocked) return;
+    if (recordsLoading) {
+      pendingRecordsRender = true;
+      pendingRecordsRenderUseCache = pendingRecordsRenderUseCache && useCache;
+      return;
+    }
     recordsLoading = true;
     if (!$("records").children.length) {
       $("records").innerHTML = '<article class="record-card empty-record">Loading encrypted memories…</article>';
@@ -880,6 +888,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           }
         });
       });
+      if (pendingRestoreRecordPageIndex !== null && !query) {
+        const pageIndex = pendingRestoreRecordPageIndex;
+        pendingRestoreRecordPageIndex = null;
+        document.dispatchEvent(new CustomEvent("tw:records-restore-page", {
+          detail: { pageIndex }
+        }));
+      }
     } catch (error) {
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (error?.message === "The private key for this space is not available on this device.") {
@@ -899,6 +914,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
     } finally {
       recordsLoading = false;
+      if (pendingRecordsRender && currentUser && activePair && activeTab !== "photos" && !privacyLocked) {
+        const nextUseCache = pendingRecordsRenderUseCache;
+        pendingRecordsRender = false;
+        pendingRecordsRenderUseCache = true;
+        queueMicrotask(() => renderRecords(nextUseCache));
+      }
     }
   }
 
@@ -911,9 +932,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (cancel) cancel.hidden = true;
   }
 
-  document.addEventListener("tw:records-search", () => {
+  document.addEventListener("tw:records-search", event => {
     cancelRecordEdit();
-    document.dispatchEvent(new Event("tw:records-reset-page"));
+    const restorePageIndex = event.detail?.restorePageIndex;
+    if (Number.isInteger(restorePageIndex) && restorePageIndex >= 0) {
+      pendingRestoreRecordPageIndex = restorePageIndex;
+    } else {
+      pendingRestoreRecordPageIndex = null;
+      document.dispatchEvent(new Event("tw:records-reset-page"));
+    }
     renderRecords(true);
   });
   $("refreshRecords").addEventListener("click", () => {
@@ -1102,7 +1129,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function setTab(tab) {
     if (privacyLocked) return;
     cancelRecordEdit();
-    document.dispatchEvent(new Event("tw:records-reset-page"));
+    pendingRestoreRecordPageIndex = null;
     activeTab = tab;
     $("diaryTab").classList.toggle("active", tab === "diary");
     $("chatTab").classList.toggle("active", tab === "chat");
@@ -1120,6 +1147,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("recordSearch").placeholder = tab === "diary" ? "Search memories…" : "Search private messages…";
     $("recordSearch").setAttribute("aria-label", tab === "diary" ? "Search memories" : "Search private messages");
     $("recordSearch").value = "";
+    document.dispatchEvent(new Event("tw:records-reset-page"));
     $("recordSearch").parentElement.classList.toggle("hidden", tab === "photos");
     $("refreshRecords").classList.toggle("hidden", tab === "photos");
     $("recordForm").reset();
@@ -1622,6 +1650,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
-<script src="src/diary-book.js?v=dear-diary-mobile-hide-removable-media-1" defer></script>
+<script src="src/diary-book.js?v=dear-diary-search-return-noto-gifs-1" defer></script>
 </body>
 </html>
