@@ -54,6 +54,8 @@
     ".letter-canvas{min-height:285px;width:100%;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 3px 12px;background:transparent;color:#493444;font:17px/1.95 Kalam,cursive;caret-color:#c34878;cursor:text}",
     ".letter-canvas:empty:before{content:attr(data-placeholder);color:#b8a2ab;pointer-events:none}",
     ".letter-canvas img.inline-sticker{width:45px;height:45px;object-fit:contain;vertical-align:middle;margin:0 3px;user-select:none}",
+    ".letter-canvas img.inline-photo{display:inline-block;max-width:150px;max-height:125px;object-fit:cover;vertical-align:middle;margin:4px;border:3px solid #fff;box-shadow:0 2px 7px #57364a25}",
+    ".book-page .record-card .inline-photo{display:inline-block;max-width:180px;max-height:150px;object-fit:cover;vertical-align:middle;margin:4px;border:3px solid #fff;box-shadow:0 2px 7px #57364a25}",
     ".sticker-picker{margin:12px 0 6px;padding:9px 10px;border:1px dashed #dfc1cc;border-radius:11px;background:#fffaf5}",
     ".sticker-picker summary{cursor:pointer;color:#a14d70;font:600 12px Georgia,serif}",
     ".sticker-tray{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}",
@@ -134,7 +136,25 @@
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertNode(document.createTextNode(face)));
   }
-  tray.append(trayItems);
+  const photoButton = el("button", { type: "button", className: "emoji-choice", textContent: "＋ Photo" });
+  photoButton.style.width = "auto";
+  photoButton.style.padding = "0 12px";
+  photoButton.setAttribute("aria-label", "Insert an encrypted photo at the cursor");
+  const photoPicker = el("input", { type: "file", accept: "image/*" });
+  photoPicker.hidden = true;
+  trayItems.append(photoButton);
+  tray.append(trayItems, photoPicker);
+  photoButton.addEventListener("pointerdown", event => event.preventDefault());
+  photoButton.addEventListener("click", () => photoPicker.click());
+  photoPicker.addEventListener("change", () => {
+    const file = photoPicker.files?.[0];
+    if (file) document.dispatchEvent(new CustomEvent("tw:upload-inline-photo", { detail: { file } }));
+    photoPicker.value = "";
+  });
+  document.addEventListener("tw:inline-photo-uploaded", event => {
+    const mediaId = event.detail?.mediaId;
+    if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) insertPhoto(mediaId);
+  });
 
   const editor = el("div", { className: "letter-canvas" });
   editor.setAttribute("contenteditable", "true");
@@ -162,6 +182,10 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.tagName === "IMG" && node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
         value += "[[sticker:" + node.dataset.sticker + "]]";
+        return;
+      }
+      if (node.tagName === "IMG" && node.dataset.photoId && /^[0-9a-f-]{36}$/i.test(node.dataset.photoId)) {
+        value += "[[photo:" + node.dataset.photoId + "]]";
         return;
       }
       if (node.tagName === "BR") {
@@ -221,6 +245,16 @@
     insertNode(sticker);
   }
 
+  function insertPhoto(mediaId) {
+    if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return;
+    const photo = el("img", { alt: "Private photo", className: "inline-photo" });
+    photo.dataset.photoId = mediaId;
+    photo.setAttribute("contenteditable", "false");
+    photo.draggable = false;
+    insertNode(photo);
+    document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId } }));
+  }
+
   editor.addEventListener("input", syncEditor);
   editor.addEventListener("keyup", rememberCaret);
   editor.addEventListener("pointerup", rememberCaret);
@@ -252,12 +286,19 @@
         paragraph.replaceChildren(image);
         continue;
       }
-      const token = /\[\[sticker:(duo|together|waiting|inbox|oops)\]\]/g;
+      const token = /\[\[(?:sticker:(duo|together|waiting|inbox|oops)|photo:([0-9a-f-]{36}))\]\]/g;
       const fragment = document.createDocumentFragment();
       let start = 0, match;
       while ((match = token.exec(raw))) {
         if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
-        fragment.append(el("img", { src: "assets/stickers/" + match[1] + ".svg", alt: match[1] + " sticker", className: "inline-sticker" }));
+        if (match[1]) {
+          fragment.append(el("img", { src: "assets/stickers/" + match[1] + ".svg", alt: match[1] + " sticker", className: "inline-sticker" }));
+        } else {
+          const image = el("img", { alt: "Private photo", className: "inline-photo" });
+          image.dataset.photoId = match[2];
+          fragment.append(image);
+          document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[2] } }));
+        }
         start = match.index + match[0].length;
       }
       if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
