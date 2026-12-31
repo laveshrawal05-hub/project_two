@@ -28,7 +28,7 @@ async function apiRequest(user, path, options = {}) {
 
 export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, recipientEmail, backupPassphrase = null) {
   const normalizedRecipient = String(recipientEmail || "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedRecipient)) {
+  if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(normalizedRecipient)) {
     throw new Error("Enter the Google email address of the person you want to invite.");
   }
   if (user?.email && normalizedRecipient === user.email.trim().toLowerCase()) {
