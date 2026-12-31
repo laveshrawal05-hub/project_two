@@ -110,7 +110,9 @@ export async function verifyFirebaseIdToken(token, projectId, fetcher = globalTh
   return {
     uid: claims.sub,
     email: typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null,
-    emailVerified: claims.email_verified === true
+    emailVerified: claims.email_verified === true,
+    signInProvider: typeof claims.firebase?.sign_in_provider === "string"
+      ? claims.firebase.sign_in_provider : null
   };
 }
 
@@ -185,7 +187,8 @@ async function createInvitation(request, env, identity) {
   const recipientEmail = typeof body?.recipientEmail === "string" ? body.recipientEmail.trim().toLowerCase() : "";
   const validEmail = value => typeof value === "string" &&
     value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  if (!emailVerified || !validEmail(email) || !validEmail(recipientEmail) || recipientEmail === email ||
+  if (identity.signInProvider !== "google.com" || !emailVerified ||
+      !validEmail(email) || !validEmail(recipientEmail) || recipientEmail === email ||
       !UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
       typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
       !validateKeyEnvelope(keyEnvelope) ||
@@ -262,7 +265,8 @@ async function checkInvitation(request, env, identity) {
   }
 
   if (invitation.recipient_email &&
-      (!emailVerified || !email || email.trim().toLowerCase() !== invitation.recipient_email)) {
+      (identity.signInProvider !== "google.com" || !emailVerified ||
+        !email || email.trim().toLowerCase() !== invitation.recipient_email)) {
     return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
   }
 
@@ -283,7 +287,7 @@ async function checkInvitation(request, env, identity) {
 async function redeemInvitation(request, env, identity) {
   const { uid, email, emailVerified } = identity;
   const recipientEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-  if (!emailVerified || !recipientEmail) {
+  if (identity.signInProvider !== "google.com" || !emailVerified || !recipientEmail) {
     return json({ error: "Sign in with the invited Google account." }, 403, request.headers.get("origin") || "");
   }
   const body = await readJson(request, 4096);
