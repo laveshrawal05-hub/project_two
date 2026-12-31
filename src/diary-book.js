@@ -44,9 +44,9 @@
     "body.open-book #userProfile{position:relative;justify-content:flex-start;margin:4px 0 16px clamp(14px,2.5vw,30px);max-width:min(440px,calc(100% - 20px));padding:11px 22px 11px 12px;transform:translateX(5px) rotate(-1.2deg);transform-origin:left center;border:1px solid #eed6de;border-radius:8px 18px 8px 10px;background:linear-gradient(110deg,#fff8fa,#fffdf9);box-shadow:0 7px 15px #8c496018;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}",
     "body.open-book #userProfile .profile-label{font:700 11px/1.2 Kalam,cursive;letter-spacing:1.1px;color:#a56c83}",
     "body.open-book #userProfile #userEmail{font:15px/1.3 Kalam,cursive;color:#765566;overflow-wrap:anywhere}",
-    "body.open-book #hello{text-align:left;font:clamp(30px,4.2vw,40px)/1.12 Kalam,cursive;color:#853e60;margin:0 0 4px;letter-spacing:.1px}",
-    "body.open-book .welcome>.sub{text-align:left;margin:0 0 14px;font:16px/1.55 Kalam,cursive;color:#896d7b}",
-    "body.open-book .welcome .space-state{font:15px/1.5 Kalam,cursive;color:#a14d70}",
+    "body.open-book #hello{text-align:left;font:clamp(30px,4.2vw,40px)/1.12 Kalam,cursive;color:#853e60;margin:0 0 4px clamp(16px,2.5vw,28px);max-width:calc(100% - clamp(16px,2.5vw,28px));padding-right:12px;overflow-wrap:anywhere;letter-spacing:.1px}",
+    "body.open-book .welcome>.sub{text-align:left;margin:0 0 14px clamp(16px,2.5vw,28px);max-width:calc(100% - clamp(16px,2.5vw,28px));padding-right:12px;overflow-wrap:anywhere;font:16px/1.55 Kalam,cursive;color:#896d7b}",
+    "body.open-book .welcome .space-state{font:15px/1.5 Kalam,cursive;color:#a14d70;margin-left:clamp(16px,2.5vw,28px);margin-right:12px;padding:0 8px;max-width:calc(100% - clamp(16px,2.5vw,28px) - 12px);overflow-wrap:anywhere}",
     "body.open-book .welcome>.stk{display:none}",
     ".book-heading{display:flex;align-items:center;gap:14px;margin:12px 0 8px;text-align:left}",
     ".book-heading>.stk{width:54px;height:54px;object-fit:contain;margin:0}",
@@ -138,6 +138,7 @@
     ".book-page #recordSearch{width:100%;box-sizing:border-box;padding:8px 11px;border:1px solid #ead6de;border-radius:10px;background:#fffdf9;color:#65475a;font:14px Kalam,cursive;outline:none}",
     ".book-page #recordSearch::placeholder{color:#b79eaa}",
     ".book-page .record-list{display:flex;flex-direction:column;gap:4px;height:clamp(280px,calc(100vh - 510px),440px);min-height:250px;overflow-y:auto;margin:8px 0 6px;padding-right:4px}",
+    ".book-page .record-list.measuring-cards .record-card{display:block!important}",
     ".book-page .record-card{display:none;box-sizing:border-box;height:auto;min-height:0;flex:0 0 auto;overflow:visible;padding:6px 3px 8px;border:0;border-bottom:1px dashed #d9c6cc;border-radius:0;background:transparent;text-align:left}",
     ".book-page .record-card.current-page{display:block}.book-page .record-card.empty-record.current-page{display:flex}",
     ".book-page .record-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px dashed #e4d2d8}",
@@ -207,31 +208,60 @@
   const nextRecordPage = el("button", { type: "button", textContent: "›", title: "Next page" });
   nextRecordPage.setAttribute("aria-label", "Next memory page");
   recordPager.append(previousRecordPage, recordPageLabel, nextRecordPage);
-  const recordsPerPage = 4;
+  let recordPageGroups = [];
   let recordPageIndex = 0;
   function updateRecordPages(reset = false) {
-    const pages = [...records.querySelectorAll(".record-card")];
+    const cards = [...records.querySelectorAll(".record-card")];
     if (reset) recordPageIndex = 0;
-    const total = Math.max(1, Math.ceil(pages.length / recordsPerPage));
-    recordPageIndex = Math.max(0, Math.min(recordPageIndex, total - 1));
-    const pageStart = recordPageIndex * recordsPerPage;
-    pages.forEach((page, index) => page.classList.toggle("current-page", index >= pageStart && index < pageStart + recordsPerPage));
-    recordPageLabel.textContent = "Page " + (pages.length ? recordPageIndex + 1 : 0) + " of " + total;
-    previousRecordPage.disabled = total < 2 || recordPageIndex === 0;
-    nextRecordPage.disabled = total < 2 || recordPageIndex >= total - 1;
-    recordPager.hidden = total < 2;
+    // Measure the real rendered height of each card so a page fills naturally
+    // before the next messages move to the following page.
+    const availableHeight = records.clientHeight;
+    if (!availableHeight || !records.clientWidth) {
+      records.dataset.pageLayoutPending = "true";
+      return;
+    }
+    records.classList.add("measuring-cards");
+    const cardHeights = cards.map(card => Math.max(1, card.getBoundingClientRect().height));
+    records.classList.remove("measuring-cards");
+    const styles = getComputedStyle(records);
+    const gap = Number.parseFloat(styles.rowGap || styles.gap) || 0;
+    recordPageGroups = [];
+    let group = [];
+    let usedHeight = 0;
+    cardHeights.forEach((height, index) => {
+      const nextHeight = usedHeight + (group.length ? gap : 0) + height;
+      if (group.length && nextHeight > availableHeight) {
+        recordPageGroups.push(group);
+        group = [];
+        usedHeight = 0;
+      }
+      usedHeight += (group.length ? gap : 0) + height;
+      group.push(index);
+    });
+    if (group.length) recordPageGroups.push(group);
+    if (!recordPageGroups.length) recordPageGroups.push([]);
+    recordPageIndex = Math.max(0, Math.min(recordPageIndex, recordPageGroups.length - 1));
+    const visible = new Set(recordPageGroups[recordPageIndex]);
+    cards.forEach((card, index) => card.classList.toggle("current-page", visible.has(index)));
+    recordPageLabel.textContent = "Page " + (cards.length ? recordPageIndex + 1 : 0) + " of " + recordPageGroups.length;
+    previousRecordPage.disabled = recordPageGroups.length < 2 || recordPageIndex === 0;
+    nextRecordPage.disabled = recordPageGroups.length < 2 || recordPageIndex >= recordPageGroups.length - 1;
+    recordPager.hidden = recordPageGroups.length < 2;
+    delete records.dataset.pageLayoutPending;
     const footerNumber = left.querySelector(".page-number");
-    if (footerNumber) footerNumber.textContent = total > 1
-      ? "01 · " + (recordPageIndex + 1) + " / " + total
+    if (footerNumber) footerNumber.textContent = recordPageGroups.length > 1
+      ? "01 · " + (recordPageIndex + 1) + " / " + recordPageGroups.length
       : "01";
   }
   previousRecordPage.addEventListener("click", () => {
     recordPageIndex = Math.max(0, recordPageIndex - 1);
     updateRecordPages();
+    records.scrollTop = 0;
   });
   nextRecordPage.addEventListener("click", () => {
     recordPageIndex += 1;
     updateRecordPages();
+    records.scrollTop = 0;
   });
   if (recordSearch) {
     recordSearch.addEventListener("input", () => {
@@ -244,6 +274,11 @@
   left.append(records, recordPager, leftPageNumber);
   if (refreshRow) refreshRow.remove();
   new MutationObserver(() => updateRecordPages()).observe(records, { childList: true });
+  if (typeof ResizeObserver !== "undefined") {
+    const recordLayoutObserver = new ResizeObserver(() => updateRecordPages());
+    recordLayoutObserver.observe(records);
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(() => updateRecordPages()));
   document.addEventListener("tw:records-reset-page", () => updateRecordPages(true));
 
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
@@ -271,6 +306,7 @@
     right.classList.toggle("mobile-active", !showLeft);
     leftPageButton.classList.toggle("active", showLeft);
     rightPageButton.classList.toggle("active", !showLeft);
+    if (showLeft) requestAnimationFrame(() => updateRecordPages());
     leftPageButton.setAttribute("aria-pressed", String(showLeft));
     rightPageButton.setAttribute("aria-pressed", String(!showLeft));
     mobilePageLabel.textContent = showLeft ? "Page 1 of 2" : "Page 2 of 2";
