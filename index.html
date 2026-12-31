@@ -867,6 +867,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   document.addEventListener("tw:records-search", () => {
     cancelRecordEdit();
+    document.dispatchEvent(new Event("tw:records-reset-page"));
     renderRecords(true);
   });
   $("refreshRecords").addEventListener("click", () => {
