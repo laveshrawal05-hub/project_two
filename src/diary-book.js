@@ -281,9 +281,14 @@
       paragraph.dataset.bookDecorated = "1";
       const raw = paragraph.textContent || "";
       const legacy = /^::st\|([^|]+)\|(pl|pr)\|\d{1,3}\|\d{1,5}$/.exec(raw);
-      if (legacy && PICS.includes(legacy[1])) {
-        const image = el("img", { src: "assets/stickers/" + legacy[1] + ".svg", alt: legacy[1] + " sticker", className: "inline-sticker" });
-        paragraph.replaceChildren(image);
+      if (legacy) {
+        if (PICS.includes(legacy[1])) {
+          const image = el("img", { src: "assets/stickers/" + legacy[1] + ".svg", alt: legacy[1] + " sticker", className: "inline-sticker" });
+          paragraph.replaceChildren(image);
+        } else if (EMOJI.includes(legacy[1])) {
+          paragraph.textContent = legacy[1];
+          paragraph.style.fontSize = "30px";
+        }
         continue;
       }
       const token = /\[\[(?:sticker:(duo|together|waiting|inbox|oops)|photo:([0-9a-f-]{36}))\]\]/g;
