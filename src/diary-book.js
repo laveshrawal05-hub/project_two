@@ -585,7 +585,7 @@
     if (kind === "emoji" && !EMOJI.includes(value)) return null;
     const object = el("span", { className: "placed-object" + (readOnly ? " saved-placement" : "") });
     object.setAttribute("contenteditable", "false");
-    object.setAttribute("role", "img");
+    object.setAttribute("role", readOnly ? "img" : "group");
     object.setAttribute("aria-label", kind === "sticker" ? value + " sticker" : value);
     object.dataset.x = String(position?.x ?? 80);
     object.dataset.y = String(position?.y ?? 18);
@@ -668,6 +668,8 @@
     const wrapper = el("span", { className: "deletable-inline-photo" });
     wrapper.dataset.photoId = mediaId;
     wrapper.setAttribute("contenteditable", "false");
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", "Inserted private photo");
     const image = el("img", { alt: "Private photo", className: "inline-photo" });
     image.draggable = false;
     wrapper.append(image);
