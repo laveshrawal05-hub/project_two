@@ -352,6 +352,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let photoObjectUrls = [];
   const inlinePhotoObjectUrls = new Map();
   let recordsLoading = false;
+  let cachedRecords = null;
+  let cachedRecordsPairId = null;
   let editingRecordId = null;
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
@@ -446,6 +448,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     // Shared phones: leave no password, passphrase or diary text behind after log out.
     document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
     $("records").innerHTML = "";
+    cachedRecords = null;
+    cachedRecordsPairId = null;
     editingRecordId = null;
     if ($("recordSearch")) $("recordSearch").value = "";
     document.dispatchEvent(new Event("tw:clear-record-editor"));
@@ -749,7 +753,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
-  async function renderRecords() {
+  async function renderRecords(useCache = false) {
     if (!currentUser || !activePair || activeTab === "photos" || recordsLoading || privacyLocked) return;
     recordsLoading = true;
     if (!$("records").children.length) {
@@ -760,7 +764,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     try {
       // listPrivateSpaceRecords follows the server cursor until the whole encrypted
       // history has been fetched and decrypted locally; search never reaches the API.
-      const items = await listPrivateSpaceRecords(currentUser, pairId);
+      let items;
+      if (useCache && cachedRecordsPairId === pairId && Array.isArray(cachedRecords)) {
+        items = cachedRecords;
+      } else {
+        items = await listPrivateSpaceRecords(currentUser, pairId);
+        cachedRecords = items;
+        cachedRecordsPairId = pairId;
+      }
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       const query = $("recordSearch")?.value.trim().toLocaleLowerCase() || "";
       const filtered = items.filter(item => {
@@ -813,6 +824,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           setStatus("Deleting your encrypted record…");
           try {
             await deletePrivateSpaceRecord(currentUser, activePair.pair_id, button.dataset.deleteRecord);
+            cachedRecords = null;
+            cachedRecordsPairId = null;
             setStatus("Your record was deleted.");
             await renderRecords();
           } catch (error) {
@@ -854,6 +867,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   document.addEventListener("tw:records-search", () => {
     cancelRecordEdit();
+    renderRecords(true);
+  });
+  $("refreshRecords").addEventListener("click", () => {
+    cachedRecords = null;
+    cachedRecordsPairId = null;
     renderRecords();
   });
   document.addEventListener("tw:cancel-record-edit", cancelRecordEdit);
@@ -934,6 +952,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function lockPrivateSpace() {
     if (!activePair || !privacyPinConfigured) return;
     privacyLocked = true;
+    cachedRecords = null;
+    cachedRecordsPairId = null;
     clearRenderedPrivateMedia();
     document.dispatchEvent(new Event("tw:privacy-lock-show"));
     setStatus("Your diary, letters and photos are hidden on this device.");
@@ -1035,6 +1055,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function setTab(tab) {
     if (privacyLocked) return;
     cancelRecordEdit();
+    document.dispatchEvent(new Event("tw:records-reset-page"));
     activeTab = tab;
     $("diaryTab").classList.toggle("active", tab === "diary");
     $("chatTab").classList.toggle("active", tab === "chat");
@@ -1480,6 +1501,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         await addPrivateSpaceRecord(currentUser, activePair.pair_id, activeTab, payload);
         setStatus(activeTab === "diary" ? "Your memory was encrypted and saved. ♡" : "Your message was encrypted and sent. ♡");
       }
+      cachedRecords = null;
+      cachedRecordsPairId = null;
       cancelRecordEdit();
       await renderRecords();
     } catch (error) {
