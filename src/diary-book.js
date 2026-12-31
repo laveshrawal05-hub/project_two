@@ -115,7 +115,8 @@
   if (keyNote) settings.append(keyNote);
   if (toolsPanel) settings.append(toolsPanel);
   if (deletePanel) settings.append(deletePanel);
-  if (backupNotice) settings.append(backupNotice);
+  // Keep the one-time backup download visible even while the space is pending.
+  // It is placed just above the book in the existing signed-in space shell.
   if (exportNotice) settings.append(exportNotice);
 
   const tray = el("details", { className: "sticker-picker" });
