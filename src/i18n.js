@@ -12,6 +12,28 @@ const HI = {
 "Create private space & generate invitation ♡":"निजी जगह और निमंत्रण बनाएँ ♡","Join & enter private space ♡":"जुड़ें और अंदर आएँ ♡","Waiting for your person":"साथी का इंतज़ार","Copy link":"लिंक कॉपी करें","Share link…":"लिंक भेजें…","Check connection":"कनेक्शन जाँचें","Cancel this invite":"निमंत्रण रद्द करें",
 "Save your key file now":"अपनी की-फ़ाइल अभी सेव करें","💾 Save my key file":"💾 मेरी की-फ़ाइल सेव करें","Download this file now. You can’t get it again after closing this tab. New phone needs this file + your phrase.":"यह फ़ाइल अभी डाउनलोड करें। टैब बंद करने के बाद दोबारा नहीं मिलेगी। नए फ़ोन पर फ़ाइल + गुप्त वाक्य चाहिए।",
 "Your shared space":"आपकी साझा जगह","Our diary":"हमारी डायरी","Private chat":"निजी चैट","Photos":"तस्वीरें","Memory title":"याद का शीर्षक","Your memory":"आपकी याद","Save this memory ♡":"यह याद सेव करें ♡","Refresh memories":"यादें ताज़ा करें","Delete":"हटाएँ","Restore private key":"की वापस लाएँ","Log out":"लॉग आउट"
+,"Dear Diary":"प्यारी डायरी"
+,"Our story":"हमारी कहानी"
+,"The little things we want to remember.":"वे छोटी बातें जिन्हें हम याद रखना चाहते हैं।"
+,"A page for the words you want to keep.":"उन शब्दों के लिए एक पन्ना जिन्हें सँभालकर रखना है।"
+,"Write freely. Add a little picture wherever your cursor is.":"दिल खोलकर लिखें। जहाँ कर्सर हो, वहीं छोटा-सा चित्र जोड़ें।"
+,"Our letters":"हमारे ख़त"
+,"Words sent from one heart to another.":"एक दिल से दूसरे दिल तक पहुँचे शब्द।"
+,"A letter for you":"तुम्हारे लिए एक ख़त"
+,"Write something only the two of you can read.":"कुछ ऐसा लिखें जिसे सिर्फ़ आप दोनों पढ़ सकें।"
+,"Your words":"तुम्हारे शब्द"
+,"Your letter":"तुम्हारा ख़त"
+,"Dear you…":"मेरे अपने…"
+,"Photo memories":"तस्वीरों की यादें"
+,"A few moments worth keeping close.":"कुछ पल जिन्हें पास सँभालकर रखना है।"
+,"Our little gallery":"हमारी छोटी-सी गैलरी"
+,"Add a photograph to your shared story.":"अपनी साझा कहानी में एक तस्वीर जोड़ें।"
+,"Photos are encrypted on this device before upload.":"तस्वीर अपलोड होने से पहले इसी डिवाइस पर एन्क्रिप्ट होती है।"
+,"Settings, backup & privacy":"सेटिंग्स, बैकअप और निजता"
+,"How to use your book":"अपनी डायरी कैसे इस्तेमाल करें"
+,"Add a little magic — stickers & emoji":"थोड़ा जादू जोड़ें — स्टिकर और इमोजी",
+"＋ Photo":"＋ तस्वीर"
+
 };
 const id = x => document.getElementById(x), shell = document.querySelector(".shell"), seen = new WeakMap();
 let lang = document.cookie.includes("tw_lang=hi") ? "hi" : "en";

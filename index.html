@@ -378,6 +378,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let inviteCheckCache = null;
   let inviteCaptureError = "";
   let photoObjectUrls = [];
+  const inlinePhotoObjectUrls = new Map();
   let recordsLoading = false;
   let ownedPendingPairId = null;
 
@@ -468,6 +469,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
     $("records").innerHTML = "";
     photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    inlinePhotoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    inlinePhotoObjectUrls.clear();
     $("photoGrid").innerHTML = "";
     const hasInvite = Boolean(pendingInvite || inviteCaptureError);
     $("authInviteNotice").classList.toggle("hidden", !hasInvite);
@@ -1302,6 +1305,44 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("photoStatus").textContent = error.message || "Could not save this photo.";
     } finally {
       $("uploadPhoto").disabled = false;
+    }
+  });
+
+  // The book editor asks this module to upload the selected image through the
+  // same browser-side compression and encryption path as the photo gallery.
+  document.addEventListener("tw:upload-inline-photo", async event => {
+    const file = event.detail?.file;
+    if (!file || !currentUser || !activePair) {
+      setStatus("Open your shared space before adding a photo.");
+      return;
+    }
+    try {
+      setStatus("Resizing and encrypting your photo on this device…");
+      const mediaId = await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file);
+      document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", { detail: { mediaId } }));
+      setStatus("Your encrypted photo is ready on the diary page. ♡");
+    } catch (error) {
+      setStatus(error.message || "Could not add this photo to the page.");
+    }
+  });
+
+  // Resolve photo markers only in this browser; the stored record contains the
+  // media ID, while the photo bytes are fetched and decrypted locally.
+  document.addEventListener("tw:load-inline-photo", async event => {
+    const image = event.detail?.image;
+    const mediaId = event.detail?.mediaId;
+    if (!image || !currentUser || !activePair || !/^[0-9a-f-]{36}$/i.test(mediaId || "")) return;
+    try {
+      let url = inlinePhotoObjectUrls.get(mediaId);
+      if (!url) {
+        const blob = await downloadPrivateSpacePhoto(currentUser, activePair.pair_id, mediaId);
+        url = URL.createObjectURL(blob);
+        inlinePhotoObjectUrls.set(mediaId, url);
+      }
+      image.src = url;
+    } catch (error) {
+      image.alt = "Private photo could not be unlocked";
+      image.title = error.message || "Could not decrypt this photo.";
     }
   });
 
