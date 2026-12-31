@@ -31,7 +31,8 @@ const HI = {
 ,"Photos are encrypted on this device before upload.":"तस्वीर अपलोड होने से पहले इसी डिवाइस पर एन्क्रिप्ट होती है।"
 ,"Settings, backup & privacy":"सेटिंग्स, बैकअप और निजता"
 ,"How to use your book":"अपनी डायरी कैसे इस्तेमाल करें"
-,"Add a little magic — stickers & emoji":"थोड़ा जादू जोड़ें — स्टिकर और इमोजी"
+,"Add a little magic — stickers & emoji":"थोड़ा जादू जोड़ें — स्टिकर और इमोजी",
+"＋ Photo":"＋ तस्वीर"
 
 };
 const id = x => document.getElementById(x), shell = document.querySelector(".shell"), seen = new WeakMap();
