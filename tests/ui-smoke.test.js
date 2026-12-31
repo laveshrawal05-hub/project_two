@@ -329,11 +329,14 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
 });
 
-test("reading pages group four messages and keep a prominent mobile Hide button beside Save", async () => {
+test("reading pages fill by rendered message height and keep mobile Hide beside Save", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  assert.match(book, /const recordsPerPage = 4/);
-  assert.match(book, /const pageStart = recordPageIndex \* recordsPerPage/);
-  assert.match(book, /index >= pageStart && index < pageStart \+ recordsPerPage/);
+  assert.match(book, /const availableHeight = records\.clientHeight/);
+  assert.match(book, /records\.classList\.add\("measuring-cards"\)/);
+  assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
+  assert.match(book, /if \(group\.length && nextHeight > availableHeight\)/);
+  assert.match(book, /ResizeObserver/);
+  assert.match(book, /requestAnimationFrame\(\(\) => updateRecordPages\(\)\)/);
   assert.match(book, /\.book-page \.record-list\{display:flex;flex-direction:column;gap:4px/);
   assert.match(book, /overflow-y:auto;margin:8px 0 6px/);
   assert.match(book, /textContent: "Take a look inside"/);
@@ -342,6 +345,9 @@ test("reading pages group four messages and keep a prominent mobile Hide button 
   assert.match(book, /min-width:94px;min-height:48px/);
   assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /body\.open-book #hello[^{]*\{[^}]*margin:0 0 4px clamp\(16px,2\.5vw,28px\)/);
+  assert.match(book, /body\.open-book \.welcome>\.sub[^{]*\{[^}]*margin:0 0 14px clamp\(16px,2\.5vw,28px\)/);
+  assert.match(book, /body\.open-book \.welcome \.space-state[^{]*\{[^}]*margin-left:clamp\(16px,2\.5vw,28px\)/);
 });
 
 test("the inline application module parses as JavaScript", async () => {
