@@ -259,12 +259,13 @@ test("an already-accepted invitation opens the existing diary without an extra c
 });
 
 test("a missing local key explains how to unlock the diary instead of looking like an empty chat", () => {
-  const start = html.indexOf("async function renderRecords()");
-  const end = html.indexOf("function clearPhotoObjectUrls()", start);
+  const start = html.indexOf("async function renderRecords(");
+  const end = html.indexOf("function cancelRecordEdit()", start);
   const flow = html.slice(start, end);
-  assert.match(flow, /private key for this space is not available on this device/);
+  assert.match(flow, /This device does not have the private key for this diary/);
   assert.match(flow, /tw:open-settings/);
   assert.match(flow, /This device does not have the private key for this diary/);
+  assert.match(flow, /Restore it from your encrypted backup in Settings/);
 });
 
 
@@ -285,8 +286,8 @@ test("the device-local privacy PIN is separate from the shared encryption and re
 
 test("new diary memories append in chronological order", async () => {
   const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const start = source.indexOf("async function renderRecords()");
-  const end = source.indexOf("function clearPhotoObjectUrls()", start);
+  const start = source.indexOf("async function renderRecords(");
+  const end = source.indexOf("function cancelRecordEdit()", start);
   const flow = source.slice(start, end);
   assert.match(flow, /items\.filter\(item => \{/);
   assert.match(flow, /item\.type !== activeTab/);
