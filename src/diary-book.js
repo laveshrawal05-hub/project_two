@@ -821,8 +821,6 @@
   hideMessagesButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:privacy-lock-request")));
   cancelEditButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:cancel-record-edit")));
   updateRecordPages();
-  cancelEditButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:cancel-record-edit")));
-  updateRecordPages();
   pinSetupForm.addEventListener("submit", event => {
     event.preventDefault();
     const pin = setupPin.value;
