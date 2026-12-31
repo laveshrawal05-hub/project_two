@@ -374,3 +374,17 @@ test("signed-in welcome uses handwriting and a softly offset clipped-corner prof
   assert.match(book, /clip-path:polygon\(0 0,calc\(100% - 18px\) 0,100% 18px,100% 100%,0 100%\)/);
   assert.match(book, /max-width:min\(440px,calc\(100% - 20px\)\)/);
 });
+
+test("emoji-only insertion leaves a usable caret for writing immediately afterwards", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const start = book.indexOf("function placeCaretAfter(node, selection)");
+  const end = book.indexOf("\n  function insertNode(node)", start);
+  assert.notEqual(start, -1, "inserted objects need a helper that restores an editable caret");
+  assert.notEqual(end, -1);
+  const caret = book.slice(start, end);
+  assert.match(caret, /node\.nextSibling/);
+  assert.match(caret, /document\.createTextNode\("\\u200B"\)/);
+  assert.match(caret, /range\.setStart\(caretNode, offset\)/);
+  assert.match(book, /placeCaretAfter\(node, selection\)/);
+  assert.match(book, /replace\(\/\\u200B\/g, ""\)/);
+});
