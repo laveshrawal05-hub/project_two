@@ -559,23 +559,6 @@
     if (emoji) emoji.style.fontSize = Math.round(size * 0.78) + "px";
   }
 
-  function createPlacementObject(kind, value, position, readOnly = false) {
-    if (kind === "sticker" && !PICS.includes(value)) return null;
-    if (kind === "emoji" && !EMOJI.includes(value)) return null;
-    const object = el("span", { className: "placed-object" + (readOnly ? " saved-placement" : "") });
-    object.setAttribute("contenteditable", "false");
-    object.setAttribute("role", "img");
-    object.setAttribute("aria-label", kind === "sticker" ? value + " sticker" : value);
-    object.dataset.x = String(position?.x ?? 80);
-    object.dataset.y = String(position?.y ?? 18);
-    object.dataset.size = String(position?.size ?? 58);
-    if (kind === "sticker") {
-      object.dataset.sticker = value;
-      object.append(el("img", { src: "assets/stickers/" + value + ".svg", alt: "", draggable: false }));
-    } else {
-      object.dataset.emoji = value;
-      object.append(el("span", { className: "placed-emoji", textContent: value }));
-    }
   function attachDeleteControl(object, label) {
     const removeButton = el("button", { type: "button", className: "object-delete-handle", textContent: "×" });
     removeButton.setAttribute("aria-label", "Remove this " + label);
@@ -594,6 +577,23 @@
     object.append(removeButton);
   }
 
+  function createPlacementObject(kind, value, position, readOnly = false) {
+    if (kind === "sticker" && !PICS.includes(value)) return null;
+    if (kind === "emoji" && !EMOJI.includes(value)) return null;
+    const object = el("span", { className: "placed-object" + (readOnly ? " saved-placement" : "") });
+    object.setAttribute("contenteditable", "false");
+    object.setAttribute("role", "img");
+    object.setAttribute("aria-label", kind === "sticker" ? value + " sticker" : value);
+    object.dataset.x = String(position?.x ?? 80);
+    object.dataset.y = String(position?.y ?? 18);
+    object.dataset.size = String(position?.size ?? 58);
+    if (kind === "sticker") {
+      object.dataset.sticker = value;
+      object.append(el("img", { src: "assets/stickers/" + value + ".svg", alt: "", draggable: false }));
+    } else {
+      object.dataset.emoji = value;
+      object.append(el("span", { className: "placed-emoji", textContent: value }));
+    }
     if (!readOnly) {
       const handle = el("span", { className: "object-resize-handle", textContent: "↘" });
       handle.setAttribute("aria-label", "Resize this sticker or emoji");
