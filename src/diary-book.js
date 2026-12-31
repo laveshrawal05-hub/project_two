@@ -345,10 +345,13 @@
   // the always-visible page navigation there; on wider screens keep it by Save.
   const hidePlacementQuery = window.matchMedia("(max-width:760px)");
   function syncHideButtonPlacement() {
-    if (hidePlacementQuery.matches) {
-      if (hideMessagesButton.parentNode !== mobilePageNav) mobilePageNav.append(hideMessagesButton);
-    } else if (hideMessagesButton.parentNode !== recordFormActions) {
-      recordFormActions.insertBefore(hideMessagesButton, cancelEditButton);
+    const isPhotosTab = Boolean(tabs.querySelector("#photosTab")?.classList.contains("active"));
+    const destination = hidePlacementQuery.matches
+      ? mobilePageNav
+      : isPhotosTab ? bookToolbar : recordFormActions;
+    if (hideMessagesButton.parentNode !== destination) {
+      if (destination === recordFormActions) destination.insertBefore(hideMessagesButton, cancelEditButton);
+      else destination.append(hideMessagesButton);
     }
   }
   syncHideButtonPlacement();
@@ -928,6 +931,7 @@
     }
   }
   tabs.addEventListener("click", () => setTimeout(updatePageLabels, 0));
+  tabs.addEventListener("click", () => setTimeout(syncHideButtonPlacement, 0));
   updatePageLabels();
 
   bookScreen.append(bookToolbar, tabs, mobilePageNav, spread);
