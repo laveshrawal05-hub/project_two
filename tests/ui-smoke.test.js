@@ -401,6 +401,7 @@ test("Hide stays reachable on mobile and remains beside Save on wider layouts", 
 test("emoji, stickers and inline photos have explicit remove controls in the editor", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /function attachDeleteControl\(object, label\)/);
+  assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
   assert.match(book, /function createEditablePhoto\(mediaId\)/);
