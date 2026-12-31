@@ -304,7 +304,7 @@ test("a forgotten device PIN can be reset only through the participant's encrypt
 });
 
 test("the inline application module parses as JavaScript", async () => {
-  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, "application module must be present");
   const path = join(tmpdir(), "project-two-inline-module-check-" + process.pid + ".mjs");
   try {
