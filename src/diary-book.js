@@ -552,7 +552,7 @@
         }
         continue;
       }
-      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36}))(?:@([0-9]{1,3}),([0-9]{1,5}),([0-9]{1,3}))?)\]\]/gi;
+      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,3}),([0-9]{1,5}),([0-9]{1,3}))?\]\]/gi;
       const fragment = document.createDocumentFragment();
       let start = 0, match, maxPlacementBottom = 0;
       while ((match = token.exec(raw))) {
