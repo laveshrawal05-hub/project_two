@@ -892,6 +892,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("records").replaceChildren();
     $("recordTitle").value = "";
     $("recordBody").value = "";
+    $("photoFile").value = "";
+    $("recoveryFile").value = "";
+    document.querySelectorAll("#diary input[type=password]").forEach(input => { input.value = ""; });
   }
 
   function lockPrivateSpace() {
