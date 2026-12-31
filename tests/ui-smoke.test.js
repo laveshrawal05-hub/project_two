@@ -480,8 +480,8 @@ test("deletion status polling does not hide and re-show the action buttons", () 
   assert.doesNotMatch(flow.slice(0, flow.indexOf("try {")), /classList\.add\(["']hidden["']\)/);
   assert.match(flow, /classList\.toggle\(["']hidden["'], Boolean\(deletion\)\)/);
   assert.match(flow, /Your current action remains available/);
-  assert.match(html, /id="cancelDeleteSpace" type="button" class="secondary hidden"/);
-  assert.match(html, /id="confirmDeleteSpace" type="button" class="primary hidden"/);
+  assert.match(html, /class="secondary hidden" id="cancelDeleteSpace" type="button"/);
+  assert.match(html, /class="primary hidden" id="confirmDeleteSpace" type="button"/);
   const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
   assert.doesNotMatch(active, /await refreshPairDeletionState\(\)/);
 });
