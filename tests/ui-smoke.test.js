@@ -200,8 +200,12 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /book-spread/);
   assert.match(book, /book-page-left/);
   assert.match(book, /book-page-right/);
-  assert.match(book, /book-settings/);
-  assert.doesNotMatch(book, /settings\.append\(backupNotice\)/);
+  assert.match(book, /settings-screen/);
+  assert.match(book, /settingsButton\.addEventListener\("click"/);
+  assert.match(book, /backButton\.addEventListener\("click"/);
+  assert.match(book, /settingsScreen\.classList\.remove\("hidden"\)/);
+  assert.match(book, /bookScreen\.classList\.remove\("hidden"\)/);
+  assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
   assert.match(book, /\[\[sticker:/);
