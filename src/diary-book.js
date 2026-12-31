@@ -127,7 +127,42 @@
     ".settings-screen .space-panel p{color:#8f7884}",
     ".settings-screen .action-row{margin-top:12px}",
     ".book-page .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.book-page .photo-card{border-color:#ead9df;background:#fffaf6}",
-    "@media(max-width:760px){body.open-book .shell{width:96vw}.mobile-page-nav{display:flex}.book-spread{grid-template-columns:minmax(0,1fr);padding:8px}.book-spread:before{display:none}.book-page{display:none;height:min(72vh,640px);min-height:420px;padding:22px 16px 35px}.book-page.mobile-active{display:block;border-radius:10px;box-shadow:none}.book-page .record-card p,.letter-canvas{font-size:14px;line-height:1.85}.record-tabs button{font-size:11px;padding:10px 3px}.book-heading .space-topline strong{font-size:21px}.sticker-choice,.emoji-choice{width:34px;height:34px}}"
+    "@media(max-width:760px){body.open-book .shell{width:96vw}.mobile-page-nav{display:flex}.book-spread{grid-template-columns:minmax(0,1fr);padding:8px}.book-spread:before{display:none}.book-page{display:none;height:min(72vh,640px);min-height:420px;padding:22px 16px 35px}.book-page.mobile-active{display:block;border-radius:10px;box-shadow:none}.book-page .record-card p,.letter-canvas{font-size:14px;line-height:1.85}.record-tabs button{font-size:11px;padding:10px 3px}.book-heading .space-topline strong{font-size:21px}.sticker-choice,.emoji-choice{width:34px;height:34px}}",
+    ".record-page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 10px}",
+    ".record-page-head-copy{flex:1;min-width:0}",
+    ".record-page-head .page-title{margin-bottom:2px}",
+    ".record-page-head .page-subtitle{margin:0}",
+    ".book-page #refreshRecords,.record-card-actions button,.record-pager button{display:inline-grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border:1px solid #e8cbd6;border-radius:50%;background:#fff8fa;color:#a14d70;font:20px/1 Georgia,serif;box-shadow:0 2px 6px #75415a12}",
+    ".book-page #refreshRecords{flex:0 0 34px;margin:2px 0 0}",
+    ".book-page .record-search-row{margin:0 0 9px}",
+    ".book-page #recordSearch{width:100%;box-sizing:border-box;padding:8px 11px;border:1px solid #ead6de;border-radius:10px;background:#fffdf9;color:#65475a;font:14px Kalam,cursive;outline:none}",
+    ".book-page #recordSearch::placeholder{color:#b79eaa}",
+    ".book-page .record-list{display:block;height:clamp(280px,calc(100vh - 510px),440px);min-height:250px;overflow:hidden;margin:8px 0 6px}",
+    ".book-page .record-card{display:none;box-sizing:border-box;height:100%;overflow-y:auto;padding:10px 5px 14px;border:0;border-bottom:0;border-radius:0;background:transparent;text-align:left;scrollbar-color:#dfc0cb transparent}",
+    ".book-page .record-card.current-page{display:flex;flex-direction:column}",
+    ".book-page .record-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px dashed #e4d2d8}",
+    ".book-page .record-card-heading{flex:1;min-width:0}",
+    ".book-page .record-card strong{display:block;font:20px/1.35 Kalam,cursive;color:#6d4055;overflow-wrap:anywhere}",
+    ".book-page .record-card small{display:block;margin-top:4px;color:#a58c98;font:10px Georgia,serif}",
+    ".book-page .record-card-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}",
+    ".book-page .record-card-actions button{width:30px;height:30px;min-width:30px;min-height:30px;font-size:17px;cursor:pointer}",
+    ".book-page .record-card-actions button:hover,.book-page #refreshRecords:hover,.record-pager button:not(:disabled):hover{background:#fcebf1;border-color:#d9a9bc}",
+    ".book-page .record-card p{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 4px;color:#574252;font:16px/1.95 Kalam,cursive}",
+    ".book-page .record-card.empty-record{display:flex;align-items:center;justify-content:center;text-align:center;color:#a18490;font:16px/1.7 Kalam,cursive}",
+    ".record-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:7px auto 0}",
+    ".record-pager[hidden]{display:none!important}",
+    ".record-pager button{font-size:21px;cursor:pointer}",
+    ".record-pager button:disabled{opacity:.35;cursor:default;box-shadow:none}",
+    ".record-pager-label{min-width:78px;text-align:center;color:#a18490;font:11px Georgia,serif;letter-spacing:.5px}",
+    ".book-page .record-form-actions{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:10px 0}",
+    ".book-page .record-form-actions #saveRecord{flex:1 1 auto;min-width:150px;margin:0}",
+    ".book-page .record-form-actions #hideMessages,.book-page .record-form-actions #cancelEditRecord{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:50%;display:inline-grid;place-items:center;font-size:16px;line-height:1}",
+    ".book-page .record-form-actions #cancelEditRecord[hidden]{display:none!important}",
+    ".mobile-page-nav{justify-content:center;gap:12px;padding:4px 10px}",
+    ".mobile-page-nav button{flex:0 0 42px;width:42px;height:38px;padding:0;border:1px solid #e4cbd5;border-radius:50%;background:#fff9f5;color:#9d476a;font:25px/1 Georgia,serif}",
+    ".mobile-page-nav button.active{background:#fff0f5;box-shadow:0 2px 8px #5a2e4014}",
+    ".mobile-page-nav .mobile-page-label{min-width:74px;text-align:center;color:#8e687b;font:11px Georgia,serif}",
+    "@media(max-width:760px){.book-page .record-list{height:clamp(230px,calc(72vh - 230px),390px);min-height:210px}.book-page .record-card p{font-size:14px;line-height:1.85}.book-page .record-pager{margin-top:6px}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -151,9 +186,62 @@
   const left = el("section", { className: "book-page book-page-left", "aria-label": "Our story" });
   const leftTitle = el("h3", { className: "page-title", textContent: "Our story" });
   const leftSubtitle = el("p", { className: "page-subtitle", textContent: "The little things we want to remember." });
-  left.append(leftTitle, leftSubtitle, records);
-  if (refreshRow) left.append(refreshRow);
-  left.append(el("div", { className: "page-number", textContent: "01" }));
+  const refreshButton = $("refreshRecords");
+  const recordSearch = $("recordSearch");
+  const recordPageHead = el("div", { className: "record-page-head" });
+  const recordPageHeadCopy = el("div", { className: "record-page-head-copy" });
+  recordPageHeadCopy.append(leftTitle, leftSubtitle);
+  if (refreshButton) {
+    refreshButton.textContent = "↻";
+    refreshButton.classList.add("round-icon-button");
+    refreshButton.title = "Refresh memories";
+    refreshButton.setAttribute("aria-label", "Refresh memories");
+    recordPageHead.append(recordPageHeadCopy, refreshButton);
+  } else {
+    recordPageHead.append(recordPageHeadCopy);
+  }
+  const recordPager = el("nav", { className: "record-pager", "aria-label": "Memory pages" });
+  const previousRecordPage = el("button", { type: "button", textContent: "‹", title: "Previous page" });
+  previousRecordPage.setAttribute("aria-label", "Previous memory page");
+  const recordPageLabel = el("span", { className: "record-pager-label", textContent: "Page 1 of 1" });
+  const nextRecordPage = el("button", { type: "button", textContent: "›", title: "Next page" });
+  nextRecordPage.setAttribute("aria-label", "Next memory page");
+  recordPager.append(previousRecordPage, recordPageLabel, nextRecordPage);
+  let recordPageIndex = 0;
+  function updateRecordPages(reset = false) {
+    const pages = [...records.querySelectorAll(".record-card")];
+    if (reset) recordPageIndex = 0;
+    recordPageIndex = Math.max(0, Math.min(recordPageIndex, Math.max(0, pages.length - 1)));
+    pages.forEach((page, index) => page.classList.toggle("current-page", index === recordPageIndex));
+    const total = Math.max(1, pages.length);
+    recordPageLabel.textContent = "Page " + (pages.length ? recordPageIndex + 1 : 0) + " of " + total;
+    previousRecordPage.disabled = pages.length < 2 || recordPageIndex === 0;
+    nextRecordPage.disabled = pages.length < 2 || recordPageIndex >= pages.length - 1;
+    recordPager.hidden = pages.length < 2;
+    const footerNumber = left.querySelector(".page-number");
+    if (footerNumber) footerNumber.textContent = pages.length > 1
+      ? "01 · " + (recordPageIndex + 1) + " / " + pages.length
+      : "01";
+  }
+  previousRecordPage.addEventListener("click", () => {
+    recordPageIndex = Math.max(0, recordPageIndex - 1);
+    updateRecordPages();
+  });
+  nextRecordPage.addEventListener("click", () => {
+    recordPageIndex += 1;
+    updateRecordPages();
+  });
+  if (recordSearch) {
+    recordSearch.addEventListener("input", () => {
+      document.dispatchEvent(new CustomEvent("tw:records-search", { detail: { query: recordSearch.value } }));
+    });
+  }
+  const leftPageNumber = el("div", { className: "page-number", textContent: "01" });
+  left.append(recordPageHead);
+  if (recordSearch) left.append(recordSearch);
+  left.append(records, recordPager, leftPageNumber);
+  if (refreshRow) refreshRow.remove();
+  new MutationObserver(() => updateRecordPages()).observe(records, { childList: true });
 
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
   const rightTitle = el("h3", { className: "page-title", textContent: "Dear Diary" });
@@ -168,9 +256,12 @@
 
   // Phones show one readable page at a time; wider screens keep the full spread.
   const mobilePageNav = el("nav", { className: "mobile-page-nav", "aria-label": "Diary pages" });
-  const leftPageButton = el("button", { type: "button", textContent: "Our story" });
-  const rightPageButton = el("button", { type: "button", textContent: "Dear Diary" });
-  mobilePageNav.append(leftPageButton, rightPageButton);
+  const leftPageButton = el("button", { type: "button", textContent: "‹", title: "Previous diary page" });
+  leftPageButton.setAttribute("aria-label", "Show memory pages");
+  const mobilePageLabel = el("span", { className: "mobile-page-label", textContent: "Page 2 of 2" });
+  const rightPageButton = el("button", { type: "button", textContent: "›", title: "Next diary page" });
+  rightPageButton.setAttribute("aria-label", "Show writing page");
+  mobilePageNav.append(leftPageButton, mobilePageLabel, rightPageButton);
   function selectMobilePage(side) {
     const showLeft = side === "left";
     left.classList.toggle("mobile-active", showLeft);
@@ -179,6 +270,7 @@
     rightPageButton.classList.toggle("active", !showLeft);
     leftPageButton.setAttribute("aria-pressed", String(showLeft));
     rightPageButton.setAttribute("aria-pressed", String(!showLeft));
+    mobilePageLabel.textContent = showLeft ? "Page 1 of 2" : "Page 2 of 2";
   }
   leftPageButton.addEventListener("click", () => selectMobilePage("left"));
   rightPageButton.addEventListener("click", () => selectMobilePage("right"));
@@ -189,11 +281,23 @@
   const bookHelp = el("details", { className: "book-help" });
   bookHelp.append(el("summary", { textContent: "How to use your book" }));
   if (help) bookHelp.append(help);
-  const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide messages 🔒" });
-  hideMessagesButton.setAttribute("aria-label", "Hide all diary messages and photos behind the device privacy PIN");
+  const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide 🔒" });
+  hideMessagesButton.id = "hideMessages";
+  hideMessagesButton.setAttribute("aria-label", "Hide diary messages and photos behind the device privacy PIN");
+  const cancelEditButton = el("button", { type: "button", className: "secondary", textContent: "×" });
+  cancelEditButton.id = "cancelEditRecord";
+  cancelEditButton.title = "Cancel editing";
+  cancelEditButton.setAttribute("aria-label", "Cancel editing this memory");
+  cancelEditButton.hidden = true;
+  const recordFormActions = el("div", { className: "record-form-actions" });
+  const saveRecordButton = $("saveRecord");
+  if (saveRecordButton) {
+    saveRecordButton.parentNode.insertBefore(recordFormActions, saveRecordButton);
+    recordFormActions.append(saveRecordButton, hideMessagesButton, cancelEditButton);
+  }
   const settingsButton = el("button", { type: "button", className: "secondary", textContent: "Settings" });
   settingsButton.setAttribute("aria-label", "Open settings, backup and privacy");
-  bookToolbar.append(bookHelp, hideMessagesButton, settingsButton);
+  bookToolbar.append(bookHelp, settingsButton);
 
   const settingsScreen = el("section", { className: "settings-screen hidden", "aria-label": "Settings, backup and privacy" });
   const lockScreen = el("section", { className: "privacy-lock-screen hidden", "aria-label": "Unlock your private diary" });
@@ -468,6 +572,58 @@
     document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId } }));
   }
 
+  function loadEditorContent(value) {
+    const raw = typeof value === "string" ? value : "";
+    const token = /\\[\\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\\]\\]/gi;
+    const fragment = document.createDocumentFragment();
+    let start = 0, match;
+    while ((match = token.exec(raw))) {
+      if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
+      const position = match[4] === undefined ? placementAtCaret() : {
+        x: Math.max(0, Math.min(1000, Number(match[4]) || 0)),
+        y: Math.max(0, Math.min(10_000, Number(match[5]) || 0)),
+        size: Math.max(32, Math.min(180, Number(match[6]) || 58))
+      };
+      if (match[1] && PICS.includes(match[1])) {
+        const object = createPlacementObject("sticker", match[1], position, false);
+        if (object) fragment.append(object);
+      } else if (match[2]) {
+        let face = "";
+        try { face = decodeURIComponent(match[2]); } catch {}
+        if (EMOJI.includes(face)) {
+          const object = createPlacementObject("emoji", face, position, false);
+          if (object) fragment.append(object);
+        }
+      } else if (match[3]) {
+        const photo = el("img", { alt: "Private photo", className: "inline-photo" });
+        photo.dataset.photoId = match[3];
+        photo.setAttribute("contenteditable", "false");
+        photo.draggable = false;
+        fragment.append(photo);
+        document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId: match[3] } }));
+      }
+      start = match.index + match[0].length;
+    }
+    if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
+    editor.replaceChildren(fragment);
+    bodyInput.value = raw;
+    savedRange = null;
+  }
+
+  document.addEventListener("tw:edit-record-content", event => {
+    const detail = event.detail || {};
+    if ($("recordTitle")) $("recordTitle").value = typeof detail.title === "string" ? detail.title : "";
+    loadEditorContent(detail.body);
+    editor.focus({ preventScroll: true });
+  });
+  document.addEventListener("tw:clear-record-editor", () => {
+    editor.replaceChildren();
+    editor.style.minHeight = "";
+    bodyInput.value = "";
+    if ($("recordTitle")) $("recordTitle").value = "";
+    savedRange = null;
+  });
+
   let activePlacement = null;
   let placementPointer = null;
   editor.addEventListener("pointerdown", event => {
@@ -632,16 +788,16 @@
       editor.dataset.placeholder = "Dear you…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
-      leftPageButton.textContent = "Our letters";
-      rightPageButton.textContent = "A letter for you";
+
+
     } else if (active === "photosTab") {
       leftTitle.textContent = "Photo memories";
       leftSubtitle.textContent = "A few moments worth keeping close.";
       rightTitle.textContent = "Our little gallery";
       rightSubtitle.textContent = "Add a photograph to your shared story.";
       pageNote.textContent = "Photos are encrypted on this device before upload.";
-      leftPageButton.textContent = "Photo memories";
-      rightPageButton.textContent = "Our little gallery";
+
+
     } else {
       left.setAttribute("aria-label", "Our story");
       right.setAttribute("aria-label", "Write a diary page");
@@ -654,8 +810,8 @@
       editor.dataset.placeholder = "Start writing here…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
-      leftPageButton.textContent = "Our story";
-      rightPageButton.textContent = "Dear Diary";
+
+
     }
   }
   tabs.addEventListener("click", () => setTimeout(updatePageLabels, 0));
@@ -663,6 +819,10 @@
 
   bookScreen.append(bookToolbar, tabs, mobilePageNav, spread);
   hideMessagesButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:privacy-lock-request")));
+  cancelEditButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:cancel-record-edit")));
+  updateRecordPages();
+  cancelEditButton.addEventListener("click", () => document.dispatchEvent(new Event("tw:cancel-record-edit")));
+  updateRecordPages();
   pinSetupForm.addEventListener("submit", event => {
     event.preventDefault();
     const pin = setupPin.value;
