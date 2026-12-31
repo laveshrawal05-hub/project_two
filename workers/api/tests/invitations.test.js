@@ -82,7 +82,7 @@ function makeDb(row) {
 async function runAs(uid, url, body, DB) {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async urlValue => {
-    assert.match(String(urlValue), /securetoken@system\\.gserviceaccount\\.com/);
+    assert.match(String(urlValue), /securetoken@system\.gserviceaccount\.com/);
     return new Response(JSON.stringify({ keys: [jwk] }), {
       status: 200,
       headers: { "content-type": "application/json" }
@@ -143,7 +143,7 @@ test("new invitations bind the intended Google email using only its hash", async
     prepare(sql) {
       return {
         bind(...values) {
-          assert.equal(values.length, (sql.match(/\\?/g) || []).length, sql);
+          assert.equal(values.length, (sql.match(/\?/g) || []).length, sql);
           const statement = { sql, values };
           statements.push(statement);
           return statement;
@@ -174,7 +174,7 @@ test("new invitations bind the intended Google email using only its hash", async
   assert.equal(result.status, 201);
   const insert = statements[2];
   assert.match(insert.sql, /recipient_email_hash/);
-  assert.doesNotMatch(insert.values, recipientEmail);
+  assert.equal(insert.values.includes(recipientEmail), false);
   assert.equal(insert.values[7], await recipientHash(recipientEmail));
 });
 
@@ -184,7 +184,7 @@ test("redemption checks the verified recipient email hash before activating a pa
     prepare(sql) {
       return {
         bind(...values) {
-          assert.equal(values.length, (sql.match(/\\?/g) || []).length, sql);
+          assert.equal(values.length, (sql.match(/\?/g) || []).length, sql);
           const statement = { sql, values };
           statements.push(statement);
           return statement;
