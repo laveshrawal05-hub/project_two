@@ -26,7 +26,7 @@ function json(data, status = 200, origin = "") {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");
-    headers.set("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+    headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
@@ -196,7 +196,7 @@ async function createInvitation(request, env, identity) {
     return json({ error: "Use a verified Google account and enter the other person's Google email address." }, 400, request.headers.get("origin") || "");
   }
 
-  const recipientEmailHash = await sha256Hex(recipientEmail);
+  const recipientEmailHash = await sha256Hex(inviteId + ":" + recipientEmail);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
@@ -265,7 +265,7 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
   }
 
-  const invitedEmailHash = email ? await sha256Hex(email.trim().toLowerCase()) : null;
+  const invitedEmailHash = email ? await sha256Hex(inviteId + ":" + email.trim().toLowerCase()) : null;
   if (invitation.recipient_email_hash &&
       (identity.signInProvider !== "google.com" || !emailVerified ||
         invitedEmailHash !== invitation.recipient_email_hash)) {
