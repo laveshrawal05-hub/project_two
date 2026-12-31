@@ -364,7 +364,7 @@
       rightTitle.textContent = "A letter for you";
       rightSubtitle.textContent = "Write something only the two of you can read.";
       pageNote.textContent = "Your words stay encrypted when they leave this device.";
-      bodyField.querySelector("span").textContent = "Your letter";
+      if (bodyLabel) bodyLabel.textContent = "Your letter";
       editor.dataset.placeholder = "Dear you…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
@@ -386,7 +386,7 @@
       rightTitle.textContent = "Dear Diary";
       rightSubtitle.textContent = "A page for the words you want to keep.";
       pageNote.textContent = "Write freely. Add a little picture wherever your cursor is.";
-      bodyField.querySelector("span").textContent = "Your words";
+      if (bodyLabel) bodyLabel.textContent = "Your words";
       editor.dataset.placeholder = "Start writing here…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
