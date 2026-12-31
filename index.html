@@ -571,9 +571,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   async function showActivePair(pair) {
     lastKnownPendingPair = null;
     inviteRecipientEmail = "";
-    ["invitePersonShortcut", "viewPendingInviteShortcut"].forEach(id => $(id).classList.add("hidden"));
-    $("openDiaryBookShortcut").classList.remove("hidden");
+    ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
     activePair = pair;
+    $("activePair").dataset.privacyLocked = "pending";
     if (deletionStatusReadyForPair !== pair.pair_id) {
       $("requestDeleteSpace").disabled = true;
       $("requestDeleteSpace").classList.remove("hidden");
@@ -601,6 +601,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
     }
     $("activePair").dataset.privacyLocked = String(privacyLocked);
+    $("openDiaryBookShortcut").classList.remove("hidden");
     // Do not hold the diary-book transition on the independent deletion-status API.
     refreshPairDeletionState();
     if (privacyLocked) {
