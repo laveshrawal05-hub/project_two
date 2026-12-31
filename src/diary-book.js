@@ -383,8 +383,10 @@
 
   // The diary book, not the account settings, is the default signed-in screen.
   function syncOpenState() {
-    document.body.classList.toggle("open-book", !pair.classList.contains("hidden"));
+    const signedInDiary = $("diary")?.classList.contains("show");
+    document.body.classList.toggle("open-book", Boolean(signedInDiary && !pair.classList.contains("hidden")));
   }
   new MutationObserver(syncOpenState).observe(pair, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(syncOpenState).observe($("diary"), { attributes: true, attributeFilter: ["class"] });
   syncOpenState();
 })();
