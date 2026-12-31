@@ -329,6 +329,21 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
 });
 
+test("reading pages group four messages and keep a prominent mobile Hide button beside Save", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /const recordsPerPage = 4/);
+  assert.match(book, /const pageStart = recordPageIndex \* recordsPerPage/);
+  assert.match(book, /index >= pageStart && index < pageStart \+ recordsPerPage/);
+  assert.match(book, /\.book-page \.record-list\{display:flex;flex-direction:column;gap:4px/);
+  assert.match(book, /overflow-y:auto;margin:8px 0 6px/);
+  assert.match(book, /textContent: "Take a look inside"/);
+  assert.match(book, /justify-content:flex-end;gap:10px/);
+  assert.match(book, /textContent = "Hide now 🔒"/);
+  assert.match(book, /min-width:94px;min-height:48px/);
+  assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
+});
+
 test("the inline application module parses as JavaScript", async () => {
   const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, "application module must be present");
