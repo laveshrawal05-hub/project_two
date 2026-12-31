@@ -32,6 +32,9 @@
     ".record-tabs button.active{background:#fffaf4;color:#9d476a;box-shadow:0 2px 8px #5a2e4014}",
     ".book-spread{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;padding:12px;border-radius:16px 20px 20px 16px;background:linear-gradient(90deg,#5e3146,#75415a 49%,#4b2739 50%,#63364c);box-shadow:0 20px 46px #45253930}",
     ".book-spread:before{content:'';position:absolute;z-index:4;pointer-events:none;top:10px;bottom:10px;left:50%;width:20px;transform:translateX(-50%);background:linear-gradient(90deg,#42233888,#fff4 48%,#42233888);border-radius:50%}",
+    ".mobile-page-nav{display:none;align-items:center;gap:8px;margin:6px 0 10px;padding:4px;background:#ead9dd;border:1px solid #dfcbd1;border-radius:12px}",
+    ".mobile-page-nav button{flex:1;min-width:0;border:0;border-radius:9px;padding:10px 8px;background:transparent;color:#806574;font:600 12px Georgia,serif}",
+    ".mobile-page-nav button.active{background:#fffaf4;color:#9d476a;box-shadow:0 2px 8px #5a2e4014}",
     ".book-page{position:relative;min-width:0;height:min(720px,calc(100vh - 245px));min-height:540px;overflow:auto;padding:32px clamp(16px,3vw,38px) 38px;color:#493444;background:repeating-linear-gradient(to bottom,transparent 0 31px,#dce5ed 31px 32px),#fffdf8;font-family:Kalam,'Segoe Print',cursive;scrollbar-color:#dfc0cb transparent}",
     ".book-page-left{border-radius:7px 0 0 7px;box-shadow:inset -16px 0 22px -19px #532e4480}",
     ".book-page-right{border-radius:0 12px 12px 0;padding-left:clamp(28px,4vw,50px);box-shadow:inset 16px 0 22px -19px #532e4480}",
@@ -77,7 +80,7 @@
     ".settings-screen .space-panel p{color:#8f7884}",
     ".settings-screen .action-row{margin-top:12px}",
     ".book-page .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.book-page .photo-card{border-color:#ead9df;background:#fffaf6}",
-    "@media(max-width:760px){body.open-book .shell{width:96vw}.book-page{height:68vh;min-height:470px;padding:22px 13px 35px}.book-page-right{padding-left:24px}.book-page .record-card p,.letter-canvas{font-size:14px;line-height:1.85}.record-tabs button{font-size:11px;padding:10px 3px}.book-heading .space-topline strong{font-size:21px}.sticker-choice,.emoji-choice{width:34px;height:34px}}"
+    "@media(max-width:760px){body.open-book .shell{width:96vw}.mobile-page-nav{display:flex}.book-spread{grid-template-columns:minmax(0,1fr);padding:8px}.book-spread:before{display:none}.book-page{display:none;height:min(72vh,640px);min-height:420px;padding:22px 16px 35px}.book-page.mobile-active{display:block;border-radius:10px;box-shadow:none}.book-page .record-card p,.letter-canvas{font-size:14px;line-height:1.85}.record-tabs button{font-size:11px;padding:10px 3px}.book-heading .space-topline strong{font-size:21px}.sticker-choice,.emoji-choice{width:34px;height:34px}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -112,6 +115,25 @@
 
   const spread = el("div", { className: "book-spread" });
   spread.append(left, right);
+
+  // Phones show one readable page at a time; wider screens keep the full spread.
+  const mobilePageNav = el("nav", { className: "mobile-page-nav", "aria-label": "Diary pages" });
+  const leftPageButton = el("button", { type: "button", textContent: "Our story" });
+  const rightPageButton = el("button", { type: "button", textContent: "Dear Diary" });
+  mobilePageNav.append(leftPageButton, rightPageButton);
+  function selectMobilePage(side) {
+    const showLeft = side === "left";
+    left.classList.toggle("mobile-active", showLeft);
+    right.classList.toggle("mobile-active", !showLeft);
+    leftPageButton.classList.toggle("active", showLeft);
+    rightPageButton.classList.toggle("active", !showLeft);
+    leftPageButton.setAttribute("aria-pressed", String(showLeft));
+    rightPageButton.setAttribute("aria-pressed", String(!showLeft));
+  }
+  leftPageButton.addEventListener("click", () => selectMobilePage("left"));
+  rightPageButton.addEventListener("click", () => selectMobilePage("right"));
+  selectMobilePage("right");
+
   const bookScreen = el("div", { className: "book-screen" });
   const bookToolbar = el("div", { className: "book-toolbar" });
   const bookHelp = el("details", { className: "book-help" });
@@ -346,12 +368,16 @@
       editor.dataset.placeholder = "Dear you…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
+      leftPageButton.textContent = "Our letters";
+      rightPageButton.textContent = "A letter for you";
     } else if (active === "photosTab") {
       leftTitle.textContent = "Photo memories";
       leftSubtitle.textContent = "A few moments worth keeping close.";
       rightTitle.textContent = "Our little gallery";
       rightSubtitle.textContent = "Add a photograph to your shared story.";
       pageNote.textContent = "Photos are encrypted on this device before upload.";
+      leftPageButton.textContent = "Photo memories";
+      rightPageButton.textContent = "Our little gallery";
     } else {
       left.setAttribute("aria-label", "Our story");
       right.setAttribute("aria-label", "Write a diary page");
@@ -364,12 +390,15 @@
       editor.dataset.placeholder = "Start writing here…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
+      leftPageButton.textContent = "Our story";
+      rightPageButton.textContent = "Dear Diary";
     }
   }
   tabs.addEventListener("click", () => setTimeout(updatePageLabels, 0));
   updatePageLabels();
 
-  bookScreen.append(bookToolbar, tabs, spread);
+  bookScreen.append(bookToolbar, tabs, mobilePageNav, spread);
+  document.addEventListener("tw:open-settings", () => settingsButton.click());
   settingsButton.addEventListener("click", () => {
     bookScreen.classList.add("hidden");
     settingsScreen.classList.remove("hidden");
