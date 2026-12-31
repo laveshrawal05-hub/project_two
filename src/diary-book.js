@@ -1043,6 +1043,7 @@
     pinStatus.textContent = "Create a device PIN below before hiding your messages.";
   });
   document.addEventListener("tw:privacy-lock-show", () => {
+    pair.dataset.privacyLocked = "true";
     heading.classList.add("hidden");
     bookScreen.classList.add("hidden");
     settingsScreen.classList.add("hidden");
@@ -1061,8 +1062,10 @@
   });
   document.addEventListener("tw:privacy-lock-state", event => {
     if (event.detail?.locked) {
+      pair.dataset.privacyLocked = "true";
       document.dispatchEvent(new Event("tw:privacy-lock-show"));
     } else {
+      pair.dataset.privacyLocked = "false";
       lockScreen.classList.add("hidden");
       heading.classList.remove("hidden");
       settingsScreen.classList.add("hidden");
@@ -1071,6 +1074,7 @@
   });
   document.addEventListener("tw:privacy-unlock-result", event => {
     if (event.detail?.ok) {
+      pair.dataset.privacyLocked = "false";
       lockScreen.classList.add("hidden");
       heading.classList.remove("hidden");
       bookScreen.classList.remove("hidden");
@@ -1091,6 +1095,21 @@
       currentPin.value = "";
     }
   });
+  function showDiaryBook() {
+    if (pair.classList.contains("hidden")) return;
+    settingsScreen.classList.add("hidden");
+    if (pair.dataset.privacyLocked === "true") {
+      document.dispatchEvent(new Event("tw:privacy-lock-show"));
+      return;
+    }
+    // Do not reveal the book until the local privacy state has been checked.
+    if (pair.dataset.privacyLocked !== "false") return;
+    lockScreen.classList.add("hidden");
+    heading.classList.remove("hidden");
+    bookScreen.classList.remove("hidden");
+    bookScreen.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.addEventListener("tw:open-diary-book", showDiaryBook);
   document.addEventListener("tw:open-settings", () => settingsButton.click());
   settingsButton.addEventListener("click", () => {
     bookScreen.classList.add("hidden");
@@ -1103,6 +1122,21 @@
   });
 
   pair.replaceChildren(heading, bookScreen, settingsScreen, lockScreen);
+
+  // Auth may finish before this deferred script has attached its listeners.
+  // Reconcile from the explicit state written by showActivePair instead of
+  // depending on a one-time event that could already have fired.
+  if (!pair.classList.contains("hidden")) {
+    if (pair.dataset.privacyLocked === "true") {
+      document.dispatchEvent(new Event("tw:privacy-lock-show"));
+    } else if (pair.dataset.privacyLocked === "false") {
+      showDiaryBook();
+    } else {
+      heading.classList.add("hidden");
+      bookScreen.classList.add("hidden");
+      lockScreen.classList.add("hidden");
+    }
+  }
 
   // The diary book, not the account settings, is the default signed-in screen.
   function syncOpenState() {
