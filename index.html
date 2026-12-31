@@ -475,7 +475,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     // Shared phones: leave no password, passphrase or diary text behind after log out.
     document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
     $("records").innerHTML = "";
-    document.querySelectorAll(".letter-canvas").forEach(editor => editor.replaceChildren());
+    document.querySelectorAll(".letter-canvas").forEach(editor => {
+      editor.replaceChildren();
+      editor.style.minHeight = "";
+    });
     photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     inlinePhotoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     inlinePhotoObjectUrls.clear();
