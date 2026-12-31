@@ -258,3 +258,39 @@ test("a missing local key explains how to unlock the diary instead of looking li
   assert.match(flow, /tw:open-settings/);
   assert.match(flow, /Your private diary is locked on this device/);
 });
+
+
+test("the device-local privacy PIN is separate from the shared encryption and recovery keys", async () => {
+  const keyStore = await import("../src/key-store.js");
+  for (const name of ["getPrivacyPinConfig", "setPrivacyPin", "verifyPrivacyPin", "clearPrivacyPin"]) {
+    assert.equal(typeof keyStore[name], "function", name + " must be exported");
+  }
+  const pinModule = await readFile(new URL("../src/privacy-pin.js", import.meta.url), "utf8");
+  assert.match(pinModule, /PBKDF2/);
+  assert.match(pinModule, /600_000/);
+  assert.match(pinModule, /isValidPrivacyPin/);
+  assert.doesNotMatch(html, /localStorage/);
+  assert.match(html, /tw:privacy-lock-request/);
+  assert.match(html, /tw:privacy-unlock-request/);
+  assert.match(html, /privacyLocked/);
+});
+
+test("new diary memories append in chronological order", async () => {
+  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const start = source.indexOf("async function renderRecords()");
+  const end = source.indexOf("function clearPhotoObjectUrls()", start);
+  const flow = source.slice(start, end);
+  assert.match(flow, /items\.filter\(item => item\.type === activeTab\)/);
+  assert.doesNotMatch(flow, /\.reverse\(\)/);
+});
+
+test("the diary editor supports draggable, resizable stickers and emoji objects", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /object-resize-handle/);
+  assert.match(book, /pointermove/);
+  assert.match(book, /data-x/);
+  assert.match(book, /data-y/);
+  assert.match(book, /data-size/);
+  assert.match(book, /\[\[emoji:/);
+  assert.match(book, /bear-bunny-hug/);
+});
