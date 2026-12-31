@@ -64,15 +64,18 @@
     ".emoji-choice{width:40px;height:40px;border:1px solid #ecd8df;border-radius:9px;background:#fff;font-size:20px}",
     ".page-write-note{margin:0 0 12px;color:#a18490;font:italic 12px Georgia,serif}",
     ".book-page .primary{border:0;font:700 14px Georgia,serif}",
-    ".book-settings{margin:14px 0 6px;border:1px solid #e6d4da;border-radius:13px;background:#fffaf6;text-align:left}",
-    ".book-settings>summary{padding:13px 15px;cursor:pointer;color:#8d4b67;font:600 13px Georgia,serif;list-style:none}",
-    ".book-settings>summary::-webkit-details-marker{display:none}.book-settings>summary:after{content:'＋';float:right}",
-    ".book-settings[open]>summary:after{content:'−'}.book-settings[open]{padding-bottom:12px}",
-    ".book-settings .space-panel{margin:10px 12px!important;border-color:#ead9df;background:#fffdf9}",
-    ".book-settings .key-note,.book-settings .backup-guide{margin:10px 12px}",
-    ".book-help{margin:10px 0;border:1px solid #e8d8dd;border-radius:11px;background:#fffaf6;text-align:left}",
+    ".book-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px}",
+    ".book-toolbar .book-help{flex:1;margin:0;border:1px solid #e8d8dd;border-radius:11px;background:#fffaf6;text-align:left}",
     ".book-help>summary{padding:10px 12px;cursor:pointer;color:#97617a;font:600 12px Georgia,serif}",
-    ".book-help p,.book-help li{font-size:11px;line-height:1.65}.book-settings .space-panel p{color:#8f7884}",
+    ".book-help p,.book-help li{font-size:11px;line-height:1.65}",
+    ".settings-screen{max-width:820px;margin:18px auto 8px;padding:clamp(18px,3vw,30px);border:1px solid #e6d4da;border-radius:18px;background:#fffaf6;box-shadow:0 14px 34px #57364a16;text-align:left}",
+    ".settings-screen-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #ead9df}",
+    ".settings-screen-title{margin:0;color:#853e60;font:clamp(23px,3vw,30px) Georgia,serif}",
+    ".settings-screen-subtitle{margin:5px 0 0;color:#8f7884;font:12px/1.6 Georgia,serif}",
+    ".settings-screen .space-panel{margin:12px 0;border-color:#ead9df;background:#fffdf9}",
+    ".settings-screen .key-note,.settings-screen .backup-guide{margin:10px 0}",
+    ".settings-screen .space-panel p{color:#8f7884}",
+    ".settings-screen .action-row{margin-top:12px}",
     ".book-page .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.book-page .photo-card{border-color:#ead9df;background:#fffaf6}",
     "@media(max-width:760px){body.open-book .shell{width:96vw}.book-page{height:68vh;min-height:470px;padding:22px 13px 35px}.book-page-right{padding-left:24px}.book-page .record-card p,.letter-canvas{font-size:14px;line-height:1.85}.record-tabs button{font-size:11px;padding:10px 3px}.book-heading .space-topline strong{font-size:21px}.sticker-choice,.emoji-choice{width:34px;height:34px}}"
   ].join("\n");
@@ -109,14 +112,30 @@
 
   const spread = el("div", { className: "book-spread" });
   spread.append(left, right);
-  const settings = el("details", { className: "book-settings" });
-  settings.append(el("summary", { textContent: "Settings, backup & privacy" }));
-  if (keyNote) settings.append(keyNote);
-  if (toolsPanel) settings.append(toolsPanel);
-  if (deletePanel) settings.append(deletePanel);
-  // Keep the one-time backup download visible even while the space is pending.
-  // It is placed just above the book in the existing signed-in space shell.
-  if (exportNotice) settings.append(exportNotice);
+  const bookScreen = el("div", { className: "book-screen" });
+  const bookToolbar = el("div", { className: "book-toolbar" });
+  const bookHelp = el("details", { className: "book-help" });
+  bookHelp.append(el("summary", { textContent: "How to use your book" }));
+  if (help) bookHelp.append(help);
+  const settingsButton = el("button", { type: "button", className: "secondary", textContent: "Settings" });
+  settingsButton.setAttribute("aria-label", "Open settings, backup and privacy");
+  bookToolbar.append(bookHelp, settingsButton);
+
+  const settingsScreen = el("section", { className: "settings-screen hidden", "aria-label": "Settings, backup and privacy" });
+  const settingsHead = el("header", { className: "settings-screen-head" });
+  const settingsHeadText = el("div");
+  settingsHeadText.append(
+    el("h3", { className: "settings-screen-title", textContent: "Settings, backup & privacy" }),
+    el("p", { className: "settings-screen-subtitle", textContent: "Your keys, recovery and account controls. Your diary stays on its own pages." })
+  );
+  const backButton = el("button", { type: "button", className: "secondary", textContent: "← Back to diary" });
+  settingsHead.append(settingsHeadText, backButton);
+  const settingsContent = el("div", { className: "settings-screen-content" });
+  if (keyNote) settingsContent.append(keyNote);
+  if (toolsPanel) settingsContent.append(toolsPanel);
+  if (deletePanel) settingsContent.append(deletePanel);
+  if (exportNotice) settingsContent.append(exportNotice);
+  settingsScreen.append(settingsHead, settingsContent);
 
   const tray = el("details", { className: "sticker-picker" });
   tray.append(el("summary", { textContent: "Add a little magic — stickers & emoji" }));
@@ -350,14 +369,17 @@
   tabs.addEventListener("click", () => setTimeout(updatePageLabels, 0));
   updatePageLabels();
 
-  const contents = [
-    heading,
-    ...(help ? [help] : []),
-    tabs,
-    spread,
-    settings
-  ];
-  pair.replaceChildren(...contents);
+  bookScreen.append(bookToolbar, tabs, spread);
+  settingsButton.addEventListener("click", () => {
+    bookScreen.classList.add("hidden");
+    settingsScreen.classList.remove("hidden");
+  });
+  backButton.addEventListener("click", () => {
+    settingsScreen.classList.add("hidden");
+    bookScreen.classList.remove("hidden");
+  });
+
+  pair.replaceChildren(heading, bookScreen, settingsScreen);
 
   // The diary book, not the account settings, is the default signed-in screen.
   function syncOpenState() {
