@@ -1,5 +1,7 @@
 const DB_NAME = "project-two-private-keys";
 const STORE_NAME = "pair-keys";
+import { createPrivacyPinConfig, verifyPrivacyPinConfig } from "./privacy-pin.js";
+
 const encoder = new TextEncoder();
 
 function fromBase64Url(value) {
@@ -162,6 +164,37 @@ export async function hasPairSecret(pairId) {
   const db = await openDatabase();
   const record = await transactionRequest(db, "readonly", store => store.get(pairId));
   return Boolean(record?.key && record.key.extractable === false);
+}
+
+
+export async function getPrivacyPinConfig(pairId) {
+  if (typeof pairId !== "string" || !pairId) throw new Error("A pair ID is required.");
+  const db = await openDatabase();
+  const record = await transactionRequest(db, "readonly", store => store.get(pairId));
+  const config = record?.privacyPin;
+  if (!config || config.version !== 1 || config.iterations !== 600_000 ||
+      typeof config.salt !== "string" || typeof config.verifier !== "string") return null;
+  return config;
+}
+
+// The PIN verifier stays in this browser's IndexedDB; it is never synced.
+export async function setPrivacyPin(pairId, pin) {
+  const config = await createPrivacyPinConfig(pin);
+  await updatePairRecord(pairId, record => ({ ...record, privacyPin: config }));
+}
+
+export async function verifyPrivacyPin(pairId, pin) {
+  const config = await getPrivacyPinConfig(pairId);
+  if (!config) return false;
+  return verifyPrivacyPinConfig(pin, config);
+}
+
+export async function clearPrivacyPin(pairId) {
+  await updatePairRecord(pairId, record => {
+    const next = { ...record };
+    delete next.privacyPin;
+    return next;
+  });
 }
 
 export async function ensureKeyStoreAvailable() {
