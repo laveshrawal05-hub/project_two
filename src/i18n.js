@@ -36,7 +36,8 @@ const HI = {
 "Settings":"सेटिंग्स",
 "Back to diary":"डायरी में वापस जाएँ",
 "← Back to diary":"← डायरी में वापस जाएँ",
-"Your keys, recovery and account controls. Your diary stays on its own pages.":"आपकी चाबियाँ, रिकवरी और अकाउंट नियंत्रण। डायरी अपने अलग पन्नों पर रहेगी।"
+"Your keys, recovery and account controls. Your diary stays on its own pages.":"आपकी चाबियाँ, रिकवरी और अकाउंट नियंत्रण। डायरी अपने अलग पन्नों पर रहेगी।",
+"Your private diary is locked on this device. Open Settings and restore your encrypted key backup with your recovery passphrase.":"आपकी निजी डायरी इस डिवाइस पर लॉक है। Settings खोलें और अपनी एन्क्रिप्टेड की-फ़ाइल व रिकवरी वाक्य से उसे रिस्टोर करें।"
 
 };
 const id = x => document.getElementById(x), shell = document.querySelector(".shell"), seen = new WeakMap();
