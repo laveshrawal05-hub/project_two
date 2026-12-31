@@ -31,11 +31,11 @@ test("pairing, recovery, export and deletion controls are present", () => {
   }
   assert.doesNotMatch(html, /localStorage/);
   assert.doesNotMatch(html, /window\.prompt/);
-  assert.match(html, /Choose a recovery passphrase/);
-  assert.match(html, /Download this file now/);
-  assert.match(html, /Share only the invitation link/);
-  assert.match(html, /Your partner creates a separate backup/);
-  assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase/);
+  assert.match(html, /Optional: protect a backup for a new device/);
+  assert.match(html, /Without a backup, clearing this browser's data or losing this device can permanently remove access/);
+  assert.match(html, /Join our diary/);
+  assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
+  assert.match(html, /createPrivateSpaceInvite\([\s\S]*?recipientEmail,\s*recoveryPassphrase \|\| null/);
 });
 
 test("invitation URL fragment reads both independent one-time values", () => {
@@ -76,7 +76,7 @@ test("the page's imported API surface exists and is callable", () => {
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
     "requestPairDeletion", "cancelPairDeletion", "declinePairDeletion",
-    "confirmPairDeletion", "restorePrivateSpaceKey"
+    "confirmPairDeletion", "restorePrivateSpaceKey", "updatePrivateSpaceRecord"
   ]) {
     assert.equal(typeof api[name], "function", name + " must be exported");
   }
@@ -86,9 +86,11 @@ test("the page's imported API surface exists and is callable", () => {
 test("recipients see invitation context before Google sign-in", () => {
   assert.match(html, /id="authInviteNotice"/);
   assert.match(html, /Invitation detected/);
-  assert.match(html, /Sign in with your own account using Google or email/);
+  assert.match(html, /Sign in with the Google account the sender invited/);
   assert.match(html, /id="inviteSignedInEmail"/);
-  assert.match(html, /different from the account that created this invitation/);
+  assert.match(html, /id="recipientEmail"/);
+  assert.match(html, /result\?\.reason === "wrong_recipient"/);
+  assert.match(html, /signInWithPopup\(auth, provider\)/);
 });
 
 test("invitation sharing reports clipboard success only after a confirmed write", () => {
@@ -129,7 +131,7 @@ test("lost invitation links have a safe cancel-and-recreate path", () => {
   assert.match(html, /id="lostInviteNotice"/);
   assert.match(html, /Cancel &amp; start over/);
   assert.match(html, /the service cannot reconstruct the one-time secret/i);
-  assert.match(html, /Create private space &amp; generate invitation/);
+  assert.match(html, /Add your person/);
 });
 
 
@@ -144,7 +146,7 @@ test("invitation entry verifies account eligibility before presenting the join a
   assert.match(html, /id="openExistingSpace"/);
   assert.match(html, /id="switchInviteAccount"/);
   assert.match(html, /id="retryInviteCheck"/);
-  assert.match(html, /Join &amp; enter private space/);
+  assert.match(html, /Join our diary/);
   assert.match(html, /Opening your private space/);
   assert.match(html, /No space has been joined/);
   assert.match(html, /await checkPrivateSpaceInvite\(/);
@@ -167,23 +169,19 @@ test("recipient prepares the encrypted key and backup before one-time redemption
   assert.ok(consume > store);
 });
 
-test("email account access supports sign-in, verified registration and password reset", () => {
-  for (const id of [
-    "emailAuthForm", "authEmail", "authPassword", "emailConfirmField",
-    "authPasswordConfirm", "emailSubmit", "emailModeToggle", "emailReset",
-    "emailVerificationNotice"
+test("Google is the only interactive sign-in method", () => {
+  assert.match(html, /id="googleLogin"/);
+  assert.match(html, /signInWithPopup\(auth, provider\)/);
+  assert.match(html, /provider\.setCustomParameters\(\{ prompt: "select_account" \}\)/);
+  for (const legacyControl of [
+    "emailAuthForm", "authEmail", "authPassword", "emailSubmit",
+    "emailModeToggle", "emailReset", "emailVerificationNotice"
   ]) {
-    assert.ok(html.includes('id="' + id + '"'), "missing email auth control: " + id);
+    assert.doesNotMatch(html, new RegExp('id="' + legacyControl + '"'));
   }
-  assert.ok(html.includes("createUserWithEmailAndPassword"));
-  assert.ok(html.includes("signInWithEmailAndPassword"));
-  assert.ok(html.includes("Your private-space recovery passphrase is separate"));
-  assert.ok(html.includes("sendEmailVerification"));
-  assert.ok(html.includes("sendPasswordResetEmail"));
-  assert.ok(html.includes("user.emailVerified"));
-  assert.ok(html.includes("Email/password sign-in is not enabled"));
-  assert.ok(html.includes("The passwords do not match."));
-  assert.ok(html.includes("between 8 and 128 characters"));
+  assert.doesNotMatch(html, /signInWithEmailAndPassword|createUserWithEmailAndPassword|sendPasswordResetEmail/);
+  assert.match(html, /id="recipientEmail"/);
+  assert.match(html, /recipient_email/);
 });
 
 test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
@@ -211,8 +209,13 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /bookScreen\.classList\.remove\("hidden"\)/);
   assert.match(book, /mobile-page-nav/);
   assert.match(book, /function selectMobilePage\(side\)/);
-  assert.match(book, /leftPageButton\.textContent = "Our letters"/);
-  assert.match(book, /rightPageButton\.textContent = "Our little gallery"/);
+  assert.match(book, /leftPageButton\.setAttribute\("aria-label", "Show memory pages"\)/);
+  assert.match(book, /rightPageButton\.setAttribute\("aria-label", "Show writing page"\)/);
+  assert.match(book, /record-pager/);
+  assert.match(book, /function updateRecordPages\(reset = false\)/);
+  assert.match(book, /recordPageLabel\.textContent/);
+  assert.match(book, /recordPageHead\.append\(recordPageHeadCopy, refreshButton\)/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
   assert.match(book, /bookScreen\.append\(bookToolbar,\s*tabs,\s*mobilePageNav,\s*spread\)/);
   assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
@@ -256,7 +259,7 @@ test("a missing local key explains how to unlock the diary instead of looking li
   const flow = html.slice(start, end);
   assert.match(flow, /private key for this space is not available on this device/);
   assert.match(flow, /tw:open-settings/);
-  assert.match(flow, /Your private diary is locked on this device/);
+  assert.match(flow, /This device does not have the private key for this diary/);
 });
 
 
@@ -280,7 +283,8 @@ test("new diary memories append in chronological order", async () => {
   const start = source.indexOf("async function renderRecords()");
   const end = source.indexOf("function clearPhotoObjectUrls()", start);
   const flow = source.slice(start, end);
-  assert.match(flow, /items\.filter\(item => item\.type === activeTab\)/);
+  assert.match(flow, /items\.filter\(item => \{/);
+  assert.match(flow, /item\.type !== activeTab/);
   assert.doesNotMatch(flow, /\.reverse\(\)/);
 });
 
@@ -300,6 +304,21 @@ test("a forgotten device PIN can be reset only through the participant's encrypt
   assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
   assert.match(html, /The old device PIN was reset/);
   assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
+});
+
+test("diary navigation, page actions, local search and hide controls are connected", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /id="recordSearch"/);
+  assert.match(book, /recordPager\.append\(previousRecordPage, recordPageLabel, nextRecordPage\)/);
+  assert.match(book, /recordPageIndex/);
+  assert.match(book, /recordSearch\.addEventListener\("input"/);
+  assert.match(html, /data-edit-record/);
+  assert.match(html, /data-delete-record/);
+  assert.match(html, /updatePrivateSpaceRecord\(currentUser, activePair\.pair_id/);
+  assert.match(html, /renderRecords\(true\)/);
+  assert.match(book, /Previous memory page/);
+  assert.match(book, /Next memory page/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
 });
 
 test("the inline application module parses as JavaScript", async () => {
