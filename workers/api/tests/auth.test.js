@@ -77,6 +77,7 @@ test("allows this project's immutable Pages preview origin and rejects unrelated
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get("access-control-allow-origin"), allowedOrigin);
   assert.match(allowed.headers.get("access-control-allow-methods"), /POST/);
+  assert.match(allowed.headers.get("access-control-allow-methods"), /PUT/);
 
   const rejected = await worker.fetch(new Request("https://project-two-api.twoworlds.workers.dev/v1/invitations", {
     method: "OPTIONS",
