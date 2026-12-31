@@ -317,7 +317,7 @@ async function redeemInvitation(request, env, identity) {
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
       AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
-      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid, uid),
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
