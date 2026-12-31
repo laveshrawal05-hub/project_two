@@ -288,9 +288,9 @@ test("the diary editor supports draggable, resizable stickers and emoji objects"
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /object-resize-handle/);
   assert.match(book, /pointermove/);
-  assert.match(book, /data-x/);
-  assert.match(book, /data-y/);
-  assert.match(book, /data-size/);
+  assert.match(book, /dataset\\.x/);
+  assert.match(book, /dataset\\.y/);
+  assert.match(book, /dataset\\.size/);
   assert.match(book, /\[\[emoji:/);
   assert.match(book, /bear-bunny-hug/);
 });
