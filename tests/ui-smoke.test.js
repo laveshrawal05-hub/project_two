@@ -211,7 +211,7 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   assert.match(book, /function selectMobilePage\(side\)/);
   assert.match(book, /leftPageButton\.textContent = "Our letters"/);
   assert.match(book, /rightPageButton\.textContent = "Our little gallery"/);
-  assert.match(book, /book\.page-not-used/);
+  assert.match(book, /bookScreen\.append\(bookToolbar,\s*tabs,\s*mobilePageNav,\s*spread\)/);
   assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
