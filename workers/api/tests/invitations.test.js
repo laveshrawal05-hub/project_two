@@ -55,6 +55,11 @@ async function makeToken(uid) {
   return input + "." + toBase64Url(signature);
 }
 
+async function recipientHash(email) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(email));
+  return Buffer.from(digest).toString("hex");
+}
+
 function makeDb(row) {
   return {
     prepare(sql) {
@@ -126,7 +131,7 @@ test("invitation check allows a different recipient account", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
-    recipient_email: "recipient@example.com",
+    recipient_email_hash: await recipientHash("recipient@example.com"),
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.equal(result.status, 200);
