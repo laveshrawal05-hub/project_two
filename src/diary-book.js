@@ -703,6 +703,7 @@
     } else {
       lockScreen.classList.add("hidden");
       heading.classList.remove("hidden");
+      settingsScreen.classList.add("hidden");
       bookScreen.classList.remove("hidden");
     }
   });
