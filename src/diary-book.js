@@ -206,6 +206,9 @@
   unlockField.append(el("span", { textContent: "Your 4–6 digit PIN" }), unlockPin);
   lockForm.append(unlockField, unlockButton, unlockStatus);
   lockScreen.append(lockForm);
+  const recoveryShortcut = el("button", { type: "button", className: "text-action", textContent: "Forgot PIN? Restore with my recovery backup" });
+  lockScreen.append(recoveryShortcut);
+  recoveryShortcut.addEventListener("click", () => document.dispatchEvent(new Event("tw:privacy-recovery-request")));
   const settingsHead = el("div", { className: "settings-screen-head" });
   const settingsHeadText = el("div");
   settingsHeadText.append(
