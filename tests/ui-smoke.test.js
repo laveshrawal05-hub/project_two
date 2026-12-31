@@ -314,3 +314,15 @@ test("the inline application module parses as JavaScript", async () => {
     await unlink(path).catch(() => {});
   }
 });
+
+
+test("signed-in welcome uses handwriting and a softly offset clipped-corner profile note", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /fonts\.googleapis\.com\/css2\?family=Kalam/);
+  assert.match(book, /#hello\{text-align:left;font:clamp\(30px,4\.2vw,40px\)\/1\.12 Kalam,cursive/);
+  assert.match(book, /#userProfile \.profile-label\{font:700 11px\/1\.2 Kalam,cursive/);
+  assert.match(book, /#userProfile #userEmail\{font:15px\/1\.3 Kalam,cursive/);
+  assert.match(book, /translateX\(5px\) rotate\(-1\.2deg\)/);
+  assert.match(book, /clip-path:polygon\(0 0,calc\(100% - 18px\) 0,100% 18px,100% 100%,0 100%\)/);
+  assert.match(book, /max-width:min\(440px,calc\(100% - 20px\)\)/);
+});
