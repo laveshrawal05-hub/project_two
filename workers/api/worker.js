@@ -196,6 +196,7 @@ async function createInvitation(request, env, identity) {
     return json({ error: "Use a verified Google account and enter the other person's Google email address." }, 400, request.headers.get("origin") || "");
   }
 
+  const recipientEmailHash = await sha256Hex(recipientEmail);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
@@ -207,10 +208,10 @@ async function createInvitation(request, env, identity) {
       SELECT ?, ?, NULL, 'pending', ?, NULL
       WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
       .bind(pairId, uid, now, uid),
-    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash, recipient_email)
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash, recipient_email_hash)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
-      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, recipientEmail, pairId, uid)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, recipientEmailHash, pairId, uid)
   ]);
   if ((results[1]?.meta?.changes || 0) !== 1) {
     return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
@@ -264,9 +265,10 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
   }
 
-  if (invitation.recipient_email &&
+  const invitedEmailHash = email ? await sha256Hex(email.trim().toLowerCase()) : null;
+  if (invitation.recipient_email_hash &&
       (identity.signInProvider !== "google.com" || !emailVerified ||
-        !email || email.trim().toLowerCase() !== invitation.recipient_email)) {
+        invitedEmailHash !== invitation.recipient_email_hash)) {
     return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
   }
 
@@ -302,6 +304,7 @@ async function redeemInvitation(request, env, identity) {
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const tokenHash = await sha256Hex(inviteId);
   const inviteProofHash = await sha256Hex(inviteProof);
+  const recipientEmailHash = await sha256Hex(recipientEmail);
   const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
@@ -310,11 +313,11 @@ async function redeemInvitation(request, env, identity) {
       WHERE pair_id = (
         SELECT pair_id FROM invitations
         WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
-          AND (recipient_email IS NULL OR recipient_email = ?)
+          AND (recipient_email_hash IS NULL OR recipient_email_hash = ?)
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
       AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
-      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmail, uid, uid, uid),
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid, uid),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
