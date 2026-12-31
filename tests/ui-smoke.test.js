@@ -397,7 +397,7 @@ test("Hide stays reachable on mobile and remains beside Save on wider layouts", 
   assert.match(book, /function syncHideButtonPlacement\(\)/);
   assert.match(book, /hideMessagesButton\.parentNode !== destination/);
   assert.match(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
-  assert.match(book, /recordFormActions\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /destination\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
   assert.match(book, /mobile-page-nav #hideMessages\{/);
   assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
   assert.match(book, /isPhotosTab \? bookToolbar : recordFormActions/);
