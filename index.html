@@ -249,15 +249,18 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             </div>
             <div class="key-note">Your diary and photos are encrypted on this device before upload. The optional PIN only hides the screen on this device.</div>
             <section class="space-panel" aria-labelledby="spaceToolsTitle">
-              <div class="space-topline"><strong id="spaceToolsTitle">Your keys and data</strong><span>⌁</span></div>
-              <p>Restore this space on a new browser with your encrypted key backup. The recovery passphrase is not stored by the service.</p>
-              <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
-              <div class="field"><label for="recoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
-              <button class="secondary" id="restoreKey" type="button">Restore private key</button>
-              <div class="space-state" id="recoveryStatus" role="status"></div>
-              <div class="action-row">
-                <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
-              </div>
+              <div class="space-topline"><strong id="spaceToolsTitle">More options</strong><span>⌁</span></div>
+              <details class="fold">
+                <summary>Advanced: restore on a new device</summary>
+                <p>Normal use only needs Google sign-in. Open this only when moving to a new browser and restoring an encrypted backup.</p>
+                <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
+                <div class="field"><label for="recoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
+                <button class="secondary" id="restoreKey" type="button">Restore encrypted backup</button>
+                <div class="space-state" id="recoveryStatus" role="status"></div>
+                <div class="action-row">
+                  <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
+                </div>
+              </details>
             </section>
             <section class="space-panel" aria-labelledby="deleteSpaceTitle">
               <div class="space-topline"><strong id="deleteSpaceTitle">Delete shared space</strong><span>⌑</span></div>
