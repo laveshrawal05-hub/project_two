@@ -184,7 +184,7 @@ async function createInvitation(request, env, identity) {
   const keyEnvelope = body?.keyEnvelope;
   const recipientEmail = typeof body?.recipientEmail === "string" ? body.recipientEmail.trim().toLowerCase() : "";
   const validEmail = value => typeof value === "string" &&
-    value.length <= 254 && /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(value);
+    value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   if (!emailVerified || !validEmail(email) || !validEmail(recipientEmail) || recipientEmail === email ||
       !UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
       typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
