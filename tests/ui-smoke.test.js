@@ -222,7 +222,8 @@ test("the signed-in space is a two-page diary with fixed-line memory pagination 
   assert.match(html, /function paginateRecordBody\(value, maxLines = 11\)/);
   assert.match(html, /const maxChars = globalThis\.matchMedia/);
   assert.match(book, /recordPageHead\.append\(recordPageHeadCopy, refreshButton\)/);
-  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
+  assert.match(book, /function syncHideButtonPlacement\(\)/);
   assert.match(book, /bookScreen\.append\(bookToolbar,\s*tabs,\s*mobilePageNav,\s*spread\)/);
   assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
@@ -326,7 +327,8 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(html, /renderRecords\(true\)/);
   assert.match(book, /Previous memory page/);
   assert.match(book, /Next memory page/);
-  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
+  assert.match(book, /function syncHideButtonPlacement\(\)/);
 });
 
 test("reading pages fill by rendered message height and keep mobile Hide beside Save", async () => {
@@ -344,7 +346,8 @@ test("reading pages fill by rendered message height and keep mobile Hide beside 
   assert.match(book, /textContent = "Hide now 🔒"/);
   assert.match(book, /min-width:94px;min-height:48px/);
   assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
-  assert.match(book, /recordFormActions\.append\(saveRecordButton, hideMessagesButton, cancelEditButton\)/);
+  assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
+  assert.match(book, /function syncHideButtonPlacement\(\)/);
   assert.match(book, /body\.open-book #hello[^{]*\{[^}]*margin:0 0 4px clamp\(16px,2\.5vw,28px\)/);
   assert.match(book, /body\.open-book \.welcome>\.sub[^{]*\{[^}]*margin:0 0 14px clamp\(16px,2\.5vw,28px\)/);
   assert.match(book, /body\.open-book \.welcome \.space-state[^{]*\{[^}]*margin-left:clamp\(16px,2\.5vw,28px\)/);
@@ -397,7 +400,7 @@ test("Hide stays reachable on mobile and remains beside Save on wider layouts", 
   assert.match(book, /mobile-page-nav #hideMessages\{/);
   assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
   assert.match(book, /isPhotosTab \? bookToolbar : recordFormActions/);
-  assert.match(book, /aria-label: "Diary pages"/);
+  assert.match(book, /"aria-label": "Diary pages"/);
 });
 
 test("emoji, stickers and inline photos have explicit remove controls in the editor", async () => {
