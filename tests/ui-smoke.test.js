@@ -258,3 +258,59 @@ test("a missing local key explains how to unlock the diary instead of looking li
   assert.match(flow, /tw:open-settings/);
   assert.match(flow, /Your private diary is locked on this device/);
 });
+
+
+test("the device-local privacy PIN is separate from the shared encryption and recovery keys", async () => {
+  const keyStore = await import("../src/key-store.js");
+  for (const name of ["getPrivacyPinConfig", "setPrivacyPin", "verifyPrivacyPin", "clearPrivacyPin"]) {
+    assert.equal(typeof keyStore[name], "function", name + " must be exported");
+  }
+  const pinModule = await readFile(new URL("../src/privacy-pin.js", import.meta.url), "utf8");
+  assert.match(pinModule, /PBKDF2/);
+  assert.match(pinModule, /600_000/);
+  assert.match(pinModule, /isValidPrivacyPin/);
+  assert.doesNotMatch(html, /localStorage/);
+  assert.match(html, /tw:privacy-lock-request/);
+  assert.match(html, /tw:privacy-unlock-request/);
+  assert.match(html, /privacyLocked/);
+});
+
+test("new diary memories append in chronological order", async () => {
+  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const start = source.indexOf("async function renderRecords()");
+  const end = source.indexOf("function clearPhotoObjectUrls()", start);
+  const flow = source.slice(start, end);
+  assert.match(flow, /items\.filter\(item => item\.type === activeTab\)/);
+  assert.doesNotMatch(flow, /\.reverse\(\)/);
+});
+
+test("the diary editor supports draggable, resizable stickers and emoji objects", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /object-resize-handle/);
+  assert.match(book, /pointermove/);
+  assert.match(book, /dataset\.x/);
+  assert.match(book, /dataset\.y/);
+  assert.match(book, /dataset\.size/);
+  assert.match(book, /\[\[emoji:/);
+  assert.match(book, /bear-bunny-hug/);
+});
+test("a forgotten device PIN can be reset only through the participant's encrypted key backup", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /tw:privacy-recovery-request/);
+  assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
+  assert.match(html, /The old device PIN was reset/);
+  assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
+});
+
+test("the inline application module parses as JavaScript", async () => {
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(match, "application module must be present");
+  const path = join(tmpdir(), "project-two-inline-module-check-" + process.pid + ".mjs");
+  try {
+    await writeFile(path, match[1], "utf8");
+    const checked = spawnSync(process.execPath, ["--check", path], { encoding: "utf8" });
+    assert.equal(checked.status, 0, checked.stderr || checked.stdout);
+  } finally {
+    await unlink(path).catch(() => {});
+  }
+});

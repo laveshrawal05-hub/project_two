@@ -341,7 +341,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
   } from "./src/api-client.js";
-  import { storePendingInvite, getPendingInvite } from "./src/key-store.js";
+  import {
+    storePendingInvite, getPendingInvite, getPrivacyPinConfig,
+    setPrivacyPin, verifyPrivacyPin, clearPrivacyPin
+  } from "./src/key-store.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCUnMy3CNnfH2QIlMIRxpZdzYlhQpiVDkY",
@@ -381,6 +384,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   const inlinePhotoObjectUrls = new Map();
   let recordsLoading = false;
   let ownedPendingPairId = null;
+  let privacyPinConfigured = false;
+  let privacyLocked = false;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -460,6 +465,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function showSignedOut() {
     currentUser = null;
     activePair = null;
+    privacyPinConfigured = false;
+    privacyLocked = false;
     $("diary").classList.remove("show");
     $("auth").classList.remove("hidden");
     $("userEmail").textContent = "";
@@ -468,6 +475,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     // Shared phones: leave no password, passphrase or diary text behind after log out.
     document.querySelectorAll("#auth input[type=password], #auth input[type=text], #diary input, #diary textarea").forEach(el => { el.value = ""; });
     $("records").innerHTML = "";
+    document.querySelectorAll(".letter-canvas").forEach(editor => {
+      editor.replaceChildren();
+      editor.style.minHeight = "";
+    });
     photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     inlinePhotoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     inlinePhotoObjectUrls.clear();
@@ -499,6 +510,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showPendingPair(pair) {
     activePair = null;
+    privacyPinConfigured = false;
+    privacyLocked = false;
     ownedPendingPairId = pair.pair_id;
     hideSpacePanels();
     $("pendingPair").classList.remove("hidden");
@@ -547,7 +560,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     restoreKeyBackupLink(pair.pair_id);
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
     $("pairSummary").textContent = role + " Only the two members can access its encrypted records.";
+    try {
+      const localPin = await getPrivacyPinConfig(pair.pair_id);
+      privacyPinConfigured = Boolean(localPin);
+      privacyLocked = privacyPinConfigured;
+    } catch (error) {
+      // Fail closed if the local privacy setting cannot be read.
+      privacyPinConfigured = true;
+      privacyLocked = true;
+      setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
+    }
     await refreshPairDeletionState();
+    if (privacyLocked) {
+      clearRenderedPrivateMedia();
+      document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: true } }));
+      if (!privacyPinConfigured) setStatus("Your diary is hidden.");
+      return;
+    }
+    document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
     await renderRecords();
   }
 
@@ -608,6 +638,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function showNoPair() {
     activePair = null;
+    privacyPinConfigured = false;
+    privacyLocked = false;
     ownedPendingPairId = null;
     hideSpacePanels();
     $("noPair").classList.remove("hidden");
@@ -737,14 +769,17 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function renderRecords() {
-    if (!currentUser || !activePair || activeTab === "photos" || recordsLoading) return;
+    if (!currentUser || !activePair || activeTab === "photos" || recordsLoading || privacyLocked) return;
     recordsLoading = true;
     if (!$("records").children.length) {
       $("records").innerHTML = '<div class="empty">Loading encrypted memories…</div>';
     }
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
     try {
-      const items = await listPrivateSpaceRecords(currentUser, activePair.pair_id);
-      const filtered = items.filter(item => item.type === activeTab).slice().reverse();
+      const items = await listPrivateSpaceRecords(currentUser, pairId);
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
+      const filtered = items.filter(item => item.type === activeTab);
       $("records").innerHTML = filtered.length ? filtered.map(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
@@ -771,6 +806,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         });
       });
     } catch (error) {
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (error?.message === "The private key for this space is not available on this device.") {
         const notice = document.createElement("div");
         notice.className = "empty";
@@ -797,18 +833,23 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function renderPhotos() {
-    if (!currentUser || !activePair) return;
+    if (!currentUser || !activePair || privacyLocked) return;
     clearPhotoObjectUrls();
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    const renderUrls = [];
     $("photoGrid").innerHTML = '<div class="empty">Loading encrypted photos…</div>';
     try {
-      const photos = await listPrivateSpacePhotos(currentUser, activePair.pair_id);
+      const photos = await listPrivateSpacePhotos(currentUser, pairId);
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       if (!photos.length) {
         $("photoGrid").innerHTML = '<div class="empty">Your shared photos will live here. ♡</div>';
         return;
       }
       const cards = await Promise.all(photos.map(async photo => {
-        const blob = await downloadPrivateSpacePhoto(currentUser, activePair.pair_id, photo.media_id);
+        const blob = await downloadPrivateSpacePhoto(currentUser, pairId, photo.media_id);
         const url = URL.createObjectURL(blob);
+        renderUrls.push(url);
         photoObjectUrls.push(url);
         const date = photo.created_at ? new Date(photo.created_at).toLocaleDateString() : "A shared moment";
         const remove = photo.author_uid === currentUser.uid
@@ -817,6 +858,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         return '<article class="photo-card"><img src="' + url + '" alt="Private shared photo" loading="lazy"><small>' +
           escapeHtml(date) + '</small>' + remove + '</article>';
       }));
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) {
+        renderUrls.forEach(url => URL.revokeObjectURL(url));
+        photoObjectUrls = photoObjectUrls.filter(url => !renderUrls.includes(url));
+        return;
+      }
       $("photoGrid").innerHTML = cards.join("");
       $("photoGrid").querySelectorAll("[data-delete-photo]").forEach(button => {
         button.addEventListener("click", async () => {
@@ -833,12 +879,130 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         });
       });
     } catch (error) {
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       $("photoGrid").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these photos.") + '</div>';
       $("photoStatus").textContent = "No plaintext fallback was used.";
     }
   }
 
+
+  function clearRenderedPrivateMedia() {
+    photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    photoObjectUrls = [];
+    inlinePhotoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    inlinePhotoObjectUrls.clear();
+    $("photoGrid").replaceChildren();
+    $("records").replaceChildren();
+    $("recordTitle").value = "";
+    $("recordBody").value = "";
+    $("photoFile").value = "";
+    $("recoveryFile").value = "";
+    document.querySelectorAll("#diary input[type=password]").forEach(input => { input.value = ""; });
+  }
+
+  function lockPrivateSpace() {
+    if (!activePair || !privacyPinConfigured) return;
+    privacyLocked = true;
+    clearRenderedPrivateMedia();
+    document.dispatchEvent(new Event("tw:privacy-lock-show"));
+    setStatus("Your diary, letters and photos are hidden on this device.");
+  }
+
+  document.addEventListener("tw:privacy-recovery-request", () => {
+    if (!currentUser || !activePair || !privacyLocked) return;
+    setStatus("Restore your encrypted key backup with its recovery passphrase to reset this device PIN.");
+    document.dispatchEvent(new Event("tw:open-settings"));
+  });
+
+  document.addEventListener("tw:privacy-lock-request", () => {
+    if (!currentUser || !activePair) return;
+    if (!privacyPinConfigured) {
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
+      setStatus("Create a 4–6 digit device PIN in Settings before hiding messages.");
+      return;
+    }
+    lockPrivateSpace();
+  });
+
+  document.addEventListener("tw:privacy-pin-set", async event => {
+    if (!currentUser || !activePair || privacyLocked) return;
+    const pin = event.detail?.pin;
+    const confirmation = event.detail?.confirmation;
+    if (typeof pin !== "string" || !/^\d{4,6}$/.test(pin)) {
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "set", ok: false, message: "Choose 4–6 numbers. A 6-digit PIN is recommended." }
+      }));
+      return;
+    }
+    if (pin !== confirmation) {
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "set", ok: false, message: "The two PIN entries do not match." }
+      }));
+      return;
+    }
+    try {
+      await setPrivacyPin(activePair.pair_id, pin);
+      privacyPinConfigured = true;
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "set", ok: true, message: "Privacy PIN saved on this device. Your memories are now hidden." }
+      }));
+      lockPrivateSpace();
+    } catch (error) {
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "set", ok: false, message: error.message || "Could not save the local privacy PIN." }
+      }));
+    }
+  });
+
+  document.addEventListener("tw:privacy-unlock-request", async event => {
+    if (!currentUser || !activePair || !privacyPinConfigured) return;
+    try {
+      const matched = await verifyPrivacyPin(activePair.pair_id, event.detail?.pin);
+      if (!matched) {
+        document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", {
+          detail: { ok: false, message: "That PIN did not match. Try again." }
+        }));
+        return;
+      }
+      privacyLocked = false;
+      document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
+      setStatus("Welcome back to your little universe. ♡");
+      if (activeTab === "photos") await renderPhotos();
+      else await renderRecords();
+    } catch (error) {
+      document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", {
+        detail: { ok: false, message: error.message || "Could not verify the local privacy PIN." }
+      }));
+    }
+  });
+
+  document.addEventListener("tw:privacy-pin-remove", async event => {
+    if (!currentUser || !activePair || !privacyPinConfigured || privacyLocked) return;
+    try {
+      const matched = await verifyPrivacyPin(activePair.pair_id, event.detail?.pin);
+      if (!matched) {
+        document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+          detail: { action: "remove", ok: false, message: "The current PIN did not match." }
+        }));
+        return;
+      }
+      await clearPrivacyPin(activePair.pair_id);
+      privacyPinConfigured = false;
+      privacyLocked = false;
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "remove", ok: true, message: "The device privacy PIN has been removed." }
+      }));
+      if (activeTab === "photos") await renderPhotos();
+      else await renderRecords();
+    } catch (error) {
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "remove", ok: false, message: error.message || "Could not remove the local privacy PIN." }
+      }));
+    }
+  });
+
   function setTab(tab) {
+    if (privacyLocked) return;
     activeTab = tab;
     $("diaryTab").classList.toggle("active", tab === "diary");
     $("chatTab").classList.toggle("active", tab === "chat");
@@ -1243,6 +1407,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
+    const wasPrivacyLocked = privacyLocked;
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
     if (!file || !passphrase) {
@@ -1256,7 +1421,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await restorePrivateSpaceKey(backupText, passphrase, activePair.pair_id);
       $("recoveryPassphrase").value = "";
       $("recoveryFile").value = "";
-      $("recoveryStatus").textContent = "Private key restored on this device.";
+      privacyPinConfigured = false;
+      privacyLocked = false;
+      $("recoveryStatus").textContent = "Private key restored. The old device PIN was reset; you can create a new one in Settings.";
+      if (wasPrivacyLocked) {
+        document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
+      }
       if (activeTab === "photos") await renderPhotos();
       else await renderRecords();
     } catch (error) {
@@ -1371,7 +1541,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("recordForm").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!currentUser || !activePair) return;
+    if (!currentUser || !activePair || privacyLocked) return;
     const body = $("recordBody").value.trim();
     const payload = activeTab === "diary"
       ? { title: $("recordTitle").value.trim(), body }
@@ -1490,6 +1660,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
-<script src="src/diary-book.js?v=dear-diary-mobile-1" defer></script>
+<script src="src/diary-book.js?v=dear-diary-privacy-2" defer></script>
 </body>
 </html>
