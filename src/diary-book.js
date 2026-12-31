@@ -122,7 +122,7 @@
   bookToolbar.append(bookHelp, settingsButton);
 
   const settingsScreen = el("section", { className: "settings-screen hidden", "aria-label": "Settings, backup and privacy" });
-  const settingsHead = el("header", { className: "settings-screen-head" });
+  const settingsHead = el("div", { className: "settings-screen-head" });
   const settingsHeadText = el("div");
   settingsHeadText.append(
     el("h3", { className: "settings-screen-title", textContent: "Settings, backup & privacy" }),
