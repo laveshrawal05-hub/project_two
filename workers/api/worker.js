@@ -304,7 +304,7 @@ async function redeemInvitation(request, env, identity) {
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const tokenHash = await sha256Hex(inviteId);
   const inviteProofHash = await sha256Hex(inviteProof);
-  const recipientEmailHash = await sha256Hex(recipientEmail);
+  const recipientEmailHash = await sha256Hex(inviteId + ":" + recipientEmail);
   const rate = rateLimitStatement(uid, "invite_redeem", windowStart);
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
