@@ -156,6 +156,11 @@ export async function listPrivateSpaceRecords(user, pairId) {
     cursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : null;
   } while (cursor);
 
+  // The Worker returns each keyset page oldest-to-newest within that page,
+  // but subsequent pages are older. Sort the combined history before display.
+  encryptedItems.sort((a, b) => Number(a.created_at) - Number(b.created_at) ||
+    String(a.entry_id).localeCompare(String(b.entry_id)));
+
   return Promise.all(encryptedItems.map(async item => {
     const decrypted = await decryptJson({
       version: item.version,
