@@ -648,15 +648,21 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         return true;
       }
 
-      notice.classList.remove("hidden");
       if (result?.alreadyMember === true) {
-        $("inviteValidationTitle").textContent = "You're already part of this private space ♡";
-        $("inviteValidationMessage").textContent =
-          "This invitation has already been used by this account. Open your existing shared space below.";
+        // A stale invite URL can survive after this account has already joined.
+        // Do not block the diary behind a second "Open space" click.
+        pendingInvite = null;
+        inviteCheckCache = null;
+        try { sessionStorage.removeItem("tw_pending_invite"); } catch {}
+        notice.classList.add("hidden");
         $("signedInInviteEntry").classList.add("hidden");
-        $("openExistingSpace").classList.remove("hidden");
-        setStatus("Your account is already a member of this space.");
-      } else if (result?.reason === "same_account") {
+        $("openExistingSpace").classList.add("hidden");
+        setStatus("You are already a member. Opening your private space…");
+        return false;
+      }
+
+      notice.classList.remove("hidden");
+      if (result?.reason === "same_account") {
         $("inviteValidationTitle").textContent = "This is the sender's Google account";
         $("inviteValidationMessage").textContent =
           "The account that created this invitation cannot join it as the second person. Switch to the recipient's Google account; the invitation will stay saved.";
