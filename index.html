@@ -194,10 +194,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="guide-note">Signed in as <strong id="inviteSignedInEmail"></strong>. Use your own account, using Google or a verified email address. It must be different from the account that created this invitation. If this is the creator's account, log out and sign in with the recipient's account.</div>
             <ol class="guide-steps">
               <li><strong>Check who sent the link.</strong> Only accept an invitation from someone you trust. This link is intended for one person and expires after 24 hours.</li>
-              <li><strong>Use the same phrase as your partner.</strong> It opens your own key file. It is not your Google password.</li>
+              <li><strong>Make your own phrase.</strong> It opens your own key file. It is not your Google password.</li>
               <li><strong>Accept, then save your backup.</strong> After joining, download your own encrypted key backup. Keep the file and passphrase in separate safe places.</li>
             </ol>
-            <div class="field"><label for="inviteRecoveryPassphrase"><span>Enter the same phrase your partner made</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
+            <div class="field"><label for="inviteRecoveryPassphrase"><span>Make your own recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique passphrase. Never send it, or your recovery file, to the person who invited you.</small></div>
             <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <button class="primary" id="acceptInvite" type="button">Join &amp; enter private space ♡</button>
             <div class="guide-note"><strong>Why is this needed?</strong> The two participants share an encryption key, but each protects their own recovery copy with a passphrase. The service never receives that passphrase.</div>
@@ -208,9 +208,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <ol class="guide-steps">
               <li><strong>Choose a recovery passphrase.</strong> It is separate from your Google password and protects your recovery backup.</li>
               <li><strong>Save your encrypted key backup.</strong> After creation, download the file and store it somewhere safe. Keep its passphrase separately.</li>
-              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and use the same phrase for their own key file.</li>
+              <li><strong>Invite one person.</strong> Share the one-time invitation link. They sign in with their own Google account and make their own phrase for their own key file.</li>
             </ol>
-            <button class="secondary" id="makePhrase" type="button">✨ Make a phrase for us</button><p class="line">Use one phrase for both of you. Send it to your partner yourself, never with the key file.</p>
+            <button class="secondary" id="makePhrase" type="button">✨ Make a phrase for me</button><p class="line">This phrase is only yours. Do not share it, and keep it away from your key file.</p>
 <div class="field"><label for="createRecoveryPassphrase"><span>Create a recovery passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div><small class="field-hint">Use a unique phrase with several unrelated words. Do not reuse your Google password or a passphrase shown in a chat.</small></div>
             <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm your recovery passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             <div class="guide-note"><strong>Why do we ask?</strong> Your recovery file lets you restore access on another device. We cannot reset this passphrase or decrypt your backup for you. If you lose both the file and passphrase, the private space key cannot be recovered.</div>
@@ -222,7 +222,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
             <ol class="guide-steps">
               <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
-              <li><strong>They open the link and sign in with their own Google account.</strong> They use the same phrase and download their own key file.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They make their own phrase and download their own key file.</li>
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
@@ -959,6 +959,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("authMessage").textContent = "Connecting to Google…";
     try {
       await signInWithPopup(auth, provider);
+      $("googleLogin").disabled = false;
     } catch (error) {
       if (error.code === "auth/popup-blocked" || error.code === "auth/operation-not-supported-in-this-environment") {
         try { await signInWithRedirect(auth, provider); return; }
@@ -1429,5 +1430,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
+<script src="src/diary-book.js" defer></script>
 </body>
 </html>

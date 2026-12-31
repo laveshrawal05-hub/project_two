@@ -1,5 +1,4 @@
-import pathlib
-pathlib.Path('src/diary-book.js').write_text(r'''// Two-page diary with stickers. Only rearranges existing nodes; keys and encryption are untouched.
+// Two-page diary with stickers. Only rearranges existing nodes; keys and encryption are untouched.
 (() => {
 const $ = id => document.getElementById(id);
 const PICS = ["duo","together","waiting","inbox","oops"], EMOJI = ["💗","💌","🌸","🧸","🍓","✨","😘","🥺","😂","🫶"];
@@ -74,24 +73,3 @@ const open = () => document.body.classList.toggle("open-book", !pair.classList.c
 new MutationObserver(open).observe(pair, { attributes: true, attributeFilter: ["class"] });
 open();
 })();
-''')
-import pathlib
-p = pathlib.Path("index.html"); s = p.read_text()
-def sub(old, new):
-    global s
-    assert old in s, old
-    s = s.replace(old, new)
-sub('</body>', '<script src="src/diary-book.js" defer></script>\n</body>')
-sub('await signInWithPopup(auth, provider);\n', 'await signInWithPopup(auth, provider);\n      $("googleLogin").disabled = false;\n')
-sub('Use the same phrase as your partner.', 'Make your own phrase.')
-sub('Enter the same phrase your partner made', 'Make your own recovery phrase')
-sub('use the same phrase for their', 'make their own phrase for their')
-sub('They use the same phrase and', 'They make their own phrase and')
-p.write_text(s)
-import pathlib
-for f,pairs in {"index.html":[("✨ Make a phrase for us","✨ Make a phrase for me"),("Use one phrase for both of you. Send it to your partner yourself, never with the key file.","This phrase is only yours. Do not share it, and keep it away from your key file.")],
- "src/i18n.js":[("✨ Make a phrase for us\":\"✨ हमारे लिए गुप्त वाक्य बनाएँ","✨ Make a phrase for me\":\"✨ मेरे लिए गुप्त वाक्य बनाएँ"),("Use one phrase for both of you. Send it to your partner yourself, never with the key file.\":\"दोनों एक ही गुप्त वाक्य रखें। अपने साथी को खुद भेजें, की-फ़ाइल के साथ कभी नहीं।","This phrase is only yours. Do not share it, and keep it away from your key file.\":\"यह गुप्त वाक्य सिर्फ़ आपका है। किसी को न बताएँ, और की-फ़ाइल से अलग रखें।")]}.items():
-    p=pathlib.Path(f); s=p.read_text()
-    for a,b in pairs:
-        assert a in s,a; s=s.replace(a,b)
-    p.write_text(s)
