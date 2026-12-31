@@ -377,6 +377,10 @@
     object.style.top = y + "px";
     object.style.width = size + "px";
     object.style.height = size + "px";
+    const editableCanvas = object.closest(".letter-canvas");
+    if (editableCanvas && !object.classList.contains("saved-placement")) {
+      editableCanvas.style.minHeight = Math.max(360, y + size + 24) + "px";
+    }
     const emoji = object.querySelector(".placed-emoji");
     if (emoji) emoji.style.fontSize = Math.round(size * 0.78) + "px";
   }
@@ -533,6 +537,7 @@
   form.addEventListener("reset", () => {
     queueMicrotask(() => {
       editor.replaceChildren();
+      editor.style.minHeight = "";
       savedRange = null;
       syncEditor();
     });
@@ -690,6 +695,7 @@
     unlockPin.value = "";
     records.replaceChildren();
     editor.replaceChildren();
+    editor.style.minHeight = "";
     bodyInput.value = "";
     $("photoGrid")?.replaceChildren();
     activePlacement = null;
