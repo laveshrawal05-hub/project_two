@@ -442,3 +442,29 @@ test("the sticker shelf includes licensed animated Noto GIFs and attribution", a
   assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
   assert.match(book, /function createStickerImage\(name, className = "", alt = ""\)/);
 });
+
+test("temporary pairing refresh failures preserve the current invitation screen", () => {
+  const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
+  assert.match(refresh, /inviteCreationInProgress/);
+  assert.match(refresh, /spacesRefreshInFlight/);
+  assert.match(refresh, /refreshEpoch !== inviteCreationEpoch/);
+  assert.match(refresh, /Your current screen and invitation link are still here/);
+  const catchBlock = refresh.slice(refresh.indexOf("} catch (error) {"));
+  assert.doesNotMatch(catchBlock, /showNoPair\(\)/);
+  assert.match(refresh, /lastKnownPendingPair/);
+});
+
+test("invite screen offers quick share, WhatsApp and email actions", () => {
+  for (const id of ["shareInvite", "whatsappInvite", "emailInvite", "copyInvite", "inviteTargetMessage"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /https:\/\/wa\.me\/\?text=/);
+  assert.match(html, /mailto:/);
+  assert.match(html, /navigator\.share\(/);
+  assert.match(html, /Only with that Google account/);
+});
+
+test("connected space has a one-tap route to private messages", () => {
+  assert.match(html, /id="startPrivateChat"/);
+  assert.match(html, /setTab\("chat"\);[\s\S]*?recordBody.*?focus/);
+});
