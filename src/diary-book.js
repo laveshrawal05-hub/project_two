@@ -114,9 +114,9 @@
     ".emoji-choice{width:40px;height:40px;border:1px solid #ecd8df;border-radius:9px;background:#fff;font-size:20px}",
     ".page-write-note{margin:0 0 12px;color:#a18490;font:italic 12px Georgia,serif}",
     ".book-page .primary{border:0;font:700 14px Georgia,serif}",
-    ".book-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px}",
-    ".book-toolbar .book-help{flex:1;margin:0;border:1px solid #e8d8dd;border-radius:11px;background:#fffaf6;text-align:left}",
-    ".book-help>summary{padding:10px 12px;cursor:pointer;color:#97617a;font:600 12px Georgia,serif}",
+    ".book-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:10px 0 12px}",
+    ".book-toolbar .book-help{order:2;flex:0 1 auto;width:max-content;max-width:100%;margin:0;border:1px solid #e8d8dd;border-radius:11px;background:#fffaf6;text-align:left}",
+    ".book-help>summary{display:block;padding:10px 12px;white-space:nowrap;cursor:pointer;color:#97617a;font:600 12px Georgia,serif}",
     ".book-help p,.book-help li{font-size:11px;line-height:1.65}",
     ".settings-screen{max-width:820px;margin:18px auto 8px;padding:clamp(18px,3vw,30px);border:1px solid #e6d4da;border-radius:18px;background:#fffaf6;box-shadow:0 14px 34px #57364a16;text-align:left}",
     ".settings-screen-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #ead9df}",
@@ -137,32 +137,32 @@
     ".book-page .record-search-row{margin:0 0 9px}",
     ".book-page #recordSearch{width:100%;box-sizing:border-box;padding:8px 11px;border:1px solid #ead6de;border-radius:10px;background:#fffdf9;color:#65475a;font:14px Kalam,cursive;outline:none}",
     ".book-page #recordSearch::placeholder{color:#b79eaa}",
-    ".book-page .record-list{display:block;height:clamp(280px,calc(100vh - 510px),440px);min-height:250px;overflow:hidden;margin:8px 0 6px}",
-    ".book-page .record-card{display:none;box-sizing:border-box;height:100%;overflow-y:auto;padding:10px 5px 14px;border:0;border-bottom:0;border-radius:0;background:transparent;text-align:left;scrollbar-color:#dfc0cb transparent}",
-    ".book-page .record-card.current-page{display:flex;flex-direction:column}",
+    ".book-page .record-list{display:flex;flex-direction:column;gap:4px;height:clamp(280px,calc(100vh - 510px),440px);min-height:250px;overflow-y:auto;margin:8px 0 6px;padding-right:4px}",
+    ".book-page .record-card{display:none;box-sizing:border-box;height:auto;min-height:0;flex:0 0 auto;overflow:visible;padding:6px 3px 8px;border:0;border-bottom:1px dashed #d9c6cc;border-radius:0;background:transparent;text-align:left}",
+    ".book-page .record-card.current-page{display:block}.book-page .record-card.empty-record.current-page{display:flex}",
     ".book-page .record-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px dashed #e4d2d8}",
     ".book-page .record-card-heading{flex:1;min-width:0}",
-    ".book-page .record-card strong{display:block;font:20px/1.35 Kalam,cursive;color:#6d4055;overflow-wrap:anywhere}",
-    ".book-page .record-card small{display:block;margin-top:4px;color:#a58c98;font:10px Georgia,serif}",
+    ".book-page .record-card strong{display:block;font:18px/1.2 Kalam,cursive;color:#6d4055;overflow-wrap:anywhere}",
+    ".book-page .record-card small{display:block;margin-top:3px;color:#a58c98;font:9px Georgia,serif}",
     ".book-page .record-card-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}",
     ".book-page .record-card-actions button{width:30px;height:30px;min-width:30px;min-height:30px;font-size:17px;cursor:pointer}",
     ".book-page .record-card-actions button:hover,.book-page #refreshRecords:hover,.record-pager button:not(:disabled):hover{background:#fcebf1;border-color:#d9a9bc}",
-    ".book-page .record-card p{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 4px;color:#574252;font:16px/1.95 Kalam,cursive}",
-    ".book-page .record-card.empty-record{display:flex;align-items:center;justify-content:center;text-align:center;color:#a18490;font:16px/1.7 Kalam,cursive}",
+    ".book-page .record-card p{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:#574252;font:13px/1.5 Kalam,cursive}",
+    ".book-page .record-card.empty-record.current-page{display:flex;align-items:center;justify-content:center;text-align:center;color:#a18490;font:16px/1.7 Kalam,cursive}",
     ".record-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:7px auto 0}",
     ".record-pager[hidden]{display:none!important}",
     ".record-pager button{font-size:21px;cursor:pointer}",
     ".record-pager button:disabled{opacity:.35;cursor:default;box-shadow:none}",
     ".record-pager-label{min-width:78px;text-align:center;color:#a18490;font:11px Georgia,serif;letter-spacing:.5px}",
-    ".book-page .record-form-actions{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:10px 0}",
-    ".book-page .record-form-actions #saveRecord{flex:1 1 auto;min-width:150px;margin:0}",
-    ".book-page .record-form-actions #hideMessages,.book-page .record-form-actions #cancelEditRecord{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:50%;display:inline-grid;place-items:center;font-size:16px;line-height:1}",
+    ".book-page .record-form-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;margin:10px 0}",
+    ".book-page .record-form-actions #saveRecord{flex:1 1 auto;min-width:0;width:auto;min-height:48px;padding:12px 10px;margin:0}",
+    ".book-page .record-form-actions #hideMessages{flex:0 0 auto;width:auto;height:48px;min-width:94px;min-height:48px;padding:0 13px;border:0;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1;white-space:nowrap;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;box-shadow:0 7px 16px #d77d9b36}.book-page .record-form-actions #hideMessages:focus-visible{outline:3px solid #bd6285;outline-offset:3px}.book-page .record-form-actions #cancelEditRecord{flex:0 0 42px;width:42px;height:42px;min-width:42px;min-height:42px;padding:0;border-radius:50%;display:inline-grid;place-items:center;font-size:16px;line-height:1}",
     ".book-page .record-form-actions #cancelEditRecord[hidden]{display:none!important}",
     ".mobile-page-nav{justify-content:center;gap:12px;padding:4px 10px}",
     ".mobile-page-nav button{flex:0 0 42px;width:42px;height:38px;padding:0;border:1px solid #e4cbd5;border-radius:50%;background:#fff9f5;color:#9d476a;font:25px/1 Georgia,serif}",
     ".mobile-page-nav button.active{background:#fff0f5;box-shadow:0 2px 8px #5a2e4014}",
     ".mobile-page-nav .mobile-page-label{min-width:74px;text-align:center;color:#8e687b;font:11px Georgia,serif}",
-    "@media(max-width:760px){.book-page .record-list{height:clamp(230px,calc(72vh - 230px),390px);min-height:210px}.book-page .record-card p{font-size:14px;line-height:1.85}.book-page .record-pager{margin-top:6px}}"
+    "@media(max-width:760px){.book-page .record-list{height:clamp(250px,calc(72vh - 190px),430px);min-height:250px}.book-page .record-card p{font-size:13px;line-height:1.5}.book-page .record-pager{margin-top:6px}.book-page-right .record-form-actions{position:sticky;bottom:0;z-index:6;background:linear-gradient(180deg,#fffdf8e8,#fffdf8 30%);padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:8px 0 0;border-top:1px solid #ead9df}.book-toolbar .book-help{max-width:calc(100vw - 145px)}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -207,20 +207,22 @@
   const nextRecordPage = el("button", { type: "button", textContent: "›", title: "Next page" });
   nextRecordPage.setAttribute("aria-label", "Next memory page");
   recordPager.append(previousRecordPage, recordPageLabel, nextRecordPage);
+  const recordsPerPage = 4;
   let recordPageIndex = 0;
   function updateRecordPages(reset = false) {
     const pages = [...records.querySelectorAll(".record-card")];
     if (reset) recordPageIndex = 0;
-    recordPageIndex = Math.max(0, Math.min(recordPageIndex, Math.max(0, pages.length - 1)));
-    pages.forEach((page, index) => page.classList.toggle("current-page", index === recordPageIndex));
-    const total = Math.max(1, pages.length);
+    const total = Math.max(1, Math.ceil(pages.length / recordsPerPage));
+    recordPageIndex = Math.max(0, Math.min(recordPageIndex, total - 1));
+    const pageStart = recordPageIndex * recordsPerPage;
+    pages.forEach((page, index) => page.classList.toggle("current-page", index >= pageStart && index < pageStart + recordsPerPage));
     recordPageLabel.textContent = "Page " + (pages.length ? recordPageIndex + 1 : 0) + " of " + total;
-    previousRecordPage.disabled = pages.length < 2 || recordPageIndex === 0;
-    nextRecordPage.disabled = pages.length < 2 || recordPageIndex >= pages.length - 1;
-    recordPager.hidden = pages.length < 2;
+    previousRecordPage.disabled = total < 2 || recordPageIndex === 0;
+    nextRecordPage.disabled = total < 2 || recordPageIndex >= total - 1;
+    recordPager.hidden = total < 2;
     const footerNumber = left.querySelector(".page-number");
-    if (footerNumber) footerNumber.textContent = pages.length > 1
-      ? "01 · " + (recordPageIndex + 1) + " / " + pages.length
+    if (footerNumber) footerNumber.textContent = total > 1
+      ? "01 · " + (recordPageIndex + 1) + " / " + total
       : "01";
   }
   previousRecordPage.addEventListener("click", () => {
@@ -280,11 +282,13 @@
   const bookScreen = el("div", { className: "book-screen" });
   const bookToolbar = el("div", { className: "book-toolbar" });
   const bookHelp = el("details", { className: "book-help" });
-  bookHelp.append(el("summary", { textContent: "How to use your book" }));
+  bookHelp.append(el("summary", { textContent: "Take a look inside" }));
   if (help) bookHelp.append(help);
   const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide 🔒" });
   hideMessagesButton.id = "hideMessages";
-  hideMessagesButton.setAttribute("aria-label", "Hide diary messages and photos behind the device privacy PIN");
+  hideMessagesButton.textContent = "Hide now 🔒";
+  hideMessagesButton.title = "Hide now — lock this diary with your device PIN";
+  hideMessagesButton.setAttribute("aria-label", "Hide diary now and lock messages and photos behind the device privacy PIN");
   const cancelEditButton = el("button", { type: "button", className: "secondary", textContent: "×" });
   cancelEditButton.id = "cancelEditRecord";
   cancelEditButton.title = "Cancel editing";
