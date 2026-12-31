@@ -753,6 +753,40 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
+  function paginateRecordBody(value, maxLines = 11) {
+    // Keep the reading page visually predictable across phones and desktops.
+    // The stored, encrypted body remains untouched; this only divides its
+    // locally decrypted display into fixed-line pages.
+    const maxChars = globalThis.matchMedia?.("(max-width:760px)").matches ? 32 : 44;
+    const lines = [];
+    for (const paragraph of String(value || "").replace(/\\r\\n?/g, "\\n").split("\\n")) {
+      if (!paragraph) {
+        lines.push("");
+        continue;
+      }
+      let line = "";
+      for (const word of paragraph.trim().split(/\\s+/)) {
+        const parts = /^\\[\\[[^\\]]+\\]\\]$/.test(word)
+          ? [word]
+          : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
+        for (const part of parts) {
+          if (!line) line = part;
+          else if (line.length + 1 + part.length <= maxChars) line += " " + part;
+          else {
+            lines.push(line);
+            line = part;
+          }
+        }
+      }
+      lines.push(line);
+    }
+    const pages = [];
+    for (let index = 0; index < lines.length; index += maxLines) {
+      pages.push(lines.slice(index, index + maxLines).join("\\n"));
+    }
+    return pages.length ? pages : [""];
+  }
+
   async function renderRecords(useCache = false) {
     if (!currentUser || !activePair || activeTab === "photos" || recordsLoading || privacyLocked) return;
     recordsLoading = true;
@@ -780,19 +814,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         const title = activeTab === "diary" ? item.title || "" : "";
         return (title + "\n" + (item.body || "")).toLocaleLowerCase().includes(query);
       });
-      const cards = filtered.map(item => {
+      const cards = filtered.flatMap(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
-        const actions = item.authorUid === currentUser.uid
-          ? '<div class="record-card-actions">' +
-            '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
-            '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete" aria-label="Delete this record">×</button>' +
-            '</div>'
-          : "";
-        return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '">' +
-          '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(title) +
-          '</strong><small>' + escapeHtml(date) + '</small></div>' + actions + '</div>' +
-          '<p>' + escapeHtml(item.body) + '</p></article>';
+        const pages = paginateRecordBody(item.body || "");
+        return pages.map((pageBody, pageIndex) => {
+          const actions = pageIndex === 0 && item.authorUid === currentUser.uid
+            ? '<div class="record-card-actions">' +
+              '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
+              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete" aria-label="Delete this record">×</button>' +
+              '</div>'
+            : "";
+          const pageTitle = pageIndex === 0 ? title : title + " · continued";
+          const pageDate = pageIndex === 0 ? date : "Continued on the next page";
+          return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
+            '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
+            '</strong><small>' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
+            '<p>' + escapeHtml(pageBody) + '</p></article>';
+        });
       });
       if (!cards.length) {
         const emptyText = query
