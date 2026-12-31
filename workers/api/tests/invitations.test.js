@@ -39,6 +39,8 @@ async function makeToken(uid) {
     aud: PROJECT_ID,
     iss: "https://securetoken.google.com/" + PROJECT_ID,
     sub: uid,
+    email: uid === "recipient-uid" ? "recipient@example.com" : uid === "sender-uid" ? "sender@example.com" : "other@example.com",
+    email_verified: true,
     iat: now - 10,
     exp: now + 3600,
     auth_time: now - 20
@@ -123,6 +125,7 @@ test("invitation check allows a different recipient account", async () => {
     status: "pending",
     consumed_at: null,
     expires_at: Date.now() + 60_000,
+    recipient_email: "recipient@example.com",
     key_envelope: JSON.stringify(keyEnvelope)
   });
   assert.equal(result.status, 200);
@@ -139,6 +142,20 @@ test("invitation check offers the existing space to an account that already join
   });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { valid: false, alreadyMember: true });
+});
+
+test("invitation check rejects a different verified Google email", async () => {
+  const result = await checkAs("other-uid", {
+    pair_id: pairId,
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000,
+    recipient_email: "recipient@example.com",
+    key_envelope: JSON.stringify(keyEnvelope)
+  });
+  assert.deepEqual(result.body, { valid: false, reason: "wrong_recipient" });
 });
 
 test("invitation check rejects expired and consumed invitations for non-members", async () => {
