@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import * as api from "../src/api-client.js";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -189,4 +192,27 @@ test("fixed recovery passphrases exist only in tests and each participant can us
   assert.match(tests, /TEST_ONLY_RECIPIENT_PHRASE/);
   assert.match(tests, /different test-only recovery phrases/);
   assert.doesNotMatch(html, /TEST ONLY sender amber river 2026|TEST ONLY recipient silver sky 2026/);
+});
+
+
+test("the signed-in space is a two-page diary with cursor-based inline stickers", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /book-spread/);
+  assert.match(book, /book-page-left/);
+  assert.match(book, /book-page-right/);
+  assert.match(book, /book-settings/);
+  assert.match(book, /contenteditable/);
+  assert.match(book, /insertSticker/);
+  assert.match(book, /\[\[sticker:/);
+  assert.match(book, /form\.addEventListener\("submit", syncEditor, true\)/);
+  assert.doesNotMatch(book, /Math\.round\(event\.clientY/);
+
+  const path = join(tmpdir(), "project-two-diary-book-check-" + process.pid + ".mjs");
+  try {
+    await writeFile(path, book, "utf8");
+    const checked = spawnSync(process.execPath, ["--check", path], { encoding: "utf8" });
+    assert.equal(checked.status, 0, checked.stderr || checked.stdout);
+  } finally {
+    await unlink(path).catch(() => {});
+  }
 });
