@@ -55,8 +55,8 @@ async function makeToken(uid) {
   return input + "." + toBase64Url(signature);
 }
 
-async function recipientHash(email) {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(email));
+async function recipientHash(invite, email) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(invite + ":" + email));
   return Buffer.from(digest).toString("hex");
 }
 
@@ -213,7 +213,7 @@ test("redemption checks the verified recipient email hash before activating a pa
   assert.equal(result.status, 200);
   assert.equal(result.body.pairId, pairId);
   assert.match(statements[1].sql, /recipient_email_hash = \?/);
-  assert.equal(statements[1].values[6], await recipientHash("recipient@example.com"));
+  assert.equal(statements[1].values[6], await recipientHash(inviteId, "recipient@example.com"));
 });
 
 test("invitation check rejects the sender account before the join screen", async () => {
