@@ -32,7 +32,11 @@ const HI = {
 ,"Settings, backup & privacy":"सेटिंग्स, बैकअप और निजता"
 ,"How to use your book":"अपनी डायरी कैसे इस्तेमाल करें"
 ,"Add a little magic — stickers & emoji":"थोड़ा जादू जोड़ें — स्टिकर और इमोजी",
-"＋ Photo":"＋ तस्वीर"
+"＋ Photo":"＋ तस्वीर",
+"Settings":"सेटिंग्स",
+"Back to diary":"डायरी में वापस जाएँ",
+"← Back to diary":"← डायरी में वापस जाएँ",
+"Your keys, recovery and account controls. Your diary stays on its own pages.":"आपकी चाबियाँ, रिकवरी और अकाउंट नियंत्रण। डायरी अपने अलग पन्नों पर रहेगी।"
 
 };
 const id = x => document.getElementById(x), shell = document.querySelector(".shell"), seen = new WeakMap();
