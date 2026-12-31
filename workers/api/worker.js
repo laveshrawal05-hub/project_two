@@ -236,7 +236,7 @@ async function checkInvitation(request, env, identity) {
   const invitation = await env.DB.prepare(`
     SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.status,
            invitations.consumed_at, invitations.expires_at, invitations.key_envelope,
-           invitations.recipient_email
+           invitations.recipient_email_hash
     FROM invitations
     INNER JOIN pairs ON pairs.pair_id = invitations.pair_id
     WHERE invitations.token_hash = ? AND invitations.invite_proof_hash = ?
