@@ -765,8 +765,21 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         });
       });
     } catch (error) {
-      $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
-      setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
+      if (error?.message === "The private key for this space is not available on this device.") {
+        const notice = document.createElement("div");
+        notice.className = "empty";
+        const openSettings = document.createElement("button");
+        openSettings.type = "button";
+        openSettings.className = "secondary";
+        openSettings.textContent = "Settings";
+        openSettings.addEventListener("click", () => document.dispatchEvent(new Event("tw:open-settings")));
+        notice.append(openSettings);
+        $("records").replaceChildren(notice);
+        setStatus("Your private diary is locked on this device. Open Settings and restore your encrypted key backup with your recovery passphrase.");
+      } else {
+        $("records").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these records.") + '</div>';
+        setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
+      }
     } finally {
       recordsLoading = false;
     }
@@ -1471,6 +1484,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 7000);
 </script>
-<script src="src/diary-book.js" defer></script>
+<script src="src/diary-book.js?v=dear-diary-mobile-1" defer></script>
 </body>
 </html>
