@@ -85,6 +85,10 @@
     ".placed-object>img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}",
     ".placed-emoji{display:grid;place-items:center;width:100%;height:100%;font-family:system-ui,sans-serif;line-height:1;pointer-events:none}",
     ".object-resize-handle{position:absolute;right:-7px;bottom:-7px;width:17px;height:17px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#ca7193;color:#fff;font:700 10px/1 system-ui;cursor:nwse-resize;box-shadow:0 1px 4px #55304455}",
+    ".object-delete-handle{position:absolute;top:-12px;right:-12px;z-index:5;width:28px;height:28px;min-width:28px;min-height:28px;display:grid;place-items:center;padding:0;border:2px solid #fff;border-radius:50%;background:#a94870;color:#fff;font:700 19px/1 system-ui;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 6px #55304455}",
+    ".deletable-inline-photo{position:relative;display:inline-block;vertical-align:middle;margin:4px 9px 8px 3px;line-height:0}",
+    ".deletable-inline-photo .inline-photo{display:block;margin:0}",
+    ".deletable-inline-photo .object-delete-handle{top:-10px;right:-10px}",
     ".saved-placement{pointer-events:none;cursor:default}.saved-placement .object-resize-handle{display:none}",
     ".sticker-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:7px;margin-top:10px}",
     ".sticker-category{grid-column:1/-1;margin:7px 0 0;color:#987181;font:600 11px Georgia,serif}",
@@ -163,6 +167,7 @@
     ".mobile-page-nav button{flex:0 0 42px;width:42px;height:38px;padding:0;border:1px solid #e4cbd5;border-radius:50%;background:#fff9f5;color:#9d476a;font:25px/1 Georgia,serif}",
     ".mobile-page-nav button.active{background:#fff0f5;box-shadow:0 2px 8px #5a2e4014}",
     ".mobile-page-nav .mobile-page-label{min-width:74px;text-align:center;color:#8e687b;font:11px Georgia,serif}",
+    ".mobile-page-nav #hideMessages{flex:0 0 auto;width:auto;min-width:88px;min-height:38px;height:38px;padding:0 9px;border:0;border-radius:10px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:#fff;font:700 11px/1 Georgia,serif;white-space:nowrap;box-shadow:0 4px 10px #d77d9b36}",
     "@media(max-width:760px){.book-page .record-list{height:clamp(250px,calc(72vh - 190px),430px);min-height:250px}.book-page .record-card p{font-size:13px;line-height:1.5}.book-page .record-pager{margin-top:6px}.book-page-right .record-form-actions{position:sticky;bottom:0;z-index:6;background:linear-gradient(180deg,#fffdf8e8,#fffdf8 30%);padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:8px 0 0;border-top:1px solid #ead9df}.book-toolbar .book-help{max-width:calc(100vw - 145px)}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
@@ -334,8 +339,21 @@
   const saveRecordButton = $("saveRecord");
   if (saveRecordButton) {
     saveRecordButton.parentNode.insertBefore(recordFormActions, saveRecordButton);
-    recordFormActions.append(saveRecordButton, hideMessagesButton, cancelEditButton);
+    recordFormActions.append(saveRecordButton, cancelEditButton);
   }
+  // On narrow screens the story page can hide the writing page. Keep Hide in
+  // the always-visible page navigation there; on wider screens keep it by Save.
+  const hidePlacementQuery = window.matchMedia("(max-width:760px)");
+  function syncHideButtonPlacement() {
+    if (hidePlacementQuery.matches) {
+      if (hideMessagesButton.parentNode !== mobilePageNav) mobilePageNav.append(hideMessagesButton);
+    } else if (hideMessagesButton.parentNode !== recordFormActions) {
+      recordFormActions.insertBefore(hideMessagesButton, cancelEditButton);
+    }
+  }
+  syncHideButtonPlacement();
+  window.addEventListener("resize", syncHideButtonPlacement);
+  if (hidePlacementQuery.addEventListener) hidePlacementQuery.addEventListener("change", syncHideButtonPlacement);
   const settingsButton = el("button", { type: "button", className: "secondary", textContent: "Settings" });
   settingsButton.setAttribute("aria-label", "Open settings, backup and privacy");
   bookToolbar.append(bookHelp, settingsButton);
@@ -455,6 +473,8 @@
   bodyInput.required = false;
 
   let savedRange = null;
+  let activePlacement = null;
+  let placementPointer = null;
   function serializeEditor() {
     let value = "";
     function visit(node) {
@@ -463,6 +483,11 @@
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.classList?.contains("deletable-inline-photo")) {
+        const mediaId = node.dataset.photoId || "";
+        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += "[[photo:" + mediaId + "]]";
+        return;
+      }
       if (node.classList?.contains("placed-object")) {
         const x = Math.max(0, Math.min(1000, Number(node.dataset.x) || 0));
         const y = Math.max(0, Math.min(10_000, Number(node.dataset.y) || 0));
@@ -551,10 +576,29 @@
       object.dataset.emoji = value;
       object.append(el("span", { className: "placed-emoji", textContent: value }));
     }
+  function attachDeleteControl(object, label) {
+    const removeButton = el("button", { type: "button", className: "object-delete-handle", textContent: "×" });
+    removeButton.setAttribute("aria-label", "Remove this " + label);
+    removeButton.title = "Remove this " + label;
+    removeButton.addEventListener("pointerdown", event => event.stopPropagation());
+    removeButton.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (activePlacement === object) {
+        activePlacement = null;
+        placementPointer = null;
+      }
+      object.remove();
+      syncEditor();
+    });
+    object.append(removeButton);
+  }
+
     if (!readOnly) {
       const handle = el("span", { className: "object-resize-handle", textContent: "↘" });
       handle.setAttribute("aria-label", "Resize this sticker or emoji");
       object.append(handle);
+      attachDeleteControl(object, kind === "sticker" ? "sticker" : "emoji");
     }
     applyPlacementStyle(object);
     return object;
@@ -616,20 +660,36 @@
     if (emoji) insertNode(emoji);
   }
 
+  function createEditablePhoto(mediaId) {
+    if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
+    const wrapper = el("span", { className: "deletable-inline-photo" });
+    wrapper.dataset.photoId = mediaId;
+    wrapper.setAttribute("contenteditable", "false");
+    const image = el("img", { alt: "Private photo", className: "inline-photo" });
+    image.draggable = false;
+    wrapper.append(image);
+    attachDeleteControl(wrapper, "photo");
+    return { wrapper, image, mediaId };
+  }
+
+  function loadEditablePhoto(photo) {
+    document.dispatchEvent(new CustomEvent("tw:load-inline-photo", {
+      detail: { image: photo.image, mediaId: photo.mediaId }
+    }));
+  }
+
   function insertPhoto(mediaId) {
-    if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return;
-    const photo = el("img", { alt: "Private photo", className: "inline-photo" });
-    photo.dataset.photoId = mediaId;
-    photo.setAttribute("contenteditable", "false");
-    photo.draggable = false;
-    insertNode(photo);
-    document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId } }));
+    const photo = createEditablePhoto(mediaId);
+    if (!photo) return;
+    insertNode(photo.wrapper);
+    loadEditablePhoto(photo);
   }
 
   function loadEditorContent(value) {
     const raw = typeof value === "string" ? value : "";
     const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\]\]/gi;
     const fragment = document.createDocumentFragment();
+    const photosToLoad = [];
     let start = 0, match;
     while ((match = token.exec(raw))) {
       if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
@@ -649,17 +709,17 @@
           if (object) fragment.append(object);
         }
       } else if (match[3]) {
-        const photo = el("img", { alt: "Private photo", className: "inline-photo" });
-        photo.dataset.photoId = match[3];
-        photo.setAttribute("contenteditable", "false");
-        photo.draggable = false;
-        fragment.append(photo);
-        document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image: photo, mediaId: match[3] } }));
+        const photo = createEditablePhoto(match[3]);
+        if (photo) {
+          fragment.append(photo.wrapper);
+          photosToLoad.push(photo);
+        }
       }
       start = match.index + match[0].length;
     }
     if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
     editor.replaceChildren(fragment);
+    photosToLoad.forEach(loadEditablePhoto);
     bodyInput.value = raw;
     savedRange = null;
   }
@@ -678,9 +738,8 @@
     savedRange = null;
   });
 
-  let activePlacement = null;
-  let placementPointer = null;
   editor.addEventListener("pointerdown", event => {
+    if (event.target.closest?.(".object-delete-handle")) return;
     const object = event.target.closest?.(".placed-object:not(.saved-placement)");
     if (!object || !editor.contains(object) || event.button !== 0) return;
     event.preventDefault();
