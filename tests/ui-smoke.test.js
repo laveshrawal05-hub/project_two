@@ -181,7 +181,10 @@ test("Google is the only interactive sign-in method", () => {
   }
   assert.doesNotMatch(html, /signInWithEmailAndPassword|createUserWithEmailAndPassword|sendPasswordResetEmail/);
   assert.match(html, /id="recipientEmail"/);
-  assert.match(html, /recipient_email/);
+  const apiSource = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const workerSource = await readFile(new URL("../workers/api/worker.js", import.meta.url), "utf8");
+  assert.match(apiSource, /recipientEmail: normalizedRecipient/);
+  assert.match(workerSource, /recipient_email/);
 });
 
 test("fixed recovery passphrases exist only in tests and each participant can use a different one", async () => {
