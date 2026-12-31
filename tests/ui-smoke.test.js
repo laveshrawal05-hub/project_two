@@ -237,6 +237,17 @@ test("the signed-in space is a two-page diary with cursor-based inline stickers"
   }
 });
 
+test("an already-accepted invitation opens the existing diary without an extra click", () => {
+  const start = html.indexOf("async function showInviteAcceptance()");
+  const end = html.indexOf("function showNoPair()", start);
+  const flow = html.slice(start, end);
+  assert.match(flow, /if \(result\?\.alreadyMember === true\)[\s\S]*?pendingInvite = null/);
+  assert.match(flow, /sessionStorage\.removeItem\(["']tw_pending_invite["']\)/);
+  assert.match(flow, /notice\.classList\.add\("hidden"\)/);
+  assert.match(flow, /setStatus\("You are already a member\. Opening your private space…"\)/);
+  assert.match(flow, /return false;/);
+});
+
 test("a missing local key explains how to unlock the diary instead of looking like an empty chat", () => {
   const start = html.indexOf("async function renderRecords()");
   const end = html.indexOf("function clearPhotoObjectUrls()", start);
