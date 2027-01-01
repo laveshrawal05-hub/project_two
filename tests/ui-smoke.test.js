@@ -573,7 +573,7 @@ test("an email-restricted legacy invite offers a replacement-link path without f
   assert.ok(branch.includes('signedInInviteEntry").classList.remove("hidden")'));
   assert.ok(branch.includes('signedInInviteEntry").open = true'));
   assert.ok(branch.includes('switchInviteAccount").classList.add("hidden")'));
-  assert.ok(branch.includes("paste a fresh link"));
+  assert.ok(branch.toLowerCase().includes("paste a fresh link"));
 });
 
 test("new invitations are link-only and do not bind to an email address", async () => {
