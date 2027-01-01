@@ -132,7 +132,7 @@ test("lost invitation links have a safe cancel-and-recreate path", () => {
   assert.match(html, /id="lostInviteNotice"/);
   assert.match(html, /Cancel &amp; start over/);
   assert.match(html, /the service cannot reconstruct the one-time secret/i);
-  assert.match(html, /Add your person/);
+  assert.match(html, /Invite your person/);
 });
 
 
