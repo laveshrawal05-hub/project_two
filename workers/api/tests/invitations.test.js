@@ -366,7 +366,7 @@ test("invitation check rejects an account already paired in another space", asyn
     expires_at: Date.now() + 60_000,
     recipient_email_hash: null,
     key_envelope: JSON.stringify(keyEnvelope)
-  }, { pair_id: "another-space" });
+  }, { pair_id: "another-space", owner_uid: "other-uid", partner_uid: null });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { valid: false, reason: "already_paired" });
 });
