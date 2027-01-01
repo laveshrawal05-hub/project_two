@@ -206,6 +206,8 @@
     "@media(max-width:760px){.book-page .record-list{height:clamp(250px,calc(72vh - 190px),430px);min-height:250px}.book-page .record-card p{font-size:13px;line-height:1.5}.book-page .record-pager{margin-top:6px}.book-page-right .record-form-actions{position:sticky;bottom:0;z-index:6;background:linear-gradient(180deg,#fffdf8e8,#fffdf8 30%);padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:8px 0 0;border-top:1px solid #ead9df}.book-toolbar .book-help{max-width:calc(100vw - 145px)}}",
     /* One clear writing flow: write first, read previous memories below. */,
     ".book-spread{display:flex;flex-direction:column;gap:12px;padding:0;background:transparent;box-shadow:none;border-radius:0}",
+    ".book-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}",
+    ".book-toolbar #hideMessages{min-height:40px;padding:0 13px;border:0;border-radius:11px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:white;font-weight:700;box-shadow:0 4px 12px #d77d9b36}",
     ".book-spread:before{display:none}",
     ".book-page{height:auto;min-height:0;max-height:none;overflow:visible;padding:24px clamp(16px,3vw,28px) 30px}",
     ".book-page-right{order:0;border-radius:16px;box-shadow:0 9px 28px #65415318;padding-left:clamp(16px,3vw,28px)}",
@@ -425,14 +427,7 @@
   // the always-visible page navigation there; on wider screens keep it by Save.
   const hidePlacementQuery = window.matchMedia("(max-width:760px)");
   function syncHideButtonPlacement() {
-    const isPhotosTab = Boolean(tabs.querySelector("#photosTab")?.classList.contains("active"));
-    const destination = hidePlacementQuery.matches
-      ? mobilePageNav
-      : isPhotosTab ? bookToolbar : recordFormActions;
-    if (hideMessagesButton.parentNode !== destination) {
-      if (destination === recordFormActions) destination.insertBefore(hideMessagesButton, cancelEditButton);
-      else destination.append(hideMessagesButton);
-    }
+    if (hideMessagesButton.parentNode !== bookToolbar) bookToolbar.append(hideMessagesButton);
   }
   syncHideButtonPlacement();
   window.addEventListener("resize", syncHideButtonPlacement);
