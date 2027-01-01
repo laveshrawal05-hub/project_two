@@ -36,7 +36,7 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /Without a backup, clearing this browser's data or losing this device can permanently remove access/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
-  assert.match(html, /createPrivateSpaceInvite\([\s\S]*?recipientEmail,\s*recoveryPassphrase \|\| null/);
+  assert.match(html, /createPrivateSpaceInvite\(\s*currentUser,\s*globalThis\.location\.href,\s*recoveryPassphrase \|\| null/);
 });
 
 test("invitation URL fragment reads both independent one-time values", () => {
@@ -87,9 +87,9 @@ test("the page's imported API surface exists and is callable", () => {
 test("recipients see invitation context before Google sign-in", () => {
   assert.match(html, /id="authInviteNotice"/);
   assert.match(html, /Invitation detected/);
-  assert.match(html, /Sign in with the Google account the sender invited/);
+  assert.match(html, /Sign in with your Google account to join/);
   assert.match(html, /id="inviteSignedInEmail"/);
-  assert.match(html, /id="recipientEmail"/);
+  assert.doesNotMatch(html, /recipientEmail/);
   assert.match(html, /result\?\.reason === "wrong_recipient"/);
   assert.match(html, /signInWithPopup\(auth, provider\)/);
 });
@@ -461,12 +461,21 @@ test("invite screen offers quick share, WhatsApp and email actions", () => {
   assert.match(html, /https:\/\/wa\.me\/\?text=/);
   assert.match(html, /mailto:/);
   assert.match(html, /navigator\.share\(/);
-  assert.match(html, /Send this private link only to the intended person/i);
+  assert.match(html, /Send this private one-time link only to the person you want to invite/i);
 });
 
-test("connected space has a one-tap route to private messages", () => {
-  assert.match(html, /id="startPrivateChat"/);
-  assert.match(html, /setTab\("chat"\);[\s\S]*?recordBody.*?focus/);
+test("diary and chat controls stay inside the connected two-person space", () => {
+  assert.doesNotMatch(html, /id="startPrivateChat"/);
+  assert.doesNotMatch(html, /id="invitePersonShortcut"|id="viewPendingInviteShortcut"|id="openDiaryBookShortcut"/);
+  const noPair = html.slice(html.indexOf("function showNoPair()"), html.indexOf("async function showInviteAcceptance()"));
+  assert.match(noPair, /hideSpacePanels\(\);[\s\S]*?\$\("noPair"\)\.classList.remove\("hidden"\)/);
+  const pending = html.slice(html.indexOf("async function showPendingPair("), html.indexOf("async function showActivePair("));
+  assert.match(pending, /hideSpacePanels\(\);[\s\S]*?\$\("pendingPair"\)\.classList.remove\("hidden"\)/);
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  assert.match(active, /\$\("activePair"\)\.classList.remove\("hidden"\)/);
+  assert.match(active, /tw:privacy-lock-state/);
+  assert.match(html, /id="diaryTab"/);
+  assert.match(html, /id="chatTab"/);
 });
 
 
@@ -484,19 +493,6 @@ test("deletion status polling does not hide and re-show the action buttons", () 
   assert.match(html, /class="primary hidden" id="confirmDeleteSpace" type="button"/);
   const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
   assert.doesNotMatch(active, /await refreshPairDeletionState\(\)/);
-});
-
-test("signed-in users have direct shortcuts for inviting, pending invitations and the diary book", () => {
-  for (const id of ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"]) {
-    assert.match(html, new RegExp('id="' + id + '"'));
-  }
-  const noPair = html.slice(html.indexOf("function showNoPair()"), html.indexOf("async function showInviteAcceptance()"));
-  assert.match(noPair, /invitePersonShortcut.*classList\.remove\("hidden"\)/);
-  const pending = html.slice(html.indexOf("async function showPendingPair("), html.indexOf("async function showActivePair("));
-  assert.match(pending, /viewPendingInviteShortcut.*classList\.remove\("hidden"\)/);
-  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
-  assert.match(active, /openDiaryBookShortcut.*classList\.remove\("hidden"\)/);
-  assert.match(html, /tw:open-diary-book/);
 });
 
 test("the diary book reconciles login state even when the privacy event fires before its script loads", async () => {
