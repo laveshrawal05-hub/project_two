@@ -224,25 +224,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             </details>
           </div>
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
-            <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
+            <div class="space-topline"><strong>Our shared diary</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
                 <li><strong>Our diary:</strong> Save a titled memory. It is encrypted in your browser before it is sent.</li>
-                <li><strong>Private chat:</strong> Send a message to the other participant. The service stores ciphertext, not readable text.</li>
-                <li><strong>Photos:</strong> Choose an image; your browser resizes and encrypts it before upload.</li>
-                <li><strong>Hide your diary:</strong> Use the optional device PIN when you want to keep the screen private.</li>
+                                <li><strong>Photos:</strong> Choose an image; your browser resizes and encrypts it before upload.</li>
+                <li><strong>Keep it private:</strong> Use Hide when you want to lock the diary on this device.</li>
               </ol>
             </details>
             <div class="record-tabs">
               <button id="diaryTab" class="active" type="button">Our diary</button>
-              <button id="chatTab" type="button">Private chat</button>
+              <button id="chatTab" type="button" hidden aria-hidden="true" tabindex="-1">Private chat</button>
               <button id="photosTab" type="button">Photos</button>
             </div>
             <form id="recordForm">
-              <label id="titleField" class="field"><span>Memory title</span><input id="recordTitle" maxlength="200" placeholder="The day we..." required></label>
-              <label class="field"><span id="bodyLabel">Your memory</span><textarea id="recordBody" rows="4" maxlength="20000" placeholder="Write it down, before the little details fade..." required></textarea></label>
+              <label id="titleField" class="field"><span>Title (optional)</span><input id="recordTitle" maxlength="200" placeholder="A little title (optional)"></label>
+              <label class="field"><span id="bodyLabel">Your memory</span><textarea id="recordBody" rows="6" maxlength="20000" placeholder="Write a memory here…"></textarea></label>
               <button class="primary" id="saveRecord" type="submit">Save this memory ♡</button>
             </form>
             <div class="action-row">
@@ -344,6 +343,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const $ = id => document.getElementById(id);
+  function setText(id, value) {
+    const node = $(id);
+    if (node) node.textContent = value == null ? "" : String(value);
+    return node;
+  }
   document.querySelectorAll("[data-password-toggle]").forEach(button => {
     button.addEventListener("click", () => {
       const input = $(button.dataset.passwordToggle);
@@ -387,7 +391,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
     }[char]));
   }
-  function setStatus(message) { $("appStatus").textContent = message || ""; }
+  function setStatus(message) { setText("appStatus", message || ""); }
 
   // Keep an invitation fragment locally across Firebase redirect sign-in.
   // Prefer session storage, but never discard the original URL when browser storage is unavailable.
@@ -467,7 +471,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     privacyLocked = false;
     $("diary").classList.remove("show");
     $("auth").classList.remove("hidden");
-    $("userEmail").textContent = "";
+    setText("userEmail", "");
     $("userPhoto").removeAttribute("src");
     $("userPhoto").classList.add("hidden");
     // Shared phones: leave no password, passphrase or diary text behind after log out.
@@ -488,20 +492,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("photoGrid").innerHTML = "";
     const hasInvite = Boolean(pendingInvite || inviteCaptureError);
     $("authInviteNotice").classList.toggle("hidden", !hasInvite);
-    $("googleLoginLabel").textContent = pendingInvite ? "Sign in to accept invitation" : "Continue with Google";
+    setText("googleLoginLabel", pendingInvite ? "Sign in to accept invitation" : "Continue with Google");
     if (inviteCaptureError) {
-      $("authInviteMessage").textContent = "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.";
+      setText("authInviteMessage", "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.");
     } else if (pendingInvite) {
-      $("authInviteMessage").textContent = "Invitation detected. Sign in with your Google account to join.";
+      setText("authInviteMessage", "Invitation detected. Sign in with your Google account to join.");
     } else {
-      $("authInviteMessage").textContent = "Sign in with Google to continue.";
+      setText("authInviteMessage", "Sign in with Google to continue.");
     }
   }
   function updateProfile(user) {
     $("auth").classList.add("hidden");
     $("diary").classList.add("show");
-    $("hello").textContent = "Hello, " + (user.displayName || "friend");
-    $("userEmail").textContent = user.email || "Google account";
+    setText("hello", "Hello, " + (user.displayName || "friend"));
+    setText("userEmail", user.email || "Google account");
     if (user.photoURL) {
       $("userPhoto").src = user.photoURL;
       $("userPhoto").classList.remove("hidden");
@@ -545,14 +549,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("inviteLink").value = invite.url;
       $("lostInviteNotice").classList.add("hidden");
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
-      $("revokeInvite").textContent = "Cancel this invite";
+      setText("revokeInvite", "Cancel this invite");
       setStatus("Your invitation is ready to share. It is saved on this device until it expires.");
     } else {
       $("inviteLink").value = "";
       $("inviteLink").placeholder = "Link unavailable — cancel this invite and create a fresh one.";
       $("lostInviteNotice").classList.remove("hidden");
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = true);
-      $("revokeInvite").textContent = "Cancel & start over";
+      setText("revokeInvite", "Cancel & start over");
       setStatus("This unused invitation is still pending, but its one-time link is missing from this device. Cancel it and create a fresh invitation.");
     }
   }
@@ -565,14 +569,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("requestDeleteSpace").disabled = true;
       $("requestDeleteSpace").classList.remove("hidden");
       ["cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"].forEach(id => $(id).classList.add("hidden"));
-      $("deleteSpaceStatus").textContent = "Checking deletion status…";
+      setText("deleteSpaceStatus", "Checking deletion status…");
     }
     ownedPendingPairId = null;
     hideSpacePanels();
     $("activePair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
-    $("pairSummary").textContent = role + " Only the two members can access its encrypted records.";
+    setText("pairSummary", role + " Only the two members can access its encrypted records.");
     try {
       const localPin = await getPrivacyPinConfig(pair.pair_id);
       privacyPinConfigured = Boolean(localPin);
@@ -613,6 +617,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const cancelButton = $("cancelDeleteSpace");
     const declineButton = $("declineDeleteSpace");
     const confirmButton = $("confirmDeleteSpace");
+    const statusNode = $("deleteSpaceStatus");
+    if (!requestButton || !cancelButton || !declineButton || !confirmButton || !statusNode) {
+      deletionStatusInFlight = false;
+      deletionStatusPairId = null;
+      return;
+    }
     try {
       const deletion = await getPairDeletionRequest(currentUser, pairId);
       if (!currentUser || currentUser.uid !== userId || !activePair || activePair.pair_id !== pairId) return;
@@ -625,15 +635,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       requestButton.disabled = false;
       deletionStatusReadyForPair = pairId;
       if (!deletion) {
-        $("deleteSpaceStatus").textContent = "No deletion request is pending.";
+        setText("deleteSpaceStatus", "No deletion request is pending.");
       } else if (deletion.requester_uid === userId) {
-        $("deleteSpaceStatus").textContent = "Your request is waiting for the other participant to confirm.";
+        setText("deleteSpaceStatus", "Your request is waiting for the other participant to confirm.");
       } else {
-        $("deleteSpaceStatus").textContent = "The other participant requested deletion. Confirm only if you both agree.";
+        setText("deleteSpaceStatus", "The other participant requested deletion. Confirm only if you both agree.");
       }
     } catch (error) {
       if (currentUser?.uid === userId && activePair?.pair_id === pairId) {
-        $("deleteSpaceStatus").textContent = error.message || "Could not check deletion status. Your current action remains available.";
+        setText("deleteSpaceStatus", error.message || "Could not check deletion status. Your current action remains available.");
       }
     } finally {
       deletionStatusInFlight = false;
@@ -660,13 +670,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         await removePairSecret(pairId).catch(() => {});
         activePair = null;
         $("backupNotice").replaceChildren();
-        $("deleteSpaceStatus").textContent = "The shared space and its cloud records were deleted.";
+        setText("deleteSpaceStatus", "The shared space and its cloud records were deleted.");
         await refreshSpaces();
       } else {
         await refreshPairDeletionState();
       }
     } catch (error) {
-      $("deleteSpaceStatus").textContent = error.message || "Could not update deletion request.";
+      setText("deleteSpaceStatus", error.message || "Could not update deletion request.");
     } finally {
       button.disabled = false;
     }
@@ -713,7 +723,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       if (result?.valid === true) {
         $("signedInInviteEntry").classList.add("hidden");
         $("acceptInvitePanel").classList.remove("hidden");
-        $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
+        setText("inviteSignedInEmail", currentUser.email || "your Google account");
         setStatus("Invitation verified. Join to open your shared diary.");
         return true;
       }
@@ -733,23 +743,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
       notice.classList.remove("hidden");
       if (result?.reason === "same_account") {
-        $("inviteValidationTitle").textContent = "This is the sender's Google account";
-        $("inviteValidationMessage").textContent =
-          "Switch to the other person's Google account. The invitation will stay saved.";
+        setText("inviteValidationTitle", "This is the sender's Google account");
+        setText("inviteValidationMessage", "Switch to the other person's Google account. The invitation will stay saved.");
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("Use the recipient's Google account.");
       } else if (result?.reason === "wrong_recipient") {
-        $("inviteValidationTitle").textContent = "This invitation is for another Google account";
-        $("inviteValidationMessage").textContent =
-          "Sign out and use the Google account the sender entered. If that email was mistyped, ask them to cancel this invite and create a new one.";
+        setText("inviteValidationTitle", "This invitation is for another Google account");
+        setText("inviteValidationMessage", "Sign out and use the Google account the sender entered. If that email was mistyped, ask them to cancel this invite and create a new one.");
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("This invitation is linked to a different Google email.");
       } else {
-        $("inviteValidationTitle").textContent = "This invitation is unavailable";
-        $("inviteValidationMessage").textContent =
-          "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.";
+        setText("inviteValidationTitle", "This invitation is unavailable");
+        setText("inviteValidationMessage", "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.");
         $("signedInInviteEntry").classList.remove("hidden");
         $("signedInInviteEntry").open = true;
         pendingInvite = null;
@@ -760,9 +767,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       return true;
     } catch (error) {
       notice.classList.remove("hidden");
-      $("inviteValidationTitle").textContent = "We couldn't verify this invitation";
-      $("inviteValidationMessage").textContent =
-        error.message || "Check your connection and try again. The invitation has not been accepted.";
+      setText("inviteValidationTitle", "We couldn't verify this invitation");
+      setText("inviteValidationMessage", error.message || "Check your connection and try again. The invitation has not been accepted.");
       $("retryInviteCheck").classList.remove("hidden");
       $("signedInInviteEntry").classList.add("hidden");
       setStatus("Invitation not yet verified. No space has been joined.");
@@ -936,7 +942,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           document.dispatchEvent(new CustomEvent("tw:edit-record-content", {
             detail: { title: $("recordTitle").value, body: item.body || "" }
           }));
-          $("saveRecord").textContent = "Save changes ♡";
+          setText("saveRecord", "Save changes ♡");
           const cancel = document.getElementById("cancelEditRecord");
           if (cancel) cancel.hidden = false;
           setStatus("Editing your saved " + (activeTab === "diary" ? "memory" : "message") + ".");
@@ -998,7 +1004,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     editingRecordId = null;
     $("recordForm").reset();
     document.dispatchEvent(new Event("tw:clear-record-editor"));
-    $("saveRecord").textContent = activeTab === "diary" ? "Save this memory ♡" : "Send privately ♡";
+    setText("saveRecord", activeTab === "diary" ? "Save this memory ♡" : "Send privately ♡");
     const cancel = document.getElementById("cancelEditRecord");
     if (cancel) cancel.hidden = true;
   }
@@ -1061,13 +1067,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("photoGrid").querySelectorAll("[data-delete-photo]").forEach(button => {
         button.addEventListener("click", async () => {
           button.disabled = true;
-          $("photoStatus").textContent = "Deleting encrypted photo…";
+          setText("photoStatus", "Deleting encrypted photo…");
           try {
             await deletePrivateSpacePhoto(currentUser, activePair.pair_id, button.dataset.deletePhoto);
-            $("photoStatus").textContent = "Photo deleted.";
+            setText("photoStatus", "Photo deleted.");
             await renderPhotos();
           } catch (error) {
-            $("photoStatus").textContent = error.message || "Could not delete this photo.";
+            setText("photoStatus", error.message || "Could not delete this photo.");
             button.disabled = false;
           }
         });
@@ -1075,7 +1081,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     } catch (error) {
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       $("photoGrid").innerHTML = '<div class="empty">' + escapeHtml(error.message || "Could not decrypt these photos.") + '</div>';
-      $("photoStatus").textContent = "No plaintext fallback was used.";
+      setText("photoStatus", "No plaintext fallback was used.");
     }
   }
 
@@ -1199,6 +1205,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function setTab(tab) {
     if (privacyLocked) return;
+    if (tab === "chat") tab = "diary";
     cancelRecordEdit();
     pendingRestoreRecordPageIndex = null;
     activeTab = tab;
@@ -1209,12 +1216,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("records").classList.toggle("hidden", tab === "photos");
     $("photoPanel").classList.toggle("hidden", tab !== "photos");
     $("titleField").classList.toggle("hidden", tab !== "diary");
-    $("recordTitle").required = tab === "diary";
-    $("bodyLabel").textContent = tab === "diary" ? "Your memory" : "Your message";
+    $("recordTitle").required = false;
+    setText("bodyLabel", tab === "diary" ? "Your memory" : "Your message");
     $("recordBody").placeholder = tab === "diary"
       ? "Write it down, before the little details fade..."
       : "Write a private message...";
-    $("saveRecord").textContent = tab === "diary" ? "Save this memory ♡" : "Send privately ♡";
+    setText("saveRecord", tab === "diary" ? "Save this memory ♡" : "Send privately ♡");
     $("recordSearch").placeholder = tab === "diary" ? "Search memories…" : "Search private messages…";
     $("recordSearch").setAttribute("aria-label", tab === "diary" ? "Search memories" : "Search private messages");
     $("recordSearch").value = "";
@@ -1228,7 +1235,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("googleLogin").addEventListener("click", async () => {
     $("googleLogin").disabled = true;
-    $("authMessage").textContent = "Connecting to Google…";
+    setText("authMessage", "Connecting to Google…");
     try {
       await signInWithPopup(auth, provider);
       $("googleLogin").disabled = false;
@@ -1237,9 +1244,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         try { await signInWithRedirect(auth, provider); return; }
         catch (redirectError) { error = redirectError; }
       }
-      $("authMessage").textContent = error.code === "auth/unauthorized-domain"
+      setText("authMessage", error.code === "auth/unauthorized-domain"
         ? "This website domain is not authorized in Firebase Authentication."
-        : (error.message || "Google sign-in failed. Please try again.");
+        : (error.message || "Google sign-in failed. Please try again."));
       $("googleLogin").disabled = false;
     }
   });
@@ -1284,19 +1291,19 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const recoveryPassphrase = $("createRecoveryPassphrase").value;
     const confirmation = $("confirmCreateRecoveryPassphrase").value;
     if ((recoveryPassphrase || confirmation) && (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
-      $("createSpaceStatus").textContent = "Use at least 12 characters for an optional backup passphrase.";
+      setText("createSpaceStatus", "Use at least 12 characters for an optional backup passphrase.");
       $("createRecoveryPassphrase").focus();
       return;
     }
     if (recoveryPassphrase !== confirmation) {
-      $("createSpaceStatus").textContent = "The two backup passphrases do not match.";
+      setText("createSpaceStatus", "The two backup passphrases do not match.");
       $("confirmCreateRecoveryPassphrase").focus();
       return;
     }
     $("createSpace").disabled = true;
     inviteCreationInProgress = true;
     inviteCreationEpoch += 1;
-    $("createSpaceStatus").textContent = "Creating your private invite link…";
+    setText("createSpaceStatus", "Creating your private invite link…");
     try {
       const invite = await createPrivateSpaceInvite(
         currentUser, globalThis.location.href, recoveryPassphrase || null
@@ -1316,14 +1323,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
       lastKnownPendingPair = pair;
       await showPendingPair(pair);
-      $("inviteTargetMessage").textContent = "Your one-time private invitation link is ready. Share it only with the person you want to connect.";
+      setText("inviteTargetMessage", "Your one-time private invitation link is ready. Share it only with the person you want to connect.");
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
-      $("revokeInvite").textContent = "Cancel invite";
+      setText("revokeInvite", "Cancel invite");
       setStatus("Invite link created. Share it privately with one person.");
     } catch (error) {
-      $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
+      setText("createSpaceStatus", error.message || "Could not create the invitation.");
       setStatus("");
     } finally {
       inviteCreationInProgress = false;
@@ -1528,11 +1535,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
     if (!file || !passphrase) {
-      $("recoveryStatus").textContent = "Choose the encrypted recovery file and enter its passphrase.";
+      setText("recoveryStatus", "Choose the encrypted recovery file and enter its passphrase.");
       return;
     }
     $("restoreKey").disabled = true;
-    $("recoveryStatus").textContent = "Checking and restoring your encrypted key…";
+    setText("recoveryStatus", "Checking and restoring your encrypted key…");
     try {
       const backupText = await file.text();
       await restorePrivateSpaceKey(backupText, passphrase, activePair.pair_id);
@@ -1540,14 +1547,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("recoveryFile").value = "";
       privacyPinConfigured = false;
       privacyLocked = false;
-      $("recoveryStatus").textContent = "Private key restored. The old device PIN was reset; you can create a new one in Settings.";
+      setText("recoveryStatus", "Private key restored. The old device PIN was reset); you can create a new one in Settings.";
       if (wasPrivacyLocked) {
         document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
       }
       if (activeTab === "photos") await renderPhotos();
       else await renderRecords();
     } catch (error) {
-      $("recoveryStatus").textContent = error.message || "Could not restore this private key.";
+      setText("recoveryStatus", error.message || "Could not restore this private key.");
     } finally {
       $("restoreKey").disabled = false;
     }
@@ -1597,18 +1604,18 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !activePair) return;
     const file = $("photoFile").files?.[0];
     if (!file) {
-      $("photoStatus").textContent = "Choose a photo first.";
+      setText("photoStatus", "Choose a photo first.");
       return;
     }
     $("uploadPhoto").disabled = true;
-    $("photoStatus").textContent = "Resizing and encrypting this photo on your device…";
+    setText("photoStatus", "Resizing and encrypting this photo on your device…");
     try {
       await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file);
       $("photoFile").value = "";
-      $("photoStatus").textContent = "Encrypted photo saved to your shared space. ♡";
+      setText("photoStatus", "Encrypted photo saved to your shared space. ♡");
       await renderPhotos();
     } catch (error) {
-      $("photoStatus").textContent = error.message || "Could not save this photo.";
+      setText("photoStatus", error.message || "Could not save this photo.");
     } finally {
       $("uploadPhoto").disabled = false;
     }
@@ -1710,7 +1717,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   getRedirectResult(auth).catch(error => {
-    $("authMessage").textContent = error.message || "Google redirect sign-in could not be completed.";
+    setText("authMessage", error.message || "Google redirect sign-in could not be completed.");
     $("googleLogin").disabled = false;
   });
   // Keep diary/chat feeling current without polling in background tabs.
