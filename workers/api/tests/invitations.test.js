@@ -306,6 +306,8 @@ test("an owner can revoke an unused pending invitation", async () => {
       return {
         bind(...values) {
           return {
+            sql,
+            values,
             first: async () => {
               assert.match(sql, /FROM pairs/);
               assert.deepEqual(values, [pairId, "sender-uid"]);
