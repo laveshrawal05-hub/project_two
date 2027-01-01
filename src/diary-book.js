@@ -522,7 +522,7 @@
 
   function startWritingPrompt(prompt) {
     document.dispatchEvent(new CustomEvent("tw:writing-prompt", {
-      detail: { text: prompt + "\n\n" }
+      detail: { text: prompt }
     }));
   }
 
@@ -817,27 +817,14 @@
   }
 
   document.addEventListener("tw:writing-prompt", event => {
-    const text = typeof event.detail?.text === "string" ? event.detail.text : "";
+    const text = typeof event.detail?.text === "string" ? event.detail.text.trim() : "";
     if (!text) return;
-    editor.focus({ preventScroll: true });
-    const selection = window.getSelection();
-    const range = savedRange && editor.contains(savedRange.commonAncestorContainer)
-      ? savedRange.cloneRange()
-      : null;
-    const textNode = document.createTextNode(text);
-    if (range) {
-      range.deleteContents();
-      range.insertNode(textNode);
-    } else {
-      editor.append(textNode);
-    }
-    const nextRange = document.createRange();
-    nextRange.setStartAfter(textNode);
-    nextRange.collapse(true);
-    selection?.removeAllRanges();
-    selection?.addRange(nextRange);
-    savedRange = nextRange.cloneRange();
-    syncEditor();
+    // A selected inspiration is the diary entry title; the user writes the response below.
+    const titleInput = $("recordTitle");
+    if (!titleInput) return;
+    titleInput.value = text;
+    titleInput.focus({ preventScroll: true });
+    titleInput.setSelectionRange(text.length, text.length);
   });
 
   function placementAtCaret() {
