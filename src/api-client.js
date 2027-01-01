@@ -148,8 +148,8 @@ export async function listPrivateSpaceProfiles(user, pairId) {
 }
 
 export async function savePrivateSpaceProfile(user, pairId, displayName) {
-  const normalized = String(displayName || "").trim().replace(/\\s+/g, " ");
-  if (!normalized || normalized.length > 40 || /[\\u0000-\\u001f\\u007f]/.test(normalized)) {
+  const normalized = String(displayName || "").trim().replace(/\s+/g, " ");
+  if (!normalized || normalized.length > 40 || /[\u0000-\u001f\u007f]/.test(normalized)) {
     throw new Error("Choose a display name between 1 and 40 characters.");
   }
   const records = await listPrivateSpaceRecords(user, pairId);
