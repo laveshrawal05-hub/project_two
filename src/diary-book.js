@@ -187,7 +187,26 @@
     ".book-page .record-card-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}",
     ".book-page .record-card-actions button{width:30px;height:30px;min-width:30px;min-height:30px;font-size:17px;cursor:pointer}",
     ".book-page .record-card-actions button:hover,.book-page #refreshRecords:hover,.record-pager button:not(:disabled):hover{background:#fcebf1;border-color:#d9a9bc}",
-    ".book-page .record-card p{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:#574252;font:13px/1.5 Kalam,cursive}",
+    ".book-page .record-card p{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 2px;padding-left:10px;border-left:2px solid #edc3d1;color:#574252;font:13px/1.6 Kalam,cursive}",
+    ".book-page .record-card{transition:background .18s ease,border-color .18s ease}",
+    ".book-page .record-card:hover{background:#fffaf66b}",
+    ".book-page .record-author-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px}",
+    ".book-page .record-author-avatar{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border:1px solid #efcfda;border-radius:50%;background:linear-gradient(145deg,#f8dce5,#fff6f8);color:#98536f;font:700 9px/1 Georgia,serif;box-shadow:0 2px 5px #8c496015}",
+    ".book-page .record-author-meta{display:inline-flex;align-items:baseline;gap:4px;min-width:0}",
+    ".book-page .record-author-prefix{color:#aa8b98;font:10px Georgia,serif}",
+    ".book-page .record-author-name{color:#894966;font:700 11px Georgia,serif;overflow-wrap:anywhere}",
+    ".book-page .record-date{margin-left:auto;max-width:100%;padding:4px 7px;border:1px solid #f1dce4;border-radius:999px;background:#fff3f6;color:#a37989;font:9px Georgia,serif;white-space:nowrap}",
+    ".book-page .record-card-actions button:focus-visible,.writing-prompt-chip:focus-visible{outline:2px solid #cc7b9a;outline-offset:2px}",
+    ".writing-prompt-block{display:grid;gap:7px;margin:0 0 12px}",
+    ".writing-prompt-label{color:#9f8290;font:12px Georgia,serif}",
+    ".writing-prompt-options{display:flex;flex-wrap:wrap;gap:6px}",
+    ".writing-prompt-chip{border:1px solid #ecd4dd;border-radius:999px;padding:7px 10px;background:#fff8fa;color:#995775;font:11px Kalam,cursive;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}",
+    ".writing-prompt-chip:hover{background:#fcebf1;border-color:#d9a9bc;transform:translateY(-1px)}",
+    ".pin-setup-guide{margin:12px 0;padding:14px;border:1px solid #efd4de;border-radius:14px;background:linear-gradient(135deg,#fff4f7,#fffdf9);color:#765d6b;font-size:12px;line-height:1.65}",
+    ".pin-setup-guide>strong{display:block;margin-bottom:7px;color:#864761;font:19px Kalam,cursive}",
+    ".pin-setup-steps{display:grid;gap:6px;margin:8px 0;padding-left:20px}",
+    ".pin-setup-guide p{margin:8px 0 0;color:#927989;font-size:11px;line-height:1.6}",
+    ".privacy-pin-form .primary{width:100%}",
     ".book-page .record-card.empty-record.current-page{display:flex;align-items:center;justify-content:center;text-align:center;color:#a18490;font:16px/1.7 Kalam,cursive}",
     ".record-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:7px auto 0}",
     ".record-pager[hidden]{display:none!important}",
@@ -371,8 +390,24 @@
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
   const rightTitle = el("h3", { className: "page-title", textContent: "Write in our diary" });
   const rightSubtitle = el("p", { className: "page-subtitle", textContent: "Write a memory. Your person can read it too." });
-  const pageNote = el("p", { className: "page-write-note", textContent: "Just write below and tap Save. It will appear in your shared diary." });
-  right.append(rightTitle, rightSubtitle, pageNote, form);
+  const pageNote = el("p", { className: "page-write-note", textContent: "Tap a starter or write your own. Save whenever it feels right. ♡" });
+  const promptBlock = el("div", { className: "writing-prompt-block" });
+  promptBlock.append(el("span", { className: "writing-prompt-label", textContent: "A little inspiration? Tap to begin." }));
+  const promptOptions = el("div", { className: "writing-prompt-options" });
+  [
+    { label: "A tiny happy moment", text: "A tiny thing that made me smile today was " },
+    { label: "A memory to keep", text: "One moment I want us to remember is " },
+    { label: "A note for you", text: "Something I want you to know is " }
+  ].forEach(prompt => {
+    const button = el("button", { type: "button", className: "writing-prompt-chip", textContent: prompt.label });
+    button.setAttribute("aria-label", "Start writing: " + prompt.label);
+    button.addEventListener("click", () => {
+      document.dispatchEvent(new CustomEvent("tw:writing-prompt", { detail: { text: prompt.text } }));
+    });
+    promptOptions.append(button);
+  });
+  promptBlock.append(promptOptions);
+  right.append(rightTitle, rightSubtitle, pageNote, promptBlock, form);
   if (photoPanel) right.append(photoPanel);
   right.append(el("div", { className: "page-number", textContent: "02" }));
 
@@ -466,8 +501,20 @@
   const privacyPanel = el("section", { className: "privacy-panel", "aria-label": "Hide diary with a device PIN" });
   privacyPanel.append(
     el("h4", { textContent: "A little privacy lock 🔒" }),
-    el("p", { textContent: "Hide all diary memories, letters and photos behind a PIN on this device. Choose 6 digits if possible; 4–6 digits are accepted. This PIN is separate from your recovery passphrase and is never shared with your partner or the service." })
+    el("p", { textContent: "Keep your shared diary, letters and photos tucked away behind a private PIN on this device." })
   );
+  const pinGuide = el("div", { className: "pin-setup-guide hidden" });
+  pinGuide.append(el("strong", { textContent: "Before we open your memories ♡" }));
+  const pinGuideSteps = el("ol", { className: "pin-setup-steps" });
+  [
+    "Choose a 6-digit PIN that is hard to guess.",
+    "Enter the same PIN again to confirm it.",
+    "Your diary opens after setup. Tap Hide diary 🔒 before handing over your phone; it also locks when you switch apps or after 2 minutes without activity."
+  ].forEach(step => pinGuideSteps.append(el("li", { textContent: step })));
+  pinGuide.append(pinGuideSteps,
+    el("p", { textContent: "This PIN belongs to this browser only; your partner sets one on their own device. On a new device, restore your encrypted key backup first. The PIN is a quick privacy screen, not a replacement for your phone’s own screen lock." })
+  );
+  privacyPanel.append(pinGuide);
   const pinSetupForm = el("form", { className: "privacy-pin-form" });
   const setupPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "new-password", placeholder: "4–6 digits", required: true });
   const confirmPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "new-password", placeholder: "Repeat PIN", required: true });
@@ -475,7 +522,7 @@
   setupField.append(el("span", { textContent: "Create PIN" }), setupPin);
   const confirmField = el("label", { className: "field" });
   confirmField.append(el("span", { textContent: "Confirm PIN" }), confirmPin);
-  const savePinButton = el("button", { type: "submit", className: "secondary", textContent: "Save privacy PIN" });
+  const savePinButton = el("button", { type: "submit", className: "primary", textContent: "Save privacy PIN" });
   pinSetupForm.append(setupField, confirmField, savePinButton);
   const removePinForm = el("form", { className: "privacy-pin-form" });
   const currentPin = el("input", { type: "password", inputMode: "numeric", pattern: "[0-9]{4,6}", minLength: 4, maxLength: 6, autocomplete: "current-password", placeholder: "Current PIN", required: true });
@@ -619,6 +666,30 @@
   function syncEditor() {
     bodyInput.value = serializeEditor();
   }
+
+  document.addEventListener("tw:writing-prompt", event => {
+    const text = typeof event.detail?.text === "string" ? event.detail.text : "";
+    if (!text) return;
+    editor.focus({ preventScroll: true });
+    const selection = window.getSelection();
+    const range = savedRange && editor.contains(savedRange.commonAncestorContainer)
+      ? savedRange.cloneRange()
+      : null;
+    const textNode = document.createTextNode(text);
+    if (range) {
+      range.deleteContents();
+      range.insertNode(textNode);
+    } else {
+      editor.append(textNode);
+    }
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(textNode);
+    nextRange.collapse(true);
+    selection?.removeAllRanges();
+    selection?.addRange(nextRange);
+    savedRange = nextRange.cloneRange();
+    syncEditor();
+  });
 
   function placementAtCaret() {
     const bounds = editor.getBoundingClientRect();
@@ -1058,7 +1129,12 @@
     bookScreen.classList.add("hidden");
     lockScreen.classList.add("hidden");
     settingsScreen.classList.remove("hidden");
-    pinStatus.textContent = "Create a device PIN below before hiding your messages.";
+    pinGuide.classList.remove("hidden");
+    pinSetupForm.classList.remove("hidden");
+    removePinForm.classList.add("hidden");
+    savePinButton.textContent = "Set PIN & open diary ♡";
+    backButton.hidden = true;
+    pinStatus.textContent = "Set your device PIN first. Your private memories will stay hidden until setup is complete.";
   });
   document.addEventListener("tw:privacy-lock-show", () => {
     pair.dataset.privacyLocked = "true";
@@ -1088,6 +1164,10 @@
       heading.classList.remove("hidden");
       settingsScreen.classList.add("hidden");
       bookScreen.classList.remove("hidden");
+      pinGuide.classList.add("hidden");
+      removePinForm.classList.remove("hidden");
+      savePinButton.textContent = "Save privacy PIN";
+      backButton.hidden = false;
     }
   });
   document.addEventListener("tw:privacy-unlock-result", event => {
@@ -1120,6 +1200,10 @@
       document.dispatchEvent(new Event("tw:privacy-lock-show"));
       return;
     }
+    if (pair.dataset.privacyLocked === "pin-required") {
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
+      return;
+    }
     // Do not reveal the book until the local privacy state has been checked.
     if (pair.dataset.privacyLocked !== "false") return;
     lockScreen.classList.add("hidden");
@@ -1149,6 +1233,8 @@
       document.dispatchEvent(new Event("tw:privacy-lock-show"));
     } else if (pair.dataset.privacyLocked === "false") {
       showDiaryBook();
+    } else if (pair.dataset.privacyLocked === "pin-required") {
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
     } else {
       heading.classList.add("hidden");
       bookScreen.classList.add("hidden");

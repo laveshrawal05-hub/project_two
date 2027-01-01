@@ -51,8 +51,11 @@ test("both members can see and edit their encrypted shared display names", () =>
 
 
 test("shared diary cards identify the author and flag same-browser pairings", async () => {
-  assert.ok(html.includes('class="record-author"'));
-  assert.ok(html.includes("By ' + escapeHtml(authorName)"));
+  assert.ok(html.includes('class="record-author-line"'));
+  assert.ok(html.includes('class="record-author-meta"'));
+  assert.ok(html.includes('class="record-author-name"'));
+  assert.ok(html.includes('record-author-prefix">By</span>'));
+  assert.ok(html.includes('class="record-date"'));
   assert.ok(html.includes("displayNamesByUid.get(item.authorUid)"));
   assert.ok(html.includes("pair.same_browser"));
   assert.ok(html.includes("both accounts first joined from this same browser profile"));
@@ -341,7 +344,7 @@ test("a forgotten device PIN can be reset only through the participant's encrypt
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(html, /tw:privacy-recovery-request/);
   assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
-  assert.match(html, /The old device PIN was reset/);
+  assert.match(html, /Set a new device PIN below to open your diary/);
   assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
 });
 
@@ -528,7 +531,7 @@ test("the diary book reconciles login state even when the privacy event fires be
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
   assert.match(active, /dataPrivacyLocked|dataset\.privacyLocked = "pending"/);
-  assert.match(active, /dataset\.privacyLocked = String\(privacyLocked\)/);
+  assert.match(active, /dataset\.privacyLocked = privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(book, /pair\.dataset\.privacyLocked === "true"/);
   assert.match(book, /pair\.dataset\.privacyLocked === "false"/);
   assert.match(book, /document\.addEventListener\("tw:open-diary-book", showDiaryBook\)/);
@@ -558,7 +561,7 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
   assert.match(book, /bookToolbar\.append\(hideMessagesButton\)/);
   assert.match(book, /\.book-toolbar #hideMessages/);
   assert.match(book, /Your person can read it too/);
-  assert.match(book, /Just write below and tap Save/);
+  assert.match(book, /Tap a starter or write your own/);
   assert.match(html, /Save to our diary ♡/);
 });
 
@@ -588,4 +591,41 @@ test("invite creation errors stay visible instead of clearing the main status", 
   const flowEnd = html.indexOf("function selectInvitationLink()", flowStart);
   const flow = html.slice(flowStart, flowEnd);
   assert.ok(flow.includes('setStatus("Invite link was not created: " + message)'));
+});
+
+
+test("first use requires a local privacy PIN before diary records can open", async () => {
+  const start = html.indexOf("async function showActivePair(pair)");
+  const end = html.indexOf("async function refreshPairDeletionState()", start);
+  const flow = html.slice(start, end);
+  assert.match(flow, /privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
+  assert.match(flow, /if \(!privacyPinConfigured\)[\s\S]*?tw:privacy-pin-required[\s\S]*?return;/);
+  assert.match(html, /detail: \{ action: "set", ok: true, message: "Your device PIN is ready/);
+  assert.match(html, /tw:privacy-lock-state", \{ detail: \{ locked: false \} \}\)/);
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /Before we open your memories/);
+  assert.match(book, /Set PIN & open diary/);
+  assert.match(book, /pair\.dataset\.privacyLocked === "pin-required"/);
+});
+
+test("private diary auto-locks when hidden and after two minutes without activity", () => {
+  assert.match(html, /const PRIVACY_IDLE_LOCK_MS = 120_000/);
+  assert.match(html, /function resetPrivacyIdleLock\(\)/);
+  assert.match(html, /window\.addEventListener\("pagehide"/);
+  const visibility = html.slice(html.indexOf('document.addEventListener("visibilitychange"'), html.indexOf("onAuthStateChanged(auth"));
+  assert.match(visibility, /document\.visibilityState !== "visible"/);
+  assert.match(visibility, /lockPrivateSpace\(\)/);
+  assert.match(html, /\["pointerdown", "keydown", "touchstart", "scroll"\]/);
+});
+
+test("diary entries show a spaced author badge and the writing page has tappable prompts", async () => {
+  assert.match(html, /record-author-avatar/);
+  assert.match(html, /record-author-meta/);
+  assert.match(html, /record-author-name/);
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /record-author-line/);
+  assert.match(book, /writing-prompt-block/);
+  assert.match(book, /A tiny happy moment/);
+  assert.match(book, /tw:writing-prompt/);
+  assert.match(book, /nextRange\.setStartAfter\(textNode\)/);
 });

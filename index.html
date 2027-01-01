@@ -414,6 +414,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
   let privacyLocked = false;
+  let privacyIdleLockTimer = null;
+  const PRIVACY_IDLE_LOCK_MS = 120_000;
   let pairProfileRefreshInFlight = false;
 
   function escapeHtml(value) {
@@ -493,6 +495,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     ["noPair", "acceptInvitePanel", "pendingPair", "activePair"].forEach(id => $(id).classList.add("hidden"));
   }
   function showSignedOut() {
+    clearPrivacyIdleLock();
     currentUser = null;
     activePair = null;
     lastKnownPendingPair = null;
@@ -547,6 +550,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function showPendingPair(pair) {
+    clearPrivacyIdleLock();
     lastKnownPendingPair = pair;
     setPreferredPairId(pair.pair_id);
     $("activePair").removeAttribute("data-privacy-locked");
@@ -636,6 +640,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function showActivePair(pair) {
+    clearPrivacyIdleLock();
     lastKnownPendingPair = null;
     setPreferredPairId(pair.pair_id);
     $("signedInInviteEntry").classList.remove("hidden");
@@ -660,7 +665,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const localPin = await getPrivacyPinConfig(pair.pair_id);
       privacyPinConfigured = Boolean(localPin);
       privacyLocked = privacyPinConfigured;
-      if (privacyLocked) {
+      if (!privacyPinConfigured) {
+        cachedRecords = null;
+        cachedRecordsPairId = null;
+      } else if (privacyLocked) {
         cachedRecords = null;
         cachedRecordsPairId = null;
       }
@@ -670,16 +678,22 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       privacyLocked = true;
       setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
     }
-    $("activePair").dataset.privacyLocked = String(privacyLocked);
+    $("activePair").dataset.privacyLocked = privacyPinConfigured ? String(privacyLocked) : "pin-required";
     // Do not hold the diary-book transition on the independent deletion-status API.
     refreshPairDeletionState();
+    if (!privacyPinConfigured) {
+      clearRenderedPrivateMedia();
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
+      setStatus("One quick safety step: set a device PIN before opening your memories.");
+      return;
+    }
     if (privacyLocked) {
       clearRenderedPrivateMedia();
       document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: true } }));
-      if (!privacyPinConfigured) setStatus("Your diary is hidden.");
       return;
     }
     document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
+    resetPrivacyIdleLock();
     if (activeTab === "photos") await refreshPairProfiles();
     else await renderRecords();
   }
@@ -806,6 +820,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   function showNoPair() {
+    clearPrivacyIdleLock();
     lastKnownPendingPair = null;
     $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
@@ -1054,6 +1069,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
         const authorName = displayNamesByUid.get(item.authorUid) ||
           (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
+        const authorInitials = authorName.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+          .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase() || "♡";
         const pages = paginateRecordBody(item.body || "");
         return pages.map((pageBody, pageIndex) => {
           const actions = pageIndex === 0 && item.authorUid === currentUser.uid
@@ -1066,7 +1083,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           const pageDate = pageIndex === 0 ? date : "Continued on the next page";
           return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
             '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
-            '</strong><small class="record-author">By ' + escapeHtml(authorName) + ' · ' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
+            '</strong><div class="record-author-line"><span class="record-author-avatar" aria-hidden="true">' + escapeHtml(authorInitials) +
+            '</span><span class="record-author-meta"><span class="record-author-prefix">By</span><span class="record-author-name">' + escapeHtml(authorName) +
+            '</span></span><time class="record-date">' + escapeHtml(pageDate) + '</time></div></div>' + actions + '</div>' +
             '<p>' + escapeHtml(pageBody) + '</p></article>';
         });
       });
@@ -1245,8 +1264,26 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     document.querySelectorAll("#diary input[type=password]").forEach(input => { input.value = ""; });
   }
 
+  function clearPrivacyIdleLock() {
+    if (privacyIdleLockTimer !== null) {
+      clearTimeout(privacyIdleLockTimer);
+      privacyIdleLockTimer = null;
+    }
+  }
+
+  function resetPrivacyIdleLock() {
+    clearPrivacyIdleLock();
+    if (!currentUser || !activePair || !privacyPinConfigured || privacyLocked ||
+        document.visibilityState !== "visible") return;
+    privacyIdleLockTimer = setTimeout(() => {
+      privacyIdleLockTimer = null;
+      if (document.visibilityState === "visible") lockPrivateSpace();
+    }, PRIVACY_IDLE_LOCK_MS);
+  }
+
   function lockPrivateSpace() {
-    if (!activePair || !privacyPinConfigured) return;
+    if (!activePair || !privacyPinConfigured || privacyLocked) return;
+    clearPrivacyIdleLock();
     privacyLocked = true;
     cachedRecords = null;
     cachedRecordsPairId = null;
@@ -1254,6 +1291,16 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     document.dispatchEvent(new Event("tw:privacy-lock-show"));
     setStatus("Your diary, letters and photos are hidden on this device.");
   }
+
+  // Any meaningful interaction restarts the two-minute idle timer.
+  ["pointerdown", "keydown", "touchstart", "scroll"].forEach(type => {
+    document.addEventListener(type, resetPrivacyIdleLock, { passive: true });
+  });
+
+  window.addEventListener("pagehide", () => {
+    clearPrivacyIdleLock();
+    if (currentUser && activePair && privacyPinConfigured && !privacyLocked) lockPrivateSpace();
+  });
 
   document.addEventListener("tw:privacy-recovery-request", () => {
     if (!currentUser || !activePair || !privacyLocked) return;
@@ -1290,10 +1337,16 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     try {
       await setPrivacyPin(activePair.pair_id, pin);
       privacyPinConfigured = true;
+      privacyLocked = false;
+      $("activePair").dataset.privacyLocked = "false";
       document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "set", ok: true, message: "Privacy PIN saved on this device. Your memories are now hidden." }
+        detail: { action: "set", ok: true, message: "Your device PIN is ready. Your diary is opening now." }
       }));
-      lockPrivateSpace();
+      document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
+      setStatus("Your privacy PIN is ready. Tap Hide diary 🔒 whenever you want to tuck your memories away.");
+      resetPrivacyIdleLock();
+      if (activeTab === "photos") await renderPhotos();
+      else await renderRecords();
     } catch (error) {
       document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
         detail: { action: "set", ok: false, message: error.message || "Could not save the local privacy PIN." }
@@ -1314,6 +1367,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       privacyLocked = false;
       document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
       setStatus("Welcome back to your little universe. ♡");
+      resetPrivacyIdleLock();
       if (activeTab === "photos") await renderPhotos();
       else await renderRecords();
     } catch (error) {
@@ -1336,11 +1390,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await clearPrivacyPin(activePair.pair_id);
       privacyPinConfigured = false;
       privacyLocked = false;
+      clearPrivacyIdleLock();
+      $("activePair").dataset.privacyLocked = "pin-required";
+      clearRenderedPrivateMedia();
       document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "remove", ok: true, message: "The device privacy PIN has been removed." }
+        detail: { action: "remove", ok: true, message: "The PIN was removed. Set a new device PIN to reopen your diary." }
       }));
-      if (activeTab === "photos") await renderPhotos();
-      else await renderRecords();
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
+      setStatus("Set a new device PIN before opening your memories.");
     } catch (error) {
       document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
         detail: { action: "remove", ok: false, message: error.message || "Could not remove the local privacy PIN." }
@@ -1737,12 +1794,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("recoveryFile").value = "";
       privacyPinConfigured = false;
       privacyLocked = false;
-      setText("recoveryStatus", "Private key restored. The old device PIN was reset; you can create a new one in Settings.");
-      if (wasPrivacyLocked) {
-        document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
-      }
-      if (activeTab === "photos") await renderPhotos();
-      else await renderRecords();
+      clearPrivacyIdleLock();
+      $("activePair").dataset.privacyLocked = "pin-required";
+      clearRenderedPrivateMedia();
+      setText("recoveryStatus", "Private key restored. Set a new device PIN below to open your diary.");
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
     } catch (error) {
       setText("recoveryStatus", error.message || "Could not restore this private key.");
     } finally {
@@ -1951,7 +2007,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 15_000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !currentUser) return;
+    if (document.visibilityState !== "visible") {
+      clearPrivacyIdleLock();
+      if (currentUser && activePair && privacyPinConfigured && !privacyLocked) lockPrivateSpace();
+      return;
+    }
+    if (!currentUser) return;
+    resetPrivacyIdleLock();
     if (activePair) {
       if (activeTab !== "photos") renderRecords();
       else refreshPairProfiles();
