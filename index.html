@@ -1750,7 +1750,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setText("pairProfileStatus", "Saving your shared name…");
     try {
       await savePrivateSpaceProfile(currentUser, activePair.pair_id, name);
+      input.value = name;
       input.dataset.editing = "false";
+      setText("yourDisplayName", name);
       cachedRecords = null;
       cachedRecordsPairId = null;
       await refreshPairProfiles();
