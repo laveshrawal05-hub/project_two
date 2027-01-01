@@ -624,6 +624,34 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
   assert.ok(html.includes('src/diary-book.js?v=writing-title-1'));
 });
 
+test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
+  assert.match(html, /src\/social-ui\.css\?v=1/);
+  assert.match(html, /src\/social-ui\.js\?v=1/);
+  assert.ok(html.includes('id="diaryTab"'));
+  assert.ok(html.includes('id="photosTab"'));
+  assert.ok(html.includes('id="pairIdentityPanel"'));
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  assert.ok(html.indexOf('src="src/diary-book.js') < html.indexOf('src="src/social-ui.js'));
+  assert.match(ui, /tw:open-diary-book/);
+  assert.match(ui, /Show memory pages/);
+  assert.match(ui, /Show writing page/);
+  assert.match(ui, /tw:open-settings/);
+  assert.match(ui, /tw_lang=hi/);
+  assert.match(ui, /Need an idea\?/);
+  assert.match(ui, /Edit names/);
+  assert.match(book, /mobile-page-nav/);
+});
+
+test("social mobile styles provide a safe-area bottom bar and keep diary writing lines in the editor", async () => {
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.writing-prompt-block:not\(\.open\)\{display:none\}/);
+  assert.match(css, /repeating-linear-gradient\(#fffafd 0 31px,#f5d9e8 31px 32px\)/);
+  assert.match(css, /\.mobile-page-nav\{display:none!important\}/);
+});
+
 test("signed-in dashboard card avoids notebook binding stripes and keeps a clean background", () => {
   assert.equal(html.includes("body{background:#fdf6f3 radial-gradient"), false);
   assert.equal(html.includes(".card{position:relative;overflow:visible;background:repeating-linear-gradient"), false);
