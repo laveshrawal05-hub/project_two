@@ -691,3 +691,39 @@ test("the app supports per-space nicknames without changing the Google account p
   assert.ok(profiles.includes('setText("hello", "Hello, " + (own?.displayName || "friend"));'));
   assert.ok(html.includes('setText("hello", "Your little universe");'));
 });
+
+
+test("additional-space setup can be cancelled before creating an invitation", () => {
+  assert.ok(html.includes('id="additionalSpaceSetup"'));
+  assert.ok(html.includes('id="confirmCreateAdditionalSpace"'));
+  assert.ok(html.includes('id="cancelCreateAdditionalSpace"'));
+  const clickStart = html.indexOf('$("createAdditionalSpace").addEventListener("click"');
+  const clickEnd = html.indexOf('$("confirmCreateAdditionalSpace").addEventListener', clickStart);
+  const openHandler = html.slice(clickStart, clickEnd);
+  assert.ok(openHandler.includes('additionalSpaceSetup').toString());
+  assert.ok(!openHandler.includes('createInvitationFromScreen'));
+  assert.ok(html.includes('Nothing was created. Your current diary is unchanged.'));
+});
+
+test("an additional invitation keeps the current diary open and can return to it", () => {
+  assert.ok(html.includes('id="returnToCurrentSpace"'));
+  assert.ok(html.includes('keepCurrentSpace: true'));
+  assert.ok(html.includes('showPendingPair(pair, { keepActiveSpace: Boolean(returnToPairId) })'));
+  const start = html.indexOf('async function showPendingPair(pair, options = {})');
+  const end = html.indexOf('async function refreshPairProfiles', start);
+  const pending = html.slice(start, end);
+  assert.ok(pending.includes('const keepActiveSpace = options.keepActiveSpace === true && Boolean(activePair)'));
+  assert.ok(pending.includes('$("returnToCurrentSpace").classList.remove("hidden")'));
+  assert.ok(pending.includes('if (!keepActiveSpace)'));
+  assert.ok(html.includes('Back in your current diary.'));
+});
+
+test("nickname editor remains outside the diary container replaced by the diary-book script", () => {
+  const panel = html.indexOf('id="pairIdentityPanel"');
+  const active = html.indexOf('id="activePair"');
+  assert.ok(panel !== -1 && active !== -1 && panel < active);
+  const activePanel = html.slice(active, html.indexOf('id="pendingPair"', active));
+  assert.ok(!activePanel.includes('id="pairDisplayName"'));
+  assert.ok(html.includes('id="savePairDisplayName"'));
+  assert.ok(html.includes('Unlock this private space first, then save your nickname.'));
+});
