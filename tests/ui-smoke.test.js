@@ -356,7 +356,7 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /recordSearch\.addEventListener\("input"/);
   assert.match(html, /data-edit-record/);
   assert.match(html, /data-delete-record/);
-  assert.match(html, /updatePrivateSpaceRecord\(currentUser, activePair\.pair_id/);
+  assert.match(html, /updatePrivateSpaceRecord\(currentUser, pairId/);
   assert.match(html, /renderRecords\(true\)/);
   assert.match(book, /Previous memory page/);
   assert.match(book, /Next memory page/);
