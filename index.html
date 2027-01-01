@@ -242,7 +242,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <form id="recordForm">
               <label id="titleField" class="field"><span>Title (optional)</span><input id="recordTitle" maxlength="200" placeholder="A little title (optional)"></label>
               <label class="field"><span id="bodyLabel">Your memory</span><textarea id="recordBody" rows="6" maxlength="20000" placeholder="Write a memory here…"></textarea></label>
-              <button class="primary" id="saveRecord" type="submit">Save this memory ♡</button>
+              <button class="primary" id="saveRecord" type="submit">Save to our diary ♡</button>
             </form>
             <div class="action-row">
               <button class="secondary" id="refreshRecords" type="button">Refresh memories</button>
@@ -1004,7 +1004,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     editingRecordId = null;
     $("recordForm").reset();
     document.dispatchEvent(new Event("tw:clear-record-editor"));
-    setText("saveRecord", activeTab === "diary" ? "Save this memory ♡" : "Send privately ♡");
+    setText("saveRecord", activeTab === "diary" ? "Save to our diary ♡" : "Send privately ♡");
     const cancel = document.getElementById("cancelEditRecord");
     if (cancel) cancel.hidden = true;
   }
@@ -1547,7 +1547,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("recoveryFile").value = "";
       privacyPinConfigured = false;
       privacyLocked = false;
-      setText("recoveryStatus", "Private key restored. The old device PIN was reset); you can create a new one in Settings.";
+      setText("recoveryStatus", "Private key restored. The old device PIN was reset; you can create a new one in Settings.");
       if (wasPrivacyLocked) {
         document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", { detail: { ok: true } }));
       }
