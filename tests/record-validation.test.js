@@ -4,6 +4,7 @@ import { validatePrivatePayload } from "../src/record-validation.js";
 
 test("accepts diary and chat payloads with only their allowed fields", () => {
   assert.equal(validatePrivatePayload("diary", { title: "First memory", body: "A private note" }), true);
+  assert.equal(validatePrivatePayload("diary", { title: "", body: "A message without a title" }), true);
   assert.equal(validatePrivatePayload("chat", { body: "Hello" }), true);
   assert.equal(validatePrivatePayload("profile", { displayName: "Ashu" }), true);
 });
@@ -18,7 +19,7 @@ test("rejects plaintext metadata injection and unexpected fields", () => {
 });
 
 test("rejects empty, oversized, malformed and unsupported payloads", () => {
-  assert.throws(() => validatePrivatePayload("diary", { title: " ", body: "Text" }));
+  assert.throws(() => validatePrivatePayload("diary", { title: "", body: " " }));
   assert.throws(() => validatePrivatePayload("chat", { body: "x".repeat(20_001) }));
   assert.throws(() => validatePrivatePayload("chat", ["not", "an", "object"]));
   assert.throws(() => validatePrivatePayload("photo", { body: "not supported yet" }));
