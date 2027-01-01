@@ -567,7 +567,11 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
 
 test("an active diary can create another independent two-person space", () => {
   assert.match(html, /id="createAdditionalSpace"/);
-  assert.match(html, /createInvitationFromScreen\("createAdditionalSpace", "createAdditionalSpaceStatus", false\)/);
+  assert.match(html, /id="additionalSpaceSetup"/);
+  assert.match(html, /id="confirmCreateAdditionalSpace"/);
+  assert.match(html, /id="cancelCreateAdditionalSpace"/);
+  assert.match(html, /keepCurrentSpace: true/);
+  assert.match(html, /id="returnToCurrentSpace"/);
   assert.match(html, /Each space is still strictly for two people/);
   assert.doesNotMatch(html, /id="startPrivateChat"/);
   assert.doesNotMatch(html, /Start a group diary/);
@@ -683,7 +687,7 @@ test("a deleted shared space is hidden and cleaned on the remaining member's dev
 
 test("the app supports per-space nicknames without changing the Google account profile", () => {
   assert.ok(html.includes("Your name in this private space"));
-  assert.ok(html.includes("Your nickname or any name you like"));
+  assert.ok(html.includes("Type the name your partner should call you"));
   assert.ok(html.includes("your Google account name stays unchanged"));
   const start = html.indexOf("async function refreshPairProfiles");
   const end = html.indexOf("async function showActivePair", start);
