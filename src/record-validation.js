@@ -20,7 +20,10 @@ export function validatePrivatePayload(type, payload) {
     if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
       throw new Error(`Invalid private field: ${key}`);
     }
-    if (!value.trim()) throw new Error(`Private field ${key} cannot be empty.`);
+    // Diary titles are explicitly optional in the UI; the body remains required.
+    if (!(type === "diary" && key === "title") && !value.trim()) {
+      throw new Error(`Private field ${key} cannot be empty.`);
+    }
   }
   if (type === "profile" && (payload.displayName.length > 40 || !payload.displayName.trim())) {
     throw new Error("Choose a display name between 1 and 40 characters.");
