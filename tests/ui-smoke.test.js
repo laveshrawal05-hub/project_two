@@ -464,16 +464,16 @@ test("clearing search restores the reading page that was active before the searc
   assert.match(html, /pendingRecordsRenderUseCache/);
 });
 
-test("the sticker shelf includes licensed animated Noto GIFs and attribution", async () => {
+test("the sticker shelf includes animated Noto GIFs with plain-text attribution", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const ANIMATED_ITEMS = \[/);
   assert.match(book, /fonts\.gstatic\.com\/s\/e\/notoemoji\/latest\/1f970\/512\.gif/);
   assert.match(book, /Animated emoji GIFs · Noto/);
-  assert.match(book, /Animated Noto Emoji by Google/);
-  assert.match(book, /CC BY 4\.0/);
+  assert.match(book, /Animated Noto Emoji by Google · CC BY 4\.0/);
+  assert.doesNotMatch(book, /googlefonts\.github\.io\/noto-emoji-animation/);
   assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
   assert.match(book, /function createStickerImage\(name, className = "", alt = ""\)/);
-});
+});;
 
 test("temporary pairing refresh failures preserve the current invitation screen", () => {
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
