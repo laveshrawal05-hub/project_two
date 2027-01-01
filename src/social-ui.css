@@ -5,7 +5,6 @@ header{position:sticky;top:0;z-index:20;gap:10px;padding:10px 0;background:#fff5
 .brand{margin-right:auto;font-weight:700}
 .brand::before{content:"";display:inline-block;width:16px;height:16px;border-radius:50%;background:#f472a8;box-shadow:10px 0 #a78bfacc;margin-right:18px}
 .top-note,#googleLogin+.line{display:none}
-#auth>.line{display:none!important}
 .primary{background:var(--grad);border-radius:99px;min-height:52px;font-size:16px}
 .secondary,#googleLogin{border-radius:99px;min-height:46px}
 input,textarea{font-size:16px!important}
