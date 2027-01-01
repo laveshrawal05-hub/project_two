@@ -119,7 +119,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         <p class="sub">Two of us, one little diary.</p>
         <div id="authInviteNotice" class="guide-note hidden" role="status" aria-live="polite">
           <strong>You've received a private invitation ♡</strong>
-          <p id="authInviteMessage">Sign in with the Google account the sender invited.</p>
+          <p id="authInviteMessage">Sign in with your Google account to join.</p>
         </div>
         <button class="google" id="googleLogin" type="button">
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
@@ -146,11 +146,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <span class="profile-label">SIGNED IN AS</span>
             <span id="userEmail"></span>
           </div>
-        </div>
-        <div class="welcome-shortcuts" aria-label="Diary shortcuts">
-          <button class="secondary hidden" id="invitePersonShortcut" type="button">Invite your person ♡</button>
-          <button class="secondary hidden" id="viewPendingInviteShortcut" type="button">View invitation link ♡</button>
-          <button class="secondary hidden" id="openDiaryBookShortcut" type="button">Open diary book ♡</button>
         </div>
         <h2 id="hello">Your little universe</h2>
         <p class="sub">A private space for the moments that matter.</p>
@@ -185,16 +180,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <button class="primary" id="acceptInvite" type="button">Join our diary ♡</button>
           </div>
           <div id="noPair" class="space-panel hidden">
-            <h3 class="guide-heading">Add your person ♡</h3>
-            <p>Enter the Google email address they use. Only that verified account will be able to accept this invitation.</p>
-            <label class="field" for="recipientEmail"><span>Their Google email</span><input id="recipientEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="name@gmail.com" required></label>
+            <h3 class="guide-heading">Invite your person ♡</h3>
+            <p>Create a private one-time link and share it with the person you want to connect. Your diary and private messages will open after they accept.</p>
             <details class="fold">
               <summary>Optional: protect a backup for a new device</summary>
               <p class="field-hint">Skip this to get started quickly. Without a backup, clearing browser data or losing this device can permanently remove access to the diary.</p>
               <div class="field"><label for="createRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
               <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             </details>
-            <button class="primary" id="createSpace" type="button">Create private diary &amp; invite ♡</button>
+            <button class="primary" id="createSpace" type="button">Create private invite link ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
           <div id="pendingPair" class="space-panel hidden"><img class="stk" src="assets/stickers/waiting.svg" alt="">
@@ -202,16 +196,16 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
             <ol class="guide-steps">
               <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
-              <li><strong>They open the link and sign in with their own Google account.</strong> They make their own phrase and download their own key file.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They can optionally create and download their own encrypted recovery backup.</li>
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
-            <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The invite expires after 24 hours and can be used by one other Google account.</div>
+            <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The link expires after 24 hours and can be used once. Anyone you share it with can join using their own Google account. Share it privately with exactly one person.</div>
             <div id="lostInviteNotice" class="guide-note hidden" role="status">
               <strong>This invitation link is no longer saved on this device.</strong>
               <p>For security, the service cannot reconstruct the one-time secret. Select “Cancel &amp; start over” below, then create a fresh invitation. Your old unused link will stop working.</p>
             </div>
             <label class="field"><span>One-time invitation link</span><textarea id="inviteLink" class="link-input" rows="3" readonly spellcheck="false" autocomplete="off" aria-label="Private invitation link"></textarea></label>
-            <p class="invite-target" id="inviteTargetMessage">Send this private link only to the intended person. They must sign in with the Google account entered above.</p>
+            <p class="invite-target" id="inviteTargetMessage">Send this private one-time link only to the person you want to invite. They can join with their own Google account.</p>
             <div class="action-row invite-actions">
               <button class="secondary" id="shareInvite" type="button">Share invite…</button>
               <button class="secondary" id="whatsappInvite" type="button">WhatsApp</button>
@@ -231,7 +225,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Your shared space</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
-            <div class="action-row"><button class="secondary" id="startPrivateChat" type="button">Write a private message ♡</button></div>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -378,7 +371,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let inviteCreationEpoch = 0;
   let spacesRefreshInFlight = false;
   let lastKnownPendingPair = null;
-  let inviteRecipientEmail = "";
   let deletionStatusInFlight = false;
   let deletionStatusPairId = null;
   let deletionStatusReadyForPair = null;
@@ -469,8 +461,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     currentUser = null;
     activePair = null;
     lastKnownPendingPair = null;
-    inviteRecipientEmail = "";
-    ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
     $("activePair").removeAttribute("data-privacy-locked");
     privacyPinConfigured = false;
     privacyLocked = false;
@@ -501,7 +491,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (inviteCaptureError) {
       $("authInviteMessage").textContent = "This invitation link could not be read. Ask the sender to cancel it and create a fresh invitation.";
     } else if (pendingInvite) {
-      $("authInviteMessage").textContent = "Invitation detected. Sign in with the Google account the sender invited.";
+      $("authInviteMessage").textContent = "Invitation detected. Sign in with your Google account to join.";
     } else {
       $("authInviteMessage").textContent = "Sign in with Google to continue.";
     }
@@ -522,8 +512,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showPendingPair(pair) {
     lastKnownPendingPair = pair;
-    ["invitePersonShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
-    $("viewPendingInviteShortcut").classList.remove("hidden");
     $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
     privacyPinConfigured = false;
@@ -570,8 +558,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showActivePair(pair) {
     lastKnownPendingPair = null;
-    inviteRecipientEmail = "";
-    ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
     activePair = pair;
     $("activePair").dataset.privacyLocked = "pending";
     if (deletionStatusReadyForPair !== pair.pair_id) {
@@ -601,7 +587,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
     }
     $("activePair").dataset.privacyLocked = String(privacyLocked);
-    $("openDiaryBookShortcut").classList.remove("hidden");
     // Do not hold the diary-book transition on the independent deletion-status API.
     refreshPairDeletionState();
     if (privacyLocked) {
@@ -688,9 +673,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function showNoPair() {
     lastKnownPendingPair = null;
-    inviteRecipientEmail = "";
-    ["viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
-    $("invitePersonShortcut").classList.remove("hidden");
     $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
     privacyPinConfigured = false;
@@ -728,7 +710,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
 
       if (result?.valid === true) {
-        ["invitePersonShortcut", "viewPendingInviteShortcut", "openDiaryBookShortcut"].forEach(id => $(id).classList.add("hidden"));
         $("signedInInviteEntry").classList.add("hidden");
         $("acceptInvitePanel").classList.remove("hidden");
         $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
@@ -1298,14 +1279,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("createSpace").addEventListener("click", async () => {
     if (!currentUser) return;
-    const recipientEmail = $("recipientEmail").value.trim().toLowerCase();
     const recoveryPassphrase = $("createRecoveryPassphrase").value;
     const confirmation = $("confirmCreateRecoveryPassphrase").value;
-    if (!recipientEmail) {
-      $("createSpaceStatus").textContent = "Enter the other person's Google email address.";
-      $("recipientEmail").focus();
-      return;
-    }
     if ((recoveryPassphrase || confirmation) && (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
       $("createSpaceStatus").textContent = "Use at least 12 characters for an optional backup passphrase.";
       $("createRecoveryPassphrase").focus();
@@ -1319,11 +1294,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("createSpace").disabled = true;
     inviteCreationInProgress = true;
     inviteCreationEpoch += 1;
-    inviteRecipientEmail = recipientEmail;
-    $("createSpaceStatus").textContent = "Creating your private diary…";
+    $("createSpaceStatus").textContent = "Creating your private invite link…";
     try {
       const invite = await createPrivateSpaceInvite(
-        currentUser, globalThis.location.href, recipientEmail, recoveryPassphrase || null
+        currentUser, globalThis.location.href, recoveryPassphrase || null
       );
       $("createRecoveryPassphrase").value = "";
       $("confirmCreateRecoveryPassphrase").value = "";
@@ -1340,13 +1314,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
       lastKnownPendingPair = pair;
       await showPendingPair(pair);
-      $("inviteTargetMessage").textContent = "Invitation created for " + recipientEmail +
-        ". Share this private link only with that Google account.";
+      $("inviteTargetMessage").textContent = "Your one-time private invitation link is ready. Share it only with the person you want to connect.";
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
       $("revokeInvite").textContent = "Cancel invite";
-      setStatus("Invite created for " + recipientEmail + ". Share the link only with that person.");
+      setStatus("Invite link created. Share it privately with one person.");
     } catch (error) {
       $("createSpaceStatus").textContent = error.message || "Could not create the invitation.";
       setStatus("");
@@ -1493,10 +1466,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setStatus("The invitation link is not available. Cancel this invite and create a fresh one.");
       return;
     }
-    const email = inviteRecipientEmail || $("recipientEmail").value.trim();
-    const message = "I've invited you to our private Two Worlds space. Open this link and sign in with " +
-      (email ? email + " (the invited Google account)" : "the Google account the sender selected") +
-      " to join.\n\n" + value;
+    const message = "I've invited you to our private Two Worlds space. Open this one-time link and sign in with your Google account to join. It expires after 24 hours and can be used once.\n\n" + value;
     const shareUrl = "https://wa.me/?text=" + encodeURIComponent(message);
     window.open(shareUrl, "_blank", "noopener,noreferrer");
     setStatus("WhatsApp opened in a new tab when available. Choose the intended contact and send the invitation.");
@@ -1508,13 +1478,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setStatus("The invitation link is not available. Cancel this invite and create a fresh one.");
       return;
     }
-    const email = inviteRecipientEmail || $("recipientEmail").value.trim();
     const subject = "Your private Two Worlds invitation";
-    const body = "I've invited you to our private Two Worlds space. Open this link and sign in with " +
-      (email ? email + " (the invited Google account)" : "the Google account the sender selected") +
-      " to join.\n\n" + value;
-    const to = email ? encodeURIComponent(email) : "";
-    window.location.href = "mailto:" + to + "?subject=" + encodeURIComponent(subject) +
+    const body = "I've invited you to our private Two Worlds space. Open this one-time link and sign in with your Google account to join. It expires after 24 hours and can be used once.\n\n" + value;
+    window.location.href = "mailto:?subject=" + encodeURIComponent(subject) +
       "&body=" + encodeURIComponent(body);
   });
 
@@ -1538,7 +1504,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("inviteLink").value = "";
       ownedPendingPairId = null;
       lastKnownPendingPair = null;
-      inviteRecipientEmail = "";
       setStatus("Invitation cancelled. You can now create a fresh private space.");
       await refreshSpaces();
     } catch (error) {
@@ -1550,18 +1515,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
   $("refreshDeleteState").addEventListener("click", refreshPairDeletionState);
-  $("invitePersonShortcut").addEventListener("click", () => {
-    $("noPair").classList.remove("hidden");
-    $("noPair").scrollIntoView({ behavior: "smooth", block: "center" });
-    $("recipientEmail").focus({ preventScroll: true });
-  });
-  $("viewPendingInviteShortcut").addEventListener("click", () => {
-    $("pendingPair").scrollIntoView({ behavior: "smooth", block: "center" });
-    $("inviteLink").focus({ preventScroll: true });
-  });
-  $("openDiaryBookShortcut").addEventListener("click", () => {
-    document.dispatchEvent(new Event("tw:open-diary-book"));
-  });
   $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
   $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));
   $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
@@ -1700,10 +1653,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("diaryTab").addEventListener("click", () => setTab("diary"));
   $("chatTab").addEventListener("click", () => setTab("chat"));
   $("photosTab").addEventListener("click", () => setTab("photos"));
-  $("startPrivateChat").addEventListener("click", () => {
-    setTab("chat");
-    $("recordBody").focus({ preventScroll: true });
-  });
 
   $("recordForm").addEventListener("submit", async event => {
     event.preventDefault();

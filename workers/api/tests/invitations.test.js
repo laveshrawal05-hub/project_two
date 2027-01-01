@@ -137,7 +137,7 @@ async function checkAs(uid, row) {
   }
 }
 
-test("new invitations bind the intended Google email using only its hash", async () => {
+test("new invitations are link-only and do not store a recipient email", async () => {
   const statements = [];
   const DB = {
     prepare(sql) {
@@ -159,26 +159,20 @@ test("new invitations bind the intended Google email using only its hash", async
       ];
     }
   };
-  const recipientEmail = "recipient@example.com";
   const result = await runAs("sender-uid",
     "https://project-two-api.twoworlds.workers.dev/v1/invitations",
-    {
-      pairId,
-      inviteId,
-      inviteProofHash: inviteProof,
-      keyEnvelope,
-      recipientEmail
-    },
+    { pairId, inviteId, inviteProofHash: inviteProof, keyEnvelope },
     DB
   );
   assert.equal(result.status, 201);
   const insert = statements[2];
-  assert.match(insert.sql, /recipient_email_hash/);
-  assert.equal(insert.values.includes(recipientEmail), false);
-  assert.equal(insert.values[7], await recipientHash(inviteId, recipientEmail));
+  assert.match(insert.sql, /invite_proof_hash/);
+  assert.doesNotMatch(insert.sql, /recipient_email_hash/);
+  assert.equal(insert.values.length, 9);
+  assert.equal(insert.values.includes("recipient@example.com"), false);
 });
 
-test("redemption checks the verified recipient email hash before activating a pair", async () => {
+test("redemption allows link-only invitations and preserves legacy email binding", async () => {
   const statements = [];
   const DB = {
     prepare(sql) {
@@ -212,7 +206,7 @@ test("redemption checks the verified recipient email hash before activating a pa
   );
   assert.equal(result.status, 200);
   assert.equal(result.body.pairId, pairId);
-  assert.match(statements[1].sql, /recipient_email_hash = \?/);
+  assert.match(statements[1].sql, /recipient_email_hash IS NULL OR recipient_email_hash = \?/);
   assert.equal(statements[1].values[6], await recipientHash(inviteId, "recipient@example.com"));
 });
 
@@ -253,6 +247,21 @@ test("invitation check offers the existing space to an account that already join
   });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { valid: false, alreadyMember: true });
+});
+
+test("invitation check allows any different Google account for a link-only invitation", async () => {
+  const result = await checkAs("other-uid", {
+    pair_id: pairId,
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000,
+    recipient_email_hash: null,
+    key_envelope: JSON.stringify(keyEnvelope)
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { valid: true, pairId, keyEnvelope });
 });
 
 test("invitation check rejects a different verified Google email", async () => {
