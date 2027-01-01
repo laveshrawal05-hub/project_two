@@ -442,7 +442,7 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
-  assert.match(book, /function createEditablePhoto\(mediaId\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId, width\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
   assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
   assert.match(book, /aria-label", "Inserted private photo"/);
@@ -751,4 +751,37 @@ test("nickname editor remains outside the diary container replaced by the diary-
   assert.ok(!activePanel.includes('id="pairDisplayName"'));
   assert.ok(html.includes('id="savePairDisplayName"'));
   assert.ok(html.includes('Unlock this private space first, then save your nickname.'));
+});
+
+
+test("inline emoji, GIF uploads, and photo resizing keep their source media", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+
+  assert.match(book, /function insertEmoji\\(face\\)[\\s\\S]*?insertNode\\(document\\.createTextNode\\(face\\)\\)/);
+  assert.match(book, /\\.object-resize-handle[^"]*width:28px;height:28px/);
+  assert.match(book, /function sizePhoto\\(node, image, width\\)/);
+  assert.match(book, /const allowedWidths = \\[150, 220, 300\\]/);
+  assert.match(book, /sizePhoto\\(wrapper, image, next\\)/);
+  assert.ok(book.includes('node.dataset.width ? "@0,0," + node.dataset.width : ""'));
+  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
+  assert.ok(book.includes("sizePhoto(image, image, match[6])"));
+
+  const gifBranch = media.indexOf('file.type.toLowerCase() === "image/gif"');
+  const bitmapBranch = media.indexOf("createImageBitmap(file)");
+  assert.ok(gifBranch >= 0 && bitmapBranch > gifBranch, "GIFs should bypass canvas re-encoding");
+  assert.match(media, /Choose a GIF under 1 MB/);
+  assert.ok(media.includes("return new Uint8Array(await file.arrayBuffer())"));
+  assert.ok(api.includes('type: gif ? "image/gif" : "image/jpeg"'));
+});
+
+test("phone reading pages remain visible below the writing page", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /@media\\(max-width:760px\\)\\{\\.book-page\\{display:block;min-height:0;height:auto;overflow:visible\\}/);
+  assert.match(book, /\\.mobile-page-nav\\{display:none!important\\}/);
+});
+
+test("deleting a shared note asks for confirmation first", async () => {
+  assert.match(html, /if \\(!window\\.confirm\\("Delete this note for both of you\\? This cannot be undone\\."\\)\\) return;/);
 });
