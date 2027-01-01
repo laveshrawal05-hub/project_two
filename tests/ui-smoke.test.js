@@ -335,7 +335,7 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /function syncHideButtonPlacement\(\)/);
 });
 
-test("reading pages fill by rendered message height and keep mobile Hide beside Save", async () => {
+test("reading pages fill by rendered message height in the writing-first layout", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const availableHeight = records\.clientHeight/);
   assert.match(book, /records\.classList\.add\("measuring-cards"\)/);
@@ -348,8 +348,8 @@ test("reading pages fill by rendered message height and keep mobile Hide beside 
   assert.match(book, /textContent: "Take a look inside"/);
   assert.match(book, /justify-content:flex-end;gap:10px/);
   assert.match(book, /textContent = "Hide diary 🔒"/);
-  assert.match(book, /min-width:94px;min-height:48px/);
-  assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
+  assert.match(book, /\.book-spread\{display:flex;flex-direction:column/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
   assert.match(book, /function syncHideButtonPlacement\(\)/);
   assert.match(book, /body\.open-book #hello[^{]*\{[^}]*margin:0 0 4px clamp\(16px,2\.5vw,28px\)/);
@@ -396,15 +396,14 @@ test("emoji-only insertion leaves a usable caret for writing immediately afterwa
   assert.match(book, /replace\(\/\\u200B\/g, ""\)/);
 });
 
-test("Hide stays reachable on mobile and remains beside Save on wider layouts", async () => {
+test("Hide stays reachable in the fixed toolbar on every screen size", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /function syncHideButtonPlacement\(\)/);
-  assert.match(book, /hideMessagesButton\.parentNode !== destination/);
-  assert.match(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
-  assert.match(book, /destination\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
-  assert.match(book, /mobile-page-nav #hideMessages\{/);
-  assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
-  assert.match(book, /isPhotosTab \? bookToolbar : recordFormActions/);
+  assert.match(book, /hideMessagesButton\.parentNode !== bookToolbar/);
+  assert.match(book, /bookToolbar\.append\(hideMessagesButton\)/);
+  assert.doesNotMatch(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
+  assert.match(book, /\.mobile-page-nav\{display:none!important\}/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
   assert.match(book, /"aria-label": "Diary pages"/);
 });
 
