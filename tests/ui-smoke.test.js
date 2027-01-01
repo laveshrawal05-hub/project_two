@@ -620,6 +620,10 @@ test("private diary auto-locks when hidden and after two minutes without activit
   assert.match(html, /\["pointerdown", "keydown", "touchstart", "scroll"\]/);
 });
 
+test("diary script cache key refreshes the writing-title prompt handler", () => {
+  assert.ok(html.includes('src/diary-book.js?v=writing-title-1'));
+});
+
 test("signed-in dashboard card avoids notebook binding stripes and keeps a clean background", () => {
   assert.equal(html.includes("body{background:#fdf6f3 radial-gradient"), false);
   assert.equal(html.includes(".card{position:relative;overflow:visible;background:repeating-linear-gradient"), false);
