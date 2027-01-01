@@ -51,8 +51,11 @@ test("both members can see and edit their encrypted shared display names", () =>
 
 
 test("shared diary cards identify the author and flag same-browser pairings", async () => {
-  assert.ok(html.includes('class="record-author"'));
-  assert.ok(html.includes("By ' + escapeHtml(authorName)"));
+  assert.ok(html.includes('class="record-author-line"'));
+  assert.ok(html.includes('class="record-author-meta"'));
+  assert.ok(html.includes('class="record-author-name"'));
+  assert.ok(html.includes("'<span class=\"record-author-prefix\">By</span>"));
+  assert.ok(html.includes("'<time class=\"record-date\">"));
   assert.ok(html.includes("displayNamesByUid.get(item.authorUid)"));
   assert.ok(html.includes("pair.same_browser"));
   assert.ok(html.includes("both accounts first joined from this same browser profile"));
@@ -341,7 +344,7 @@ test("a forgotten device PIN can be reset only through the participant's encrypt
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(html, /tw:privacy-recovery-request/);
   assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
-  assert.match(html, /The old device PIN was reset/);
+  assert.match(html, /Set a new device PIN below to open your diary/);
   assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
 });
 
@@ -528,7 +531,7 @@ test("the diary book reconciles login state even when the privacy event fires be
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
   assert.match(active, /dataPrivacyLocked|dataset\.privacyLocked = "pending"/);
-  assert.match(active, /dataset\.privacyLocked = String\(privacyLocked\)/);
+  assert.match(active, /dataset\.privacyLocked = privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(book, /pair\.dataset\.privacyLocked === "true"/);
   assert.match(book, /pair\.dataset\.privacyLocked === "false"/);
   assert.match(book, /document\.addEventListener\("tw:open-diary-book", showDiaryBook\)/);
