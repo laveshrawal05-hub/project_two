@@ -140,6 +140,7 @@ test("refreshing a pending space trusts persistent invite storage, not the curre
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
   assert.match(refresh, /await showPendingPair\(pending\)/);
   assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
+  assert.match(html, /They can optionally create and download their own encrypted recovery backup/);
 });
 
 test("invitation entry verifies account eligibility before presenting the join action", () => {
