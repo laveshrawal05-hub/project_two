@@ -39,6 +39,16 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /createPrivateSpaceInvite\(\s*currentUser,\s*globalThis\.location\.href,\s*recoveryPassphrase \|\| null/);
 });
 
+
+test("both members can see and edit their encrypted shared display names", () => {
+  for (const id of ["yourDisplayName", "partnerDisplayName", "pairDisplayName", "savePairDisplayName", "pairProfileStatus"]) {
+    assert.match(html, new RegExp('\\\\bid="' + id + '"'));
+  }
+  assert.match(html, /How should your partner see you\\?/);
+  assert.match(html, /savePrivateSpaceProfile\\(currentUser, activePair\\.pair_id, name\\)/);
+  assert.match(html, /refreshPairProfiles\\(items\\)/);
+});
+
 test("invitation URL fragment reads both independent one-time values", () => {
   const inviteId = "A".repeat(43);
   const inviteToken = "B".repeat(43);
@@ -77,7 +87,8 @@ test("the page's imported API surface exists and is callable", () => {
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
     "requestPairDeletion", "cancelPairDeletion", "declinePairDeletion",
-    "confirmPairDeletion", "restorePrivateSpaceKey", "updatePrivateSpaceRecord"
+    "confirmPairDeletion", "restorePrivateSpaceKey", "updatePrivateSpaceRecord",
+    "savePrivateSpaceProfile"
   ]) {
     assert.equal(typeof api[name], "function", name + " must be exported");
   }
