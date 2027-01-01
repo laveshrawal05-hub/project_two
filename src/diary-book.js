@@ -185,7 +185,7 @@
     ".book-page .record-card strong{display:block;font:18px/1.2 Kalam,cursive;color:#6d4055;overflow-wrap:anywhere}",
     ".book-page .record-card small{display:block;margin-top:3px;color:#a58c98;font:9px Georgia,serif}",
     ".book-page .record-card-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}",
-    ".book-page .record-card-actions button{width:30px;height:30px;min-width:30px;min-height:30px;font-size:17px;cursor:pointer}",
+    ".book-page .record-card-actions button{width:30px;height:30px;min-width:30px;min-height:30px;font-size:16px;cursor:pointer}",
     ".book-page .record-card-actions button:hover,.book-page #refreshRecords:hover,.record-pager button:not(:disabled):hover{background:#fcebf1;border-color:#d9a9bc}",
     ".book-page .record-card p{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 2px;padding-left:10px;border-left:2px solid #edc3d1;color:#574252;font:13px/1.6 Kalam,cursive}",
     ".book-page .record-card{transition:background .18s ease,border-color .18s ease}",
