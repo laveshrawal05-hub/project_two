@@ -44,7 +44,7 @@ test("both members can see and edit their encrypted shared display names", () =>
   for (const id of ["yourDisplayName", "partnerDisplayName", "pairDisplayName", "savePairDisplayName", "pairProfileStatus"]) {
     assert.ok(html.includes('id="' + id + '"'));
   }
-  assert.ok(html.includes("How should your partner see you?"));
+  assert.ok(html.includes("Your name in this private space"));
   assert.ok(html.includes("savePrivateSpaceProfile(currentUser, activePair.pair_id, name)"));
   assert.ok(html.includes("refreshPairProfiles(items)"));
 });
