@@ -357,7 +357,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
-  } from "./src/api-client.js?v=multi-space-1";
+  } from "./src/api-client.js?v=gif-1";
   import {
     storePendingInvite, getPendingInvite, getPrivacyPinConfig,
     setPrivacyPin, verifyPrivacyPin, clearPrivacyPin
@@ -1174,6 +1174,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       });
       $("records").querySelectorAll("[data-delete-record]").forEach(button => {
         button.addEventListener("click", async () => {
+          if (!window.confirm("Delete this note for both of you? This cannot be undone.")) return;
           if (editingRecordId === button.dataset.deleteRecord) cancelRecordEdit();
           const pairId = activePair.pair_id;
           const baseRecords = cachedRecordsPairId === pairId && Array.isArray(cachedRecords)
@@ -2219,6 +2220,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 4_000);
 </script>
-<script src="src/diary-book.js?v=shared-record-sync-1" defer></script>
+<script src="src/diary-book.js?v=phone-emoji-gif-1" defer></script>
 </body>
 </html>
