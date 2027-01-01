@@ -629,3 +629,16 @@ test("diary entries show a spaced author badge and the writing page has tappable
   assert.match(book, /tw:writing-prompt/);
   assert.match(book, /nextRange\.setStartAfter\(textNode\)/);
 });
+
+
+test("diary reading cards use a compact vertical rhythm without shrinking message text", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /\.book-page \.record-list\{gap:2px;margin-top:6px\}/);
+  assert.match(book, /\.book-page \.record-card\{padding:3px 3px 4px\}/);
+  assert.match(book, /\.book-page \.record-card-top\{padding-bottom:4px\}/);
+  assert.match(book, /\.book-page \.record-author-avatar\{flex-basis:19px;width:19px;height:19px/);
+  assert.match(book, /\.book-page \.record-date\{padding:2px 6px;font-size:8px\}/);
+  assert.match(book, /\.book-page \.record-card p\{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1\.38\}/);
+  assert.match(book, /const availableHeight = records\.clientHeight/);
+  assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
+});
