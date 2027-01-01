@@ -13,12 +13,22 @@ body.open-book{padding-bottom:90px}
 body.open-book :is(#userProfile,#hello,#diary>.sub,#diary>.stk){display:none!important}
 .space-box{display:flex;flex-direction:column}
 #signedInInviteEntry{order:9}
+#appStatus:empty,#backupNotice:empty,#exportNotice:empty{display:none!important}
+#pairIdentityPanel{padding:9px 12px;margin:6px 0 8px}
+#pairIdentityPanel .pair-people{gap:6px}
+#pairIdentityPanel .pair-person{padding:4px}
+#pairIdentityPanel .pair-person::before{width:46px;height:46px;margin:0 auto 4px}
+#pairIdentityPanel .pair-person span{margin-bottom:2px;font-size:8px}
+#pairIdentityPanel .pair-person strong{font-size:14px}
+#pairIdentityPanel .tw-link{min-height:34px;margin-top:4px}
 #pairIdentityPanel .pair-person{background:none;text-align:center}
 #pairIdentityPanel .pair-person::before{content:attr(data-initial);display:grid;place-items:center;width:58px;height:58px;margin:0 auto 7px;border-radius:50%;background:var(--grad);color:#fff;font:700 24px "Baloo 2",sans-serif}
 #pairIdentityPanel:not(.editing)>:is(.field,.action-row,.pair-profile-note){display:none}
 #pairIdentityPanel .tw-link{margin-top:10px}
 .tw-link{display:block;margin:auto;border:0;background:none;color:var(--rose);font-weight:700;min-height:44px;padding:8px 12px}
-#activePair .book-heading img,#activePair #pairSummary,#activePair .page-subtitle,#activePair .page-write-note,#activePair .record-tabs{display:none!important}
+#activePair .book-heading,#activePair .page-subtitle,#activePair .page-write-note,#activePair .record-tabs{display:none!important}
+#activePair .book-toolbar{margin-bottom:6px}
+#activePair .book-toolbar #hideMessages{min-height:36px;padding:7px 12px;font-size:11px}
 #activePair .book-page{background:#fff;border-radius:22px;padding:18px 16px}
 #activePair .book-page .page-title{margin:0 0 12px;font:700 22px/1.2 "Baloo 2",system-ui,sans-serif;color:var(--ink)}
 #activePair .writing-prompt-block:not(.open){display:none}
@@ -34,7 +44,10 @@ body.open-book:has(#activePair[data-privacy-locked="false"]) .tw-nav{display:gri
   body.open-book{padding-bottom:90px}
   #activePair .mobile-page-nav{display:none!important}
   #activePair .book-page{min-height:420px;height:min(72vh,640px);overflow:auto}
-  #activePair .book-page-right{padding:18px 16px 28px}
+  #activePair .book-page-right{padding:12px 14px 108px}
+  #activePair .book-page .page-title{font-size:20px;margin-bottom:8px}
+  #activePair #recordForm .field{margin:8px 0}
+  #activePair .tw-link{min-height:34px;margin:0 0 6px;padding:4px 8px}
   #activePair .record-card{box-shadow:0 4px 16px #c72f6c10}
 }
 @media(min-width:761px){
