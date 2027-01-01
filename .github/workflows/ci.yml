@@ -20,5 +20,7 @@ jobs:
           node-version: 22
       - name: Run UI and privacy tests
         run: npm run test:ui
+      - name: Run encrypted record validation tests
+        run: node --test tests/record-validation.test.js
       - name: Run invitation and Worker tests
         run: npm run test:worker
