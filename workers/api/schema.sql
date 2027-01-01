@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS pairs (
   status TEXT NOT NULL CHECK (status IN ('pending', 'active')),
   created_at INTEGER NOT NULL,
   activated_at INTEGER,
+  record_revision INTEGER NOT NULL DEFAULT 0,
   CHECK (partner_uid IS NULL OR partner_uid <> owner_uid),
   CHECK (
     (status = 'pending' AND partner_uid IS NULL AND activated_at IS NULL) OR
