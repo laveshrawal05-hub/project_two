@@ -1629,6 +1629,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
 
     button.disabled = true;
+    if (buttonId === "confirmCreateAdditionalSpace") $("cancelCreateAdditionalSpace").disabled = true;
     inviteCreationInProgress = true;
     inviteCreationEpoch += 1;
     setText(statusId, "Creating your private invite link…");
@@ -1687,6 +1688,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     } finally {
       inviteCreationInProgress = false;
       button.disabled = false;
+      if (buttonId === "confirmCreateAdditionalSpace") $("cancelCreateAdditionalSpace").disabled = false;
     }
   }
 
