@@ -479,14 +479,24 @@ async function listPairs(request, env, identity) {
       partner_email_hash = CASE WHEN partner_uid = ? AND partner_email_hash IS NULL THEN ? ELSE partner_email_hash END,
       owner_device_hash = CASE WHEN owner_uid = ? AND owner_device_hash IS NULL THEN ? ELSE owner_device_hash END,
       partner_device_hash = CASE WHEN partner_uid = ? AND partner_device_hash IS NULL THEN ? ELSE partner_device_hash END
-      WHERE owner_uid = ? OR partner_uid = ?`)
-      .bind(uid, emailHash, uid, emailHash, uid, deviceHash, uid, deviceHash, uid, uid).run();
+      WHERE (owner_uid = ? OR partner_uid = ?)
+        AND (status = 'active' OR (status = 'pending' AND EXISTS (
+          SELECT 1 FROM invitations
+          WHERE invitations.pair_id = pairs.pair_id AND invitations.consumed_at IS NULL
+            AND invitations.expires_at > ?
+        )))`)
+      .bind(uid, emailHash, uid, emailHash, uid, deviceHash, uid, deviceHash, uid, uid, Date.now()).run();
   } else {
     await env.DB.prepare(`UPDATE pairs SET
       owner_email_hash = CASE WHEN owner_uid = ? AND owner_email_hash IS NULL THEN ? ELSE owner_email_hash END,
       partner_email_hash = CASE WHEN partner_uid = ? AND partner_email_hash IS NULL THEN ? ELSE partner_email_hash END
-      WHERE owner_uid = ? OR partner_uid = ?`)
-      .bind(uid, emailHash, uid, emailHash, uid, uid).run();
+      WHERE (owner_uid = ? OR partner_uid = ?)
+        AND (status = 'active' OR (status = 'pending' AND EXISTS (
+          SELECT 1 FROM invitations
+          WHERE invitations.pair_id = pairs.pair_id AND invitations.consumed_at IS NULL
+            AND invitations.expires_at > ?
+        )))`)
+      .bind(uid, emailHash, uid, emailHash, uid, uid, Date.now()).run();
   }
   const result = await env.DB.prepare(`SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid,
       pairs.status, pairs.created_at, pairs.activated_at,
