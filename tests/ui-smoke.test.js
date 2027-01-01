@@ -442,7 +442,7 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
-  assert.match(book, /function createEditablePhoto\(mediaId\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId, width\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
   assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
   assert.match(book, /aria-label", "Inserted private photo"/);
@@ -464,16 +464,16 @@ test("clearing search restores the reading page that was active before the searc
   assert.match(html, /pendingRecordsRenderUseCache/);
 });
 
-test("the sticker shelf includes licensed animated Noto GIFs and attribution", async () => {
+test("the sticker shelf includes animated Noto GIFs with plain-text attribution", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const ANIMATED_ITEMS = \[/);
   assert.match(book, /fonts\.gstatic\.com\/s\/e\/notoemoji\/latest\/1f970\/512\.gif/);
   assert.match(book, /Animated emoji GIFs · Noto/);
-  assert.match(book, /Animated Noto Emoji by Google/);
-  assert.match(book, /CC BY 4\.0/);
+  assert.match(book, /Animated Noto Emoji by Google · CC BY 4\.0/);
+  assert.doesNotMatch(book, /googlefonts\.github\.io\/noto-emoji-animation/);
   assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
   assert.match(book, /function createStickerImage\(name, className = "", alt = ""\)/);
-});
+});;
 
 test("temporary pairing refresh failures preserve the current invitation screen", () => {
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
@@ -620,6 +620,18 @@ test("private diary auto-locks when hidden and after two minutes without activit
   assert.match(html, /\["pointerdown", "keydown", "touchstart", "scroll"\]/);
 });
 
+test("diary script cache key refreshes the writing-title prompt handler", () => {
+  assert.ok(html.includes('src/diary-book.js?v=writing-title-1'));
+});
+
+test("signed-in dashboard card avoids notebook binding stripes and keeps a clean background", () => {
+  assert.equal(html.includes("body{background:#fdf6f3 radial-gradient"), false);
+  assert.equal(html.includes(".card{position:relative;overflow:visible;background:repeating-linear-gradient"), false);
+  assert.equal(html.includes(".card::before{content:\"\";position:absolute;inset:24px auto 24px -7px"), false);
+  assert.equal(html.includes(".card::after{content:\"\";position:absolute;inset:-6px 28px auto auto"), false);
+  assert.ok(html.includes(".card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px"));
+});
+
 test("diary writing inspirations include all six categories and 36 tappable prompts", async () => {
   assert.match(html, /record-author-avatar/);
   assert.match(html, /record-author-meta/);
@@ -632,7 +644,11 @@ test("diary writing inspirations include all six categories and 36 tappable prom
   assert.ok(book.includes("function renderPromptCategory(index)"));
   assert.ok(book.includes("promptCategories.flatMap"));
   assert.ok(book.includes('new CustomEvent("tw:writing-prompt"'));
-  assert.ok(book.includes("nextRange.setStartAfter(textNode)"));
+  assert.match(book, /detail: \{ text: prompt \}/);
+  assert.match(book, /titleInput\.value = text/);
+  assert.match(book, /titleInput\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(book, /titleInput\.setSelectionRange\(text\.length, text\.length\)/);
+  assert.doesNotMatch(book, /editor\.append\(textNode\)/);
   const categories = ["Little Moments", "For You ♡", "Our Memories", "Dreams & Tomorrow", "Just for Fun", "Secret Notes"];
   const prompts = [
     "A moment that made me smile", "The best part of today", "Something funny happened today",
@@ -751,4 +767,50 @@ test("nickname editor remains outside the diary container replaced by the diary-
   assert.ok(!activePanel.includes('id="pairDisplayName"'));
   assert.ok(html.includes('id="savePairDisplayName"'));
   assert.ok(html.includes('Unlock this private space first, then save your nickname.'));
+});
+
+
+
+
+test("inline emoji, GIF uploads, and photo resizing keep their source media", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+
+  assert.ok(book.includes("insertNode(document.createTextNode(face))"));
+  assert.ok(book.includes("width:28px;height:28px"));
+  assert.ok(book.includes("function sizePhoto(node, image, width)"));
+  assert.ok(book.includes("const allowedWidths = [150, 220, 300]"));
+  assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
+  assert.ok(book.includes('node.dataset.width ? "@0,0," + node.dataset.width : ""'));
+  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
+  assert.ok(book.includes("sizePhoto(image, image, match[6])"));
+
+  const gifBranch = media.indexOf('file.type.toLowerCase() === "image/gif"');
+  const bitmapBranch = media.indexOf("createImageBitmap(file)");
+  assert.ok(gifBranch >= 0 && bitmapBranch > gifBranch, "GIFs should bypass canvas re-encoding");
+  assert.ok(media.includes("Choose a GIF under 1 MB"));
+  assert.ok(media.includes("return new Uint8Array(await file.arrayBuffer())"));
+  assert.ok(api.includes('type: gif ? "image/gif" : "image/jpeg"'));
+});
+
+test("small GIF uploads preserve their original bytes and oversized GIFs are rejected", async () => {
+  const { preparePhoto } = await import("../src/media.js");
+  const original = Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x00]);
+  const gif = new Blob([original], { type: "image/gif" });
+  const prepared = await preparePhoto(gif);
+  assert.deepEqual(prepared, original);
+
+  const oversized = new Blob([new Uint8Array(1_000_001)], { type: "image/gif" });
+  await assert.rejects(() => preparePhoto(oversized), /Choose a GIF under 1 MB/);
+});
+
+test("phone reading pages remain visible below the writing page", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.ok(book.includes('@media(max-width:760px){.book-page{display:block;min-height:0;height:auto;overflow:visible}'));
+  assert.ok(book.includes(".mobile-page-nav{display:none!important}"));
+});
+
+test("deleting a shared note asks for confirmation first", async () => {
+  assert.ok(html.includes('if (!window.confirm("Delete this note for both of you? This cannot be undone.")) return;'));
 });

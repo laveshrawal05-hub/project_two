@@ -18,6 +18,11 @@ export async function preparePhoto(file) {
     throw new Error("Choose a valid image file.");
   }
   if (file.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
+  if (file.type.toLowerCase() === "image/gif") {
+    // Re-encoding would freeze the animation, so keep the original bytes.
+    if (file.size > MAX_COMPRESSED_BYTES) throw new Error("Choose a GIF under 1 MB.");
+    return new Uint8Array(await file.arrayBuffer());
+  }
   if (!globalThis.createImageBitmap || typeof document === "undefined") {
     throw new Error("This browser does not support local photo compression.");
   }
