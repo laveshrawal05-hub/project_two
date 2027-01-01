@@ -38,6 +38,7 @@
     .invite-tools .secondary{font-size:11px;padding:9px 11px}
     .invite-target{margin:8px 0 0;font-size:12px;line-height:1.55;color:#806574;overflow-wrap:anywhere}
     .space-state{font-size:12px;color:var(--rose);line-height:1.6;min-height:18px}
+    .space-switcher select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);font:inherit}
     .record-tabs{display:flex;gap:7px;padding:4px;background:#fff1f5;border-radius:12px;margin:14px 0}
     .record-tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;color:#9a7b89;font-weight:700;font-size:12px}
     .record-tabs button.active{background:#fff;color:var(--rose);box-shadow:0 3px 12px #8c496012}
@@ -102,7 +103,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 .guide-steps li::before{content:"";position:absolute;left:0;top:0;width:48px;height:48px;background:var(--s,url(assets/stickers/secret.svg)) center/contain no-repeat}
 .guide-steps li:nth-child(2){--s:url(assets/stickers/backup.svg)} .guide-steps li:nth-child(3){--s:url(assets/stickers/invite.svg)}
 #activePair li:nth-child(1){--s:url(assets/stickers/duo.svg)} #activePair li:nth-child(2){--s:url(assets/stickers/inbox.svg)} #activePair li:nth-child(3){--s:url(assets/stickers/phone.svg)} #activePair li:nth-child(4){--s:url(assets/stickers/backup.svg)}
-.space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}
   </style>
 </head>
 <body>
@@ -149,6 +149,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         </div>
         <h2 id="hello">Your little universe</h2>
         <p class="sub">A private space for the moments that matter.</p>
+        <details class="fold space-switcher hidden" id="spaceSwitcherWrap">
+          <summary>Your other private diaries</summary>
+          <label class="field" for="spaceSwitcher"><span>Open a private space</span></label>
+          <select id="spaceSwitcher" aria-label="Choose a private diary"></select>
+        </details>
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
           <div id="inviteValidationNotice" class="guide-note hidden" role="status" aria-live="polite">
@@ -226,6 +231,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Our shared diary</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
+            <section class="space-panel" id="inviteAnotherSpace">
+              <h3 class="guide-heading">Start another shared diary ♡</h3>
+              <p>This diary is already shared by its two members. To invite someone else, create a separate diary. Your existing memories and partner will not be changed or copied.</p>
+              <button class="secondary" id="createAnotherSpace" type="button">Create a new invite link</button>
+              <div class="guide-status" id="inviteAnotherStatus" role="status" aria-live="polite"></div>
+            </section>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -362,6 +373,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
   let currentUser = null;
   let activePair = null;
+  let preferredPairId = null;
   let activeTab = "diary";
   let pendingInvite = null;
   let inviteCheckCache = null;
@@ -470,6 +482,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     privacyPinConfigured = false;
     privacyLocked = false;
     $("diary").classList.remove("show");
+    $("spaceSwitcherWrap").classList.add("hidden");
     $("auth").classList.remove("hidden");
     setText("userEmail", "");
     $("userPhoto").removeAttribute("src");
@@ -517,6 +530,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showPendingPair(pair) {
     lastKnownPendingPair = pair;
+    setPreferredPairId(pair.pair_id);
     $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
     privacyPinConfigured = false;
@@ -563,6 +577,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showActivePair(pair) {
     lastKnownPendingPair = null;
+    setPreferredPairId(pair.pair_id);
+    $("signedInInviteEntry").classList.remove("hidden");
     activePair = pair;
     $("activePair").dataset.privacyLocked = "pending";
     if (deletionStatusReadyForPair !== pair.pair_id) {
@@ -682,6 +698,49 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
+  function readPreferredPairId(user) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("tw_preferred_space") || "null");
+      return saved?.uid === user?.uid && typeof saved.pairId === "string" ? saved.pairId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function setPreferredPairId(pairId) {
+    preferredPairId = typeof pairId === "string" && pairId ? pairId : null;
+    if (!currentUser || !preferredPairId) return;
+    try {
+      sessionStorage.setItem("tw_preferred_space", JSON.stringify({
+        uid: currentUser.uid,
+        pairId: preferredPairId
+      }));
+    } catch {
+      // Selection still works for this page session when storage is blocked.
+    }
+  }
+
+  function renderSpaceSwitcher(spaces, selectedPairId) {
+    const wrap = $("spaceSwitcherWrap");
+    const select = $("spaceSwitcher");
+    const available = Array.isArray(spaces) ? spaces : [];
+    select.replaceChildren();
+    for (const pair of available) {
+      const option = document.createElement("option");
+      option.value = pair.pair_id;
+      const date = Number(pair.created_at) > 0
+        ? new Date(Number(pair.created_at)).toLocaleDateString()
+        : "";
+      const label = pair.status === "pending" ? "Invitation waiting" : "Shared diary";
+      option.textContent = date ? label + " · " + date : label;
+      select.append(option);
+    }
+    if (selectedPairId && available.some(pair => pair.pair_id === selectedPairId)) {
+      select.value = selectedPairId;
+    }
+    wrap.classList.toggle("hidden", available.length < 2);
+  }
+
   function showNoPair() {
     lastKnownPendingPair = null;
     $("activePair").removeAttribute("data-privacy-locked");
@@ -778,10 +837,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function refreshSpaces() {
     if (!currentUser || inviteCreationInProgress) return;
-    // A pending recipient invitation must take precedence over account refresh.
     if (await showInviteAcceptance()) return;
-    // Ignore overlapping polls. A request started before invite creation must not
-    // overwrite the newly-created screen when it eventually resolves.
     if (spacesRefreshInFlight) return;
     spacesRefreshInFlight = true;
     const refreshUserId = currentUser.uid;
@@ -791,19 +847,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const spaces = await listPrivateSpaces(currentUser);
       if (!currentUser || currentUser.uid !== refreshUserId ||
           inviteCreationInProgress || refreshEpoch !== inviteCreationEpoch) return;
-      const active = spaces.find(pair => pair.status === "active");
-      if (active) {
+
+      // Each space is still strictly for two people. A user may keep separate
+      // diaries and switch between them without merging or exposing old content.
+      const preferred = spaces.find(pair => pair.pair_id === preferredPairId);
+      const chosen = preferred ||
+        spaces.find(pair => pair.status === "active") ||
+        spaces.find(pair => pair.status === "pending" && pair.owner_uid === refreshUserId);
+      renderSpaceSwitcher(spaces, chosen?.pair_id || "");
+
+      if (chosen?.status === "active") {
         setStatus("Your private space is connected.");
-        await showActivePair(active);
+        await showActivePair(chosen);
         return;
       }
-      const pending = spaces.find(pair => pair.status === "pending" && pair.owner_uid === refreshUserId);
-      if (pending) {
-        await showPendingPair(pending);
+      if (chosen?.status === "pending" && chosen.owner_uid === refreshUserId) {
+        await showPendingPair(chosen);
         return;
       }
-      // Keep the locally-created pending state if a just-created pair has not
-      // appeared in a list response yet. Never make the one-time link disappear.
       if (lastKnownPendingPair?.owner_uid === refreshUserId) {
         await showPendingPair(lastKnownPendingPair);
         setStatus("Your invitation is saved on this device. Check connection again shortly for updates.");
@@ -812,8 +873,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setStatus("");
       showNoPair();
     } catch (error) {
-      // A temporary network/API error is not proof that the user's space is gone.
-      // Preserve the last rendered panel and any one-time invitation link.
       if (currentUser?.uid === refreshUserId) {
         setStatus((error.message || "Could not load your private spaces.") +
           " Your current screen and invitation link are still here. Try again shortly.");
@@ -828,6 +887,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function bootstrapForUser(user) {
     currentUser = user;
+    preferredPairId = readPreferredPairId(user);
     updateProfile(user);
     setStatus("Preparing your private space…");
     try {
@@ -1277,6 +1337,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
       pendingInvite = null;
       inviteCheckCache = null;
+      setPreferredPairId(joined.pairId);
       setStatus("You're connected. Opening your private diary…");
       await refreshSpaces();
     } catch (error) {
@@ -1286,30 +1347,47 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   });
 
-  $("createSpace").addEventListener("click", async () => {
-    if (!currentUser) return;
-    const recoveryPassphrase = $("createRecoveryPassphrase").value;
-    const confirmation = $("confirmCreateRecoveryPassphrase").value;
-    if ((recoveryPassphrase || confirmation) && (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
-      setText("createSpaceStatus", "Use at least 12 characters for an optional backup passphrase.");
-      $("createRecoveryPassphrase").focus();
+  async function createInvitationFromScreen(buttonId, statusId, allowBackup) {
+    const button = $(buttonId);
+    if (!currentUser) {
+      const message = "Sign in with Google before creating an invitation.";
+      setText(statusId, message);
+      setStatus(message);
+      return;
+    }
+    if (inviteCreationInProgress) return;
+
+    const recoveryPassphrase = allowBackup ? $("createRecoveryPassphrase").value : "";
+    const confirmation = allowBackup ? $("confirmCreateRecoveryPassphrase").value : "";
+    if ((recoveryPassphrase || confirmation) &&
+        (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
+      const message = "Use at least 12 characters for an optional backup passphrase.";
+      setText(statusId, message);
+      setStatus(message);
+      if (allowBackup) $("createRecoveryPassphrase").focus();
       return;
     }
     if (recoveryPassphrase !== confirmation) {
-      setText("createSpaceStatus", "The two backup passphrases do not match.");
-      $("confirmCreateRecoveryPassphrase").focus();
+      const message = "The two backup passphrases do not match.";
+      setText(statusId, message);
+      setStatus(message);
+      if (allowBackup) $("confirmCreateRecoveryPassphrase").focus();
       return;
     }
-    $("createSpace").disabled = true;
+
+    button.disabled = true;
     inviteCreationInProgress = true;
     inviteCreationEpoch += 1;
-    setText("createSpaceStatus", "Creating your private invite link…");
+    setText(statusId, "Creating your private invite link…");
+    setStatus("Creating your private invite link…");
     try {
       const invite = await createPrivateSpaceInvite(
         currentUser, globalThis.location.href, recoveryPassphrase || null
       );
-      $("createRecoveryPassphrase").value = "";
-      $("confirmCreateRecoveryPassphrase").value = "";
+      if (allowBackup) {
+        $("createRecoveryPassphrase").value = "";
+        $("confirmCreateRecoveryPassphrase").value = "";
+      }
       offerKeyBackup(invite.pairId, invite.keyBackup);
       try {
         sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
@@ -1319,23 +1397,48 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       } catch {
         // IndexedDB persistence below keeps the link available when possible.
       }
-      await storePendingInvite(invite.pairId, invite.inviteUrl, invite.expiresAt).catch(() => {});
-      const pair = { pair_id: invite.pairId, owner_uid: currentUser.uid, status: "pending" };
+      await storePendingInvite(invite.pairId, invite.inviteUrl, invite.expiresAt).catch(error => {
+        setText(statusId, "The link is ready in this browser session, but could not be saved for reload: " +
+          (error.message || "local storage is unavailable."));
+      });
+      const pair = {
+        pair_id: invite.pairId,
+        owner_uid: currentUser.uid,
+        status: "pending",
+        created_at: Date.now()
+      };
       lastKnownPendingPair = pair;
+      setPreferredPairId(pair.pair_id);
       await showPendingPair(pair);
+      try {
+        const spaces = await listPrivateSpaces(currentUser);
+        renderSpaceSwitcher(spaces, pair.pair_id);
+      } catch {
+        renderSpaceSwitcher([pair], pair.pair_id);
+      }
       setText("inviteTargetMessage", "Your one-time private invitation link is ready. Share it only with the person you want to connect.");
       $("inviteLink").value = invite.inviteUrl;
       $("lostInviteNotice").classList.add("hidden");
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = false);
       setText("revokeInvite", "Cancel invite");
-      setStatus("Invite link created. Share it privately with one person.");
+      setText(statusId, "Your invite link is ready.");
+      setStatus("Invite link created. Use Share invite or Copy link to send it privately.");
     } catch (error) {
-      setText("createSpaceStatus", error.message || "Could not create the invitation.");
-      setStatus("");
+      const message = error.message || "Could not create the invitation.";
+      setText(statusId, message);
+      setStatus("Invite link was not created: " + message);
     } finally {
       inviteCreationInProgress = false;
-      $("createSpace").disabled = false;
+      button.disabled = false;
     }
+  }
+
+  $("createSpace").addEventListener("click", () => {
+    createInvitationFromScreen("createSpace", "createSpaceStatus", true);
+  });
+
+  $("createAnotherSpace").addEventListener("click", () => {
+    createInvitationFromScreen("createAnotherSpace", "inviteAnotherStatus", false);
   });
 
   function selectInvitationLink() {
@@ -1523,6 +1626,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   $("refreshSpaces").addEventListener("click", refreshSpaces);
+  $("spaceSwitcher").addEventListener("change", async () => {
+    const nextPairId = $("spaceSwitcher").value;
+    if (!nextPairId) return;
+    setPreferredPairId(nextPairId);
+    await refreshSpaces();
+  });
   $("refreshDeleteState").addEventListener("click", refreshPairDeletionState);
   $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
   $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));

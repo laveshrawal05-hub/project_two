@@ -140,7 +140,7 @@ test("lost invitation links have a safe cancel-and-recreate path", () => {
 
 test("refreshing a pending space trusts persistent invite storage, not the current tab", () => {
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
-  assert.match(refresh, /await showPendingPair\(pending\)/);
+  assert.match(refresh, /await showPendingPair\(chosen\)/);
   assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
   assert.match(html, /They can optionally create and download their own encrypted recovery backup/);
 });
@@ -534,4 +534,32 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
   assert.match(book, /Your person can read it too/);
   assert.match(book, /Just write below and tap Save/);
   assert.match(html, /Save to our diary ♡/);
+});
+
+
+test("an active diary exposes incoming invitations and a separate invite action", () => {
+  assert.match(html, /id="signedInInviteEntry"/);
+  assert.match(html, /id="signedInInviteUrl"/);
+  assert.match(html, /id="createAnotherSpace"/);
+  assert.match(html, /id="inviteAnotherStatus"/);
+  assert.match(html, /This diary is already shared by its two members/);
+  assert.equal(html.includes(".space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}"), false);
+  assert.match(html, /createInvitationFromScreen\("createAnotherSpace", "inviteAnotherStatus", false\)/);
+});
+
+test("multiple private spaces can be selected and the newly joined one is preferred", () => {
+  assert.match(html, /id="spaceSwitcherWrap"/);
+  assert.match(html, /id="spaceSwitcher"/);
+  assert.match(html, /function setPreferredPairId\(pairId\)/);
+  assert.match(html, /const preferred = spaces\.find\(pair => pair\.pair_id === preferredPairId\)/);
+  assert.match(html, /setPreferredPairId\(joined\.pairId\)/);
+  assert.match(html, /sessionStorage\.setItem\("tw_preferred_space"/);
+});
+
+test("invite creation errors stay visible instead of clearing the main status", () => {
+  assert.match(html, /setStatus\("Invite link was not created: " \+ message\)/);
+  const flowStart = html.indexOf("async function createInvitationFromScreen");
+  const flowEnd = html.indexOf("function selectInvitationLink()", flowStart);
+  const flow = html.slice(flowStart, flowEnd);
+  assert.ok(flow.includes('setStatus("Invite link was not created: " + message)'));
 });
