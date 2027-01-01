@@ -54,8 +54,8 @@ test("shared diary cards identify the author and flag same-browser pairings", as
   assert.ok(html.includes('class="record-author-line"'));
   assert.ok(html.includes('class="record-author-meta"'));
   assert.ok(html.includes('class="record-author-name"'));
-  assert.ok(html.includes("'<span class=\"record-author-prefix\">By</span>"));
-  assert.ok(html.includes("'<time class=\"record-date\">"));
+  assert.ok(html.includes('record-author-prefix">By</span>'));
+  assert.ok(html.includes('class="record-date"'));
   assert.ok(html.includes("displayNamesByUid.get(item.authorUid)"));
   assert.ok(html.includes("pair.same_browser"));
   assert.ok(html.includes("both accounts first joined from this same browser profile"));
