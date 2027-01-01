@@ -241,7 +241,22 @@
     ".book-page-right .letter-canvas:empty:before{color:#b69aa6;content:attr(data-placeholder);pointer-events:none}",
     ".book-page-right .field>span{font-size:13px}",
     ".book-page-right .record-form-actions{display:flex;gap:8px;flex-wrap:wrap}",
-    "@media(max-width:760px){.book-page{min-height:0;height:auto;overflow:visible}.book-page .record-list{height:auto;max-height:440px;min-height:120px}.book-page-right .record-form-actions{position:static}}"
+    "@media(max-width:760px){.book-page{min-height:0;height:auto;overflow:visible}.book-page .record-list{height:auto;max-height:440px;min-height:120px}.book-page-right .record-form-actions{position:static}}",
+    /* Compact reading rhythm: fit more short notes without shrinking their text. */
+    ".book-page .record-list{gap:2px;margin-top:6px}",
+    ".book-page .record-card{padding:3px 3px 4px}",
+    ".book-page .record-card-top{padding-bottom:4px}",
+    ".book-page .record-card strong{font-size:16px;line-height:1.15}",
+    ".book-page .record-card small{margin-top:0}",
+    ".book-page .record-author-line{gap:5px;margin-top:3px}",
+    ".book-page .record-author-avatar{flex-basis:19px;width:19px;height:19px;font-size:8px}",
+    ".book-page .record-author-prefix{font-size:9px}",
+    ".book-page .record-author-name{font-size:10px}",
+    ".book-page .record-date{padding:2px 6px;font-size:8px}",
+    ".book-page .record-card-actions{gap:4px}",
+    ".book-page .record-card-actions button{width:24px;height:24px;min-width:24px;min-height:24px;font-size:15px}",
+    ".book-page .record-card p{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1.38}",
+    "@media(max-width:760px){.book-page .record-card p{font-size:13px;line-height:1.38}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
