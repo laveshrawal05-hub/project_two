@@ -563,3 +563,27 @@ test("invite creation errors stay visible instead of clearing the main status", 
   const flow = html.slice(flowStart, flowEnd);
   assert.ok(flow.includes('setStatus("Invite link was not created: " + message)'));
 });
+
+
+test("an email-restricted legacy invite offers a replacement-link path without forcing account switching", () => {
+  const start = html.indexOf('} else if (result?.reason === "wrong_recipient") {');
+  const end = html.indexOf('\n      } else {', start);
+  assert.ok(start >= 0 && end > start);
+  const branch = html.slice(start, end);
+  assert.ok(branch.includes('signedInInviteEntry").classList.remove("hidden")'));
+  assert.ok(branch.includes('signedInInviteEntry").open = true'));
+  assert.ok(branch.includes('switchInviteAccount").classList.add("hidden")'));
+  assert.ok(branch.includes("paste a fresh link"));
+});
+
+test("new invitations are link-only and do not bind to an email address", async () => {
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../workers/api/worker.js", import.meta.url), "utf8");
+  const start = worker.indexOf("async function createInvitation(");
+  const end = worker.indexOf("\nasync function checkInvitation(", start);
+  assert.ok(start >= 0 && end > start);
+  const createHandler = worker.slice(start, end);
+  assert.match(api, /body: \{ pairId, inviteId, inviteProofHash, keyEnvelope \}/);
+  assert.doesNotMatch(createHandler, /recipient_email_hash/);
+  assert.match(createHandler, /INSERT INTO invitations/);
+});
