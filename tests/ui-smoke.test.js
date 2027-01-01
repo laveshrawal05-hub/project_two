@@ -347,7 +347,7 @@ test("reading pages fill by rendered message height and keep mobile Hide beside 
   assert.match(book, /overflow-y:auto;margin:8px 0 6px/);
   assert.match(book, /textContent: "Take a look inside"/);
   assert.match(book, /justify-content:flex-end;gap:10px/);
-  assert.match(book, /textContent = "Hide now 🔒"/);
+  assert.match(book, /textContent = "Hide diary 🔒"/);
   assert.match(book, /min-width:94px;min-height:48px/);
   assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
@@ -530,6 +530,8 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
   assert.match(book, /\.book-page-right\{order:0/);
   assert.match(book, /#chatTab\{display:none!important\}/);
   assert.match(book, /Write in our diary/);
+  assert.match(book, /bookToolbar\.append\(hideMessagesButton\)/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
   assert.match(book, /Your person can read it too/);
   assert.match(book, /Just write below and tap Save/);
   assert.match(html, /Save to our diary ♡/);
