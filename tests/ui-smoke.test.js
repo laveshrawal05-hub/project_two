@@ -140,7 +140,7 @@ test("lost invitation links have a safe cancel-and-recreate path", () => {
 
 test("refreshing a pending space trusts persistent invite storage, not the current tab", () => {
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
-  assert.match(refresh, /await showPendingPair\(pending\)/);
+  assert.match(refresh, /await showPendingPair\(chosen\)/);
   assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
   assert.match(html, /They can optionally create and download their own encrypted recovery backup/);
 });
