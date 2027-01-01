@@ -511,3 +511,26 @@ test("the diary book reconciles login state even when the privacy event fires be
   assert.match(book, /pair\.dataset\.privacyLocked = "true"/);
   assert.match(book, /pair\.dataset\.privacyLocked = "false"/);
 });
+
+
+test("status updates are safe when optional book controls are absent", () => {
+  assert.match(html, /function setText\(id, value\)/);
+  assert.match(html, /if \(node\) node\.textContent/);
+  assert.match(html, /function setStatus\(message\) \{ setText\("appStatus"/);
+  const deletion = html.slice(html.indexOf("async function refreshPairDeletionState()"), html.indexOf("async function completePairDeletion("));
+  assert.match(deletion, /!requestButton \|\| !cancelButton \|\| !declineButton \|\| !confirmButton \|\| !statusNode/);
+});
+
+test("the shared diary opens as one simple writing-first page and chat stays hidden", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /<button id="chatTab"[^>]*hidden/);
+  assert.match(html, /Title \(optional\)/);
+  assert.match(html, /placeholder="Write a memory here…"/);
+  assert.match(book, /\.book-spread\{display:flex;flex-direction:column/);
+  assert.match(book, /\.book-page-right\{order:0/);
+  assert.match(book, /#chatTab\{display:none!important\}/);
+  assert.match(book, /Write in our diary/);
+  assert.match(book, /Your person can read it too/);
+  assert.match(book, /Just write below and tap Save/);
+  assert.match(html, /Save to our diary ♡/);
+});
