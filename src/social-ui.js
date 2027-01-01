@@ -35,6 +35,9 @@
       labelNode.textContent = label;
       buttonNode.setAttribute("aria-label", label);
     });
+    const pairLabels = panel.querySelectorAll(".pair-person > span");
+    if (pairLabels[0]) pairLabels[0].textContent = hindi ? "आप" : "YOU";
+    if (pairLabels[1]) pairLabels[1].textContent = hindi ? "आपके साथी" : "YOUR PARTNER";
   }
 
   const nav = document.createElement("nav");
