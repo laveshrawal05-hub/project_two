@@ -422,9 +422,19 @@ async function redeemInvitation(request, env, identity) {
 }
 
 async function listPairs(request, env, uid) {
-  const result = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid, status, created_at, activated_at
-    FROM pairs WHERE owner_uid = ? OR partner_uid = ? ORDER BY created_at DESC LIMIT 100`)
-    .bind(uid, uid).all();
+  const result = await env.DB.prepare(`SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid,
+      pairs.status, pairs.created_at, pairs.activated_at
+    FROM pairs
+    LEFT JOIN invitations ON invitations.pair_id = pairs.pair_id
+    WHERE (pairs.owner_uid = ? OR pairs.partner_uid = ?)
+      AND (
+        pairs.status = 'active'
+        OR (pairs.status = 'pending'
+          AND invitations.consumed_at IS NULL
+          AND invitations.expires_at > ?)
+      )
+    ORDER BY pairs.created_at DESC LIMIT 100`)
+    .bind(uid, uid, Date.now()).all();
   return json({ pairs: result.results || [] }, 200, request.headers.get("origin") || "");
 }
 
