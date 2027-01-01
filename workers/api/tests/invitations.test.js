@@ -494,3 +494,37 @@ test("an active diary cannot be removed through pending invitation cancellation"
   assert.equal(result.status, 404);
   assert.match(result.body.error, /Pending invitation not found or already accepted/);
 });
+
+
+test("active pair members can read a compact record revision without downloading encrypted entries", async () => {
+  const queries = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            sql,
+            values,
+            first: async () => {
+              queries.push(sql);
+              if (/SELECT pair_id FROM pairs/.test(sql)) return { pair_id: pairId };
+              if (/SELECT record_revision FROM pairs/.test(sql)) return { record_revision: 17 };
+              assert.fail("Unexpected D1 lookup: " + sql);
+            }
+          };
+        }
+      };
+    }
+  };
+  const result = await runAs(
+    "sender-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/pairs/" + pairId + "/entries?summary=1",
+    null,
+    DB,
+    "GET"
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { revision: 17 });
+  assert.ok(queries.some(sql => /record_revision/.test(sql)));
+  assert.ok(!queries.some(sql => /FROM entries/.test(sql)));
+});
