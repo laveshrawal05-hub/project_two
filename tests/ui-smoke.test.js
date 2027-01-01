@@ -625,8 +625,8 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=2/);
-  assert.match(html, /src\/social-ui\.js\?v=2/);
+  assert.match(html, /src\/social-ui\.css\?v=3/);
+  assert.match(html, /src\/social-ui\.js\?v=3/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -640,6 +640,7 @@ test("social mobile UI loads after the diary book and preserves existing navigat
   assert.match(ui, /tw_lang=hi/);
   assert.match(ui, /Need an idea\?/);
   assert.match(ui, /Edit names/);
+  assert.ok(ui.includes("आपके साथी"));
   assert.match(book, /mobile-page-nav/);
 });
 
