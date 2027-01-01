@@ -56,6 +56,7 @@
     .record-card strong{font:17px Georgia,serif}
     .record-card p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#725968;line-height:1.6;margin:8px 0 2px}
     .record-card small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+    .record-card .record-author{color:#a14d70;font-weight:700;letter-spacing:.2px}
     .photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
     .photo-card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff}
     .photo-card img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
@@ -651,7 +652,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("activePair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
-    setText("pairSummary", role + " Only the two members can access its encrypted records.");
+    const browserNotice = pair.same_browser
+      ? " Security note: both accounts first joined from this same browser profile. This can mean one person is using two Google accounts, or two people share a browser. It is a clue, not proof."
+      : "";
+    setText("pairSummary", role + " Only the two members can access its encrypted records." + browserNotice);
     try {
       const localPin = await getPrivacyPinConfig(pair.pair_id);
       privacyPinConfigured = Boolean(localPin);
@@ -1026,6 +1030,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       items = await refreshPairProfiles(items) || items;
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
+      const displayNamesByUid = new Map(
+        items.filter(record => record.type === "profile" && record.authorUid && record.displayName)
+          .map(record => [record.authorUid, record.displayName])
+      );
       const query = $("recordSearch")?.value.trim().toLocaleLowerCase() || "";
       const filtered = items.filter(item => {
         if (item.type !== activeTab) return false;
@@ -1036,6 +1044,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const cards = filtered.flatMap(item => {
         const title = activeTab === "diary" ? item.title : "A private message";
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
+        const authorName = displayNamesByUid.get(item.authorUid) ||
+          (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
         const pages = paginateRecordBody(item.body || "");
         return pages.map((pageBody, pageIndex) => {
           const actions = pageIndex === 0 && item.authorUid === currentUser.uid
@@ -1048,7 +1058,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           const pageDate = pageIndex === 0 ? date : "Continued on the next page";
           return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
             '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
-            '</strong><small>' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
+            '</strong><small class="record-author">By ' + escapeHtml(authorName) + ' · ' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
             '<p>' + escapeHtml(pageBody) + '</p></article>';
         });
       });
