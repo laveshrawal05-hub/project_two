@@ -808,11 +808,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("Use the recipient's Google account.");
       } else if (result?.reason === "wrong_recipient") {
-        setText("inviteValidationTitle", "This invitation is for another Google account");
-        setText("inviteValidationMessage", "Sign out and use the Google account the sender entered. If that email was mistyped, ask them to cancel this invite and create a new one.");
-        $("signedInInviteEntry").classList.add("hidden");
-        $("switchInviteAccount").classList.remove("hidden");
-        setStatus("This invitation is linked to a different Google email.");
+        setText("inviteValidationTitle", "This is an older, email-restricted invitation");
+        setText("inviteValidationMessage", "This link was made for a specific Google email and cannot be used by a different account. Ask the sender to cancel the old invite and create a fresh link. Then paste the new link below — you can stay signed in.");
+        // Never trap the recipient on an obsolete link: keep the paste field
+        // available so a fresh link can replace pendingInvite in this session.
+        $("signedInInviteEntry").classList.remove("hidden");
+        $("signedInInviteEntry").open = true;
+        $("switchInviteAccount").classList.add("hidden");
+        setStatus("This invitation is restricted. Paste a fresh link from the sender below.");
       } else {
         setText("inviteValidationTitle", "This invitation is unavailable");
         setText("inviteValidationMessage", "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.");
