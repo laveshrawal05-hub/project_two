@@ -140,13 +140,6 @@ export async function addPrivateSpaceRecord(user, pairId, type, payload) {
   return result.entryId;
 }
 
-export async function listPrivateSpaceProfiles(user, pairId) {
-  const records = await listPrivateSpaceRecords(user, pairId);
-  return records
-    .filter(record => record.type === "profile")
-    .map(({ id, authorUid, displayName, createdAt }) => ({ id, authorUid, displayName, createdAt }));
-}
-
 export async function savePrivateSpaceProfile(user, pairId, displayName) {
   const normalized = String(displayName || "").trim().replace(/\s+/g, " ");
   if (!normalized || normalized.length > 40 || /[\u0000-\u001f\u007f]/.test(normalized)) {
