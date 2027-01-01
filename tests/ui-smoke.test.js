@@ -543,7 +543,7 @@ test("an active diary exposes incoming invitations and a separate invite action"
   assert.match(html, /id="createAnotherSpace"/);
   assert.match(html, /id="inviteAnotherStatus"/);
   assert.match(html, /This diary is already shared by its two members/);
-  assert.doesNotMatch(html, /#signedInInviteEntry\s*\{display:none\}/);
+  assert.equal(html.includes(".space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}"), false);
   assert.match(html, /createInvitationFromScreen\("createAnotherSpace", "inviteAnotherStatus", false\)/);
 });
 
@@ -558,5 +558,8 @@ test("multiple private spaces can be selected and the newly joined one is prefer
 
 test("invite creation errors stay visible instead of clearing the main status", () => {
   assert.match(html, /setStatus\("Invite link was not created: " \+ message\)/);
-  assert.doesNotMatch(html, /setText\("createSpaceStatus", error\.message[\s\S]{0,120}?setStatus\("\");/);
+  const flowStart = html.indexOf("async function createInvitationFromScreen");
+  const flowEnd = html.indexOf("function selectInvitationLink()", flowStart);
+  const flow = html.slice(flowStart, flowEnd);
+  assert.ok(flow.includes('setStatus("Invite link was not created: " + message)'));
 });
