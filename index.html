@@ -1068,6 +1068,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
         const authorName = displayNamesByUid.get(item.authorUid) ||
           (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
+        const authorInitials = authorName.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+          .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase() || "♡";
         const pages = paginateRecordBody(item.body || "");
         return pages.map((pageBody, pageIndex) => {
           const actions = pageIndex === 0 && item.authorUid === currentUser.uid
@@ -1080,7 +1082,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           const pageDate = pageIndex === 0 ? date : "Continued on the next page";
           return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
             '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
-            '</strong><small class="record-author">By ' + escapeHtml(authorName) + ' · ' + escapeHtml(pageDate) + '</small></div>' + actions + '</div>' +
+            '</strong><div class="record-author-line"><span class="record-author-avatar" aria-hidden="true">' + escapeHtml(authorInitials) +
+            '</span><span class="record-author-meta"><span class="record-author-prefix">By</span><span class="record-author-name">' + escapeHtml(authorName) +
+            '</span></span><time class="record-date">' + escapeHtml(pageDate) + '</time></div></div>' + actions + '</div>' +
             '<p>' + escapeHtml(pageBody) + '</p></article>';
         });
       });
