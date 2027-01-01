@@ -417,7 +417,7 @@ async function redeemInvitation(request, env, identity) {
           )
       )`)
       .bind(uid, emailHash, deviceHash, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, emailHash,
-        uid, uid, uid, emailHash, emailHash, now),
+        uid, uid, uid, uid, emailHash, emailHash, now),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
