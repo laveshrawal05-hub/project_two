@@ -115,6 +115,8 @@ test("recipients can paste an invitation link before or after signing in", () =>
   assert.match(html, /sessionStorage\.setItem\(["']tw_pending_invite["']/);
   assert.match(html, /event\.key === "Enter"/);
   assert.match(html, /showInviteAcceptance\(\)/);
+  assert.match(html, /<details class="fold invite-paste" id="signedInInviteEntry">[\s\S]*?<summary>Already have an invitation link\?/);
+  assert.match(html, /\$\("signedInInviteEntry"\)\.open = true/);
 });
 
 
