@@ -333,7 +333,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     revokePrivateSpaceInvite,
     addPrivateSpaceRecord,
     listPrivateSpaceRecords,
-    listPrivateSpaceProfiles,
     savePrivateSpaceProfile,
     uploadPrivateSpacePhoto,
     listPrivateSpacePhotos,
@@ -598,10 +597,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     pairProfileRefreshInFlight = true;
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
+    let records = Array.isArray(knownRecords) ? knownRecords : null;
     try {
-      let records = Array.isArray(knownRecords)
-        ? knownRecords
-        : await listPrivateSpaceRecords(currentUser, pairId);
+      if (!records) records = await listPrivateSpaceRecords(currentUser, pairId);
       if (!activePair || activePair.pair_id !== pairId || currentUser?.uid !== userId || privacyLocked) return;
 
       let own = records.find(record => record.type === "profile" && record.authorUid === userId);
@@ -678,7 +676,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       return;
     }
     document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
-    await renderRecords();
+    if (activeTab === "photos") await refreshPairProfiles();
+    else await renderRecords();
   }
 
   async function refreshPairDeletionState() {
