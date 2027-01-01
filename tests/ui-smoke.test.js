@@ -700,7 +700,7 @@ test("additional-space setup can be cancelled before creating an invitation", ()
   const clickStart = html.indexOf('$("createAdditionalSpace").addEventListener("click"');
   const clickEnd = html.indexOf('$("confirmCreateAdditionalSpace").addEventListener', clickStart);
   const openHandler = html.slice(clickStart, clickEnd);
-  assert.ok(openHandler.includes('additionalSpaceSetup').toString());
+  assert.ok(openHandler.includes('additionalSpaceSetup'));
   assert.ok(!openHandler.includes('createInvitationFromScreen'));
   assert.ok(html.includes('Nothing was created. Your current diary is unchanged.'));
 });
