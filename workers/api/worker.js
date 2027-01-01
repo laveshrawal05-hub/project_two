@@ -178,25 +178,20 @@ function requireDb(env) {
 }
 
 async function createInvitation(request, env, identity) {
-  const { uid, email, emailVerified } = identity;
+  const { uid, emailVerified, signInProvider } = identity;
   const body = await readJson(request);
   const pairId = body?.pairId;
   const inviteId = body?.inviteId;
   const inviteProofHash = body?.inviteProofHash;
   const keyEnvelope = body?.keyEnvelope;
-  const recipientEmail = typeof body?.recipientEmail === "string" ? body.recipientEmail.trim().toLowerCase() : "";
-  const validEmail = value => typeof value === "string" &&
-    value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  if (identity.signInProvider !== "google.com" || !emailVerified ||
-      !validEmail(email) || !validEmail(recipientEmail) || recipientEmail === email ||
+  if (signInProvider !== "google.com" || !emailVerified ||
       !UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
       typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
       !validateKeyEnvelope(keyEnvelope) ||
-      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId,recipientEmail") {
-    return json({ error: "Use a verified Google account and enter the other person's Google email address." }, 400, request.headers.get("origin") || "");
+      Object.keys(body).sort().join(",") !== "inviteId,inviteProofHash,keyEnvelope,pairId") {
+    return json({ error: "Use a verified Google account to create this invitation." }, 400, request.headers.get("origin") || "");
   }
 
-  const recipientEmailHash = await sha256Hex(inviteId + ":" + recipientEmail);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
@@ -208,10 +203,10 @@ async function createInvitation(request, env, identity) {
       SELECT ?, ?, NULL, 'pending', ?, NULL
       WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
       .bind(pairId, uid, now, uid),
-    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash, recipient_email_hash)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?
+    env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
+      SELECT ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
-      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, recipientEmailHash, pairId, uid)
+      .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, pairId, uid)
   ]);
   if ((results[1]?.meta?.changes || 0) !== 1) {
     return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
