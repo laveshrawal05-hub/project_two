@@ -640,6 +640,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   }
 
   async function showActivePair(pair) {
+    clearPrivacyIdleLock();
     lastKnownPendingPair = null;
     setPreferredPairId(pair.pair_id);
     $("signedInInviteEntry").classList.remove("hidden");
