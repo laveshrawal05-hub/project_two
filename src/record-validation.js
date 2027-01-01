@@ -1,7 +1,8 @@
 const MAX_TEXT_LENGTH = 20_000;
 const ALLOWED_FIELDS = {
   diary: new Set(["title", "body"]),
-  chat: new Set(["body"])
+  chat: new Set(["body"]),
+  profile: new Set(["displayName"])
 };
 
 export function validatePrivatePayload(type, payload) {
@@ -20,6 +21,9 @@ export function validatePrivatePayload(type, payload) {
       throw new Error(`Invalid private field: ${key}`);
     }
     if (!value.trim()) throw new Error(`Private field ${key} cannot be empty.`);
+  }
+  if (type === "profile" && (payload.displayName.length > 40 || !payload.displayName.trim())) {
+    throw new Error("Choose a display name between 1 and 40 characters.");
   }
   // The Worker/D1 envelope allows at most 40,000 base64url ciphertext chars.
   // 28 KB of UTF-8 plaintext (including encrypted type/JSON overhead) stays
