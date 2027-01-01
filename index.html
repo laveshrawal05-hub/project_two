@@ -871,6 +871,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("Use the recipient's Google account.");
+      } else if (result?.reason === "same_email") {
+        setText("inviteValidationTitle", "Same Google email");
+        setText("inviteValidationMessage", "This invitation belongs to the same verified Google email. Use the original Google account instead of a second account with the same email.");
+        showInviteNotice("warning");
+      } else if (result?.reason === "email_already_paired") {
+        setText("inviteValidationTitle", "Email already linked");
+        setText("inviteValidationMessage", "This verified Google email is already linked to another private space. Sign in with the original Google account or end that space together first.");
+        showInviteNotice("warning");
       } else if (result?.reason === "wrong_recipient") {
         setText("inviteValidationTitle", "This invitation is for another Google account");
         setText("inviteValidationMessage", "Sign out and use the Google account the sender entered. If that email was mistyped, ask them to cancel this invite and create a new one.");
