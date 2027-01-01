@@ -1,5 +1,8 @@
 const DB_NAME = "project-two-private-keys";
 const STORE_NAME = "pair-keys";
+const DEVICE_STORE_NAME = "device-meta";
+const DEVICE_RECORD_KEY = "browser-device-id";
+const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 import { createPrivacyPinConfig, verifyPrivacyPinConfig } from "./privacy-pin.js";
 
 const encoder = new TextEncoder();
@@ -16,10 +19,13 @@ function fromBase64Url(value) {
 function openDatabase() {
   if (!globalThis.indexedDB) throw new Error("This browser does not support secure local key storage.");
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE_NAME)) {
         request.result.createObjectStore(STORE_NAME, { keyPath: "pairId" });
+      }
+      if (!request.result.objectStoreNames.contains(DEVICE_STORE_NAME)) {
+        request.result.createObjectStore(DEVICE_STORE_NAME, { keyPath: "key" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -35,6 +41,40 @@ function transactionRequest(db, mode, action) {
     request.onerror = () => reject(new Error("Private key storage operation failed."));
     transaction.onabort = () => reject(new Error("Private key storage transaction was aborted."));
   }).finally(() => db.close());
+}
+
+// A random, origin-scoped browser ID helps detect when two Google accounts
+// joined a pair from the same browser profile. It is not a hardware fingerprint
+// and cannot identify a person or reliably recognize other browsers/devices.
+export async function getOrCreateDeviceId() {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(DEVICE_STORE_NAME, "readwrite");
+      const store = transaction.objectStore(DEVICE_STORE_NAME);
+      let deviceId = null;
+      const request = store.get(DEVICE_RECORD_KEY);
+      request.onsuccess = () => {
+        const existing = request.result?.deviceId;
+        if (typeof existing === "string" && DEVICE_ID_RE.test(existing)) {
+          deviceId = existing;
+          return;
+        }
+        try {
+          deviceId = crypto.randomUUID();
+          store.put({ key: DEVICE_RECORD_KEY, deviceId, createdAt: Date.now() });
+        } catch {
+          transaction.abort();
+        }
+      };
+      request.onerror = () => transaction.abort();
+      transaction.oncomplete = () => resolve(deviceId);
+      transaction.onerror = () => reject(new Error("Could not read this browser's local identity."));
+      transaction.onabort = () => reject(new Error("Could not create this browser's local identity."));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 // The raw pair secret is imported as a non-extractable HKDF CryptoKey before
