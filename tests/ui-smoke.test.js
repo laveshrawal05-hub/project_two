@@ -658,3 +658,34 @@ test("shared diary saves optimistically and syncs using compact server revisions
   assert.doesNotMatch(html, /\}, 15_000\);/);
   assert.doesNotMatch(html, /\}, 7000\);/);
 });
+
+
+test("pasting an invitation as an already-member account reopens that account's spaces", () => {
+  assert.match(html, /const acceptanceShown = await showInviteAcceptance\\(\\);\\s*if \\(!acceptanceShown\\) await refreshSpaces\\(\\);/);
+  const acceptance = html.slice(html.indexOf("async function showInviteAcceptance"), html.indexOf("async function refreshSpaces"));
+  assert.match(acceptance, /result\\?\\.alreadyMember === true/);
+  assert.match(acceptance, /pendingInvite = null/);
+});
+
+test("a deleted shared space is hidden and cleaned on the remaining member's device", () => {
+  const start = html.indexOf("async function verifyActiveSpaceMembership");
+  const end = html.indexOf("function readPreferredPairId", start);
+  const membership = html.slice(start, end);
+  assert.match(membership, /hideSpacePanels\\(\\)/);
+  assert.match(membership, /showNoPair\\(\\)/);
+  assert.match(membership, /removePairSecret\\(pairId\\)/);
+  assert.match(membership, /privacyPinConfigured = false/);
+  assert.match(membership, /your Google account remains signed in/);
+  assert.match(html, /verifyActiveSpaceMembership\\(true\\)/);
+});
+
+test("the app supports per-space nicknames without changing the Google account profile", () => {
+  assert.match(html, /Your name in this private space/);
+  assert.match(html, /Your nickname or any name you like/);
+  assert.match(html, /your Google account name stays unchanged/);
+  const start = html.indexOf("async function refreshPairProfiles");
+  const end = html.indexOf("async function showActivePair", start);
+  const profiles = html.slice(start, end);
+  assert.match(profiles, /setText\\("hello", "Hello, " \\+ \\(own\\?\\.displayName \\|\\| "friend"\\)\\)/);
+  assert.match(html, /setText\\("hello", "Your little universe"\\)/);
+});
