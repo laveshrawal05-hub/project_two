@@ -710,7 +710,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
 
       if (result?.valid === true) {
-            $("signedInInviteEntry").classList.add("hidden");
+        $("signedInInviteEntry").classList.add("hidden");
         $("acceptInvitePanel").classList.remove("hidden");
         $("inviteSignedInEmail").textContent = currentUser.email || "your Google account";
         setStatus("Invitation verified. Join to open your shared diary.");
@@ -1504,7 +1504,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("inviteLink").value = "";
       ownedPendingPairId = null;
       lastKnownPendingPair = null;
-        setStatus("Invitation cancelled. You can now create a fresh private space.");
+      setStatus("Invitation cancelled. You can now create a fresh private space.");
       await refreshSpaces();
     } catch (error) {
       setStatus(error.message || "The invitation could not be cancelled.");
