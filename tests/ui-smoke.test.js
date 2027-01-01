@@ -356,7 +356,7 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /recordSearch\.addEventListener\("input"/);
   assert.match(html, /data-edit-record/);
   assert.match(html, /data-delete-record/);
-  assert.match(html, /updatePrivateSpaceRecord\(currentUser, activePair\.pair_id/);
+  assert.match(html, /updatePrivateSpaceRecord\(currentUser, pairId/);
   assert.match(html, /renderRecords\(true\)/);
   assert.match(book, /Previous memory page/);
   assert.match(book, /Next memory page/);
@@ -641,4 +641,22 @@ test("diary reading cards use a compact vertical rhythm without shrinking messag
   assert.match(book, /\.book-page \.record-card p\{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1\.38\}/);
   assert.match(book, /const availableHeight = records\.clientHeight/);
   assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
+});
+
+
+test("shared diary saves optimistically and syncs using compact server revisions", async () => {
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../workers/api/worker.js", import.meta.url), "utf8");
+  assert.match(api, /export async function getPrivateSpaceRecordRevision/);
+  assert.match(api, /return \{\s*id: result\.entryId,[\s\S]*?createdAt: result\.createdAt/);
+  assert.match(worker, /SELECT record_revision FROM pairs/);
+  assert.match(worker, /UPDATE pairs SET record_revision = record_revision \+ 1/);
+  assert.match(html, /async function refreshSharedRecordsIfChanged\(\)/);
+  assert.match(html, /const canUseCache = useCache && serverRevision !== null/);
+  assert.match(html, /cachedRecordsRevision = previousRevision \+ 1/);
+  assert.match(html, /title="Delete your note" aria-label="Delete your note">🗑/);
+  assert.match(html, /refreshSharedRecordsIfChanged\(\)/);
+  assert.match(html, /\}, 4_000\);/);
+  assert.doesNotMatch(html, /\}, 15_000\);/);
+  assert.doesNotMatch(html, /\}, 7000\);/);
 });

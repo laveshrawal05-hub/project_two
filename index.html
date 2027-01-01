@@ -333,6 +333,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     listPrivateSpaces,
     revokePrivateSpaceInvite,
     addPrivateSpaceRecord,
+    getPrivateSpaceRecordRevision,
     listPrivateSpaceRecords,
     savePrivateSpaceProfile,
     uploadPrivateSpacePhoto,
@@ -410,6 +411,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let deletionStatusReadyForPair = null;
   let cachedRecords = null;
   let cachedRecordsPairId = null;
+  let cachedRecordsRevision = null;
+  let cachedRecordsRevisionPairId = null;
+  let sharedRecordRefreshInFlight = false;
   let editingRecordId = null;
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
@@ -513,6 +517,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("records").innerHTML = "";
     cachedRecords = null;
     cachedRecordsPairId = null;
+    cachedRecordsRevision = null;
+    cachedRecordsRevisionPairId = null;
     editingRecordId = null;
     if ($("recordSearch")) $("recordSearch").value = "";
     document.dispatchEvent(new Event("tw:clear-record-editor"));
@@ -643,6 +649,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     clearPrivacyIdleLock();
     lastKnownPendingPair = null;
     setPreferredPairId(pair.pair_id);
+    if (activePair?.pair_id !== pair.pair_id) {
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cachedRecordsRevision = null;
+      cachedRecordsRevisionPairId = null;
+    }
     $("signedInInviteEntry").classList.remove("hidden");
     activePair = pair;
     $("activePair").dataset.privacyLocked = "pending";
@@ -668,9 +680,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       if (!privacyPinConfigured) {
         cachedRecords = null;
         cachedRecordsPairId = null;
+        cachedRecordsRevision = null;
+        cachedRecordsRevisionPairId = null;
       } else if (privacyLocked) {
         cachedRecords = null;
         cachedRecordsPairId = null;
+        cachedRecordsRevision = null;
+        cachedRecordsRevisionPairId = null;
       }
     } catch (error) {
       // Fail closed if the local privacy setting cannot be read.
@@ -1040,10 +1056,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
     try {
-      // listPrivateSpaceRecords follows the server cursor until the whole encrypted
-      // history has been fetched and decrypted locally; search never reaches the API.
+      let serverRevision = null;
+      try {
+        serverRevision = await getPrivateSpaceRecordRevision(currentUser, pairId);
+      } catch {
+        // Older Worker versions remain usable: fall back to the full encrypted list.
+      }
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
+      // The small server revision lets a post-save render reuse its local decrypted
+      // list, but only when no partner write happened alongside our own action.
+      const canUseCache = useCache && serverRevision !== null &&
+        cachedRecordsPairId === pairId && Array.isArray(cachedRecords) &&
+        cachedRecordsRevisionPairId === pairId && cachedRecordsRevision === serverRevision;
       let items;
-      if (useCache && cachedRecordsPairId === pairId && Array.isArray(cachedRecords)) {
+      if (canUseCache) {
         items = cachedRecords;
       } else {
         items = await listPrivateSpaceRecords(currentUser, pairId);
@@ -1076,7 +1102,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           const actions = pageIndex === 0 && item.authorUid === currentUser.uid
             ? '<div class="record-card-actions">' +
               '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
-              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete" aria-label="Delete this record">×</button>' +
+              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete your note" aria-label="Delete your note">🗑</button>' +
               '</div>'
             : "";
           const pageTitle = pageIndex === 0 ? title : title + " · continued";
@@ -1096,6 +1122,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         cards.push('<article class="record-card empty-record">' + escapeHtml(emptyText) + '</article>');
       }
       $("records").innerHTML = cards.join("");
+      if (serverRevision !== null) {
+        cachedRecordsRevision = serverRevision;
+        cachedRecordsRevisionPairId = pairId;
+      } else {
+        cachedRecordsRevision = null;
+        cachedRecordsRevisionPairId = null;
+      }
       $("records").querySelectorAll("[data-edit-record]").forEach(button => {
         button.addEventListener("click", () => {
           const item = filtered.find(record => record.id === button.dataset.editRecord);
@@ -1115,14 +1148,30 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("records").querySelectorAll("[data-delete-record]").forEach(button => {
         button.addEventListener("click", async () => {
           if (editingRecordId === button.dataset.deleteRecord) cancelRecordEdit();
+          const pairId = activePair.pair_id;
+          const baseRecords = cachedRecordsPairId === pairId && Array.isArray(cachedRecords)
+            ? cachedRecords : null;
+          const previousRevision = cachedRecordsRevisionPairId === pairId
+            ? cachedRecordsRevision : null;
           button.disabled = true;
           setStatus("Deleting your encrypted record…");
           try {
-            await deletePrivateSpaceRecord(currentUser, activePair.pair_id, button.dataset.deleteRecord);
-            cachedRecords = null;
-            cachedRecordsPairId = null;
-            setStatus("Your record was deleted.");
-            await renderRecords();
+            await deletePrivateSpaceRecord(currentUser, pairId, button.dataset.deleteRecord);
+            if (baseRecords && Number.isSafeInteger(previousRevision)) {
+              cachedRecords = baseRecords.filter(record => record.id !== button.dataset.deleteRecord);
+              cachedRecordsPairId = pairId;
+              cachedRecordsRevision = previousRevision + 1;
+              cachedRecordsRevisionPairId = pairId;
+              setStatus("Your record was deleted.");
+              await renderRecords(true);
+            } else {
+              cachedRecords = null;
+              cachedRecordsPairId = null;
+              cachedRecordsRevision = null;
+              cachedRecordsRevisionPairId = null;
+              setStatus("Your record was deleted.");
+              await renderRecords();
+            }
           } catch (error) {
             setStatus(error.message || "Could not delete this record.");
             button.disabled = false;
@@ -1164,6 +1213,36 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
+  async function refreshSharedRecordsIfChanged() {
+    if (!currentUser || !activePair || activeTab === "photos" || privacyLocked ||
+        document.visibilityState !== "visible" || sharedRecordRefreshInFlight) return;
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    sharedRecordRefreshInFlight = true;
+    try {
+      const revision = await getPrivateSpaceRecordRevision(currentUser, pairId);
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId ||
+          !currentUser || currentUser.uid !== userId) return;
+      if (cachedRecordsRevisionPairId !== pairId || cachedRecordsRevision === null ||
+          revision !== cachedRecordsRevision) {
+        cachedRecords = null;
+        cachedRecordsPairId = null;
+        cachedRecordsRevision = null;
+        cachedRecordsRevisionPairId = null;
+        await renderRecords();
+      }
+    } catch {
+      // Keep older deployments and temporary summary failures functional.
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cachedRecordsRevision = null;
+      cachedRecordsRevisionPairId = null;
+      await renderRecords();
+    } finally {
+      sharedRecordRefreshInFlight = false;
+    }
+  }
+
   function cancelRecordEdit() {
     editingRecordId = null;
     $("recordForm").reset();
@@ -1187,6 +1266,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("refreshRecords").addEventListener("click", () => {
     cachedRecords = null;
     cachedRecordsPairId = null;
+    cachedRecordsRevision = null;
+    cachedRecordsRevisionPairId = null;
     renderRecords();
   });
   document.addEventListener("tw:cancel-record-edit", cancelRecordEdit);
@@ -1287,6 +1368,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     privacyLocked = true;
     cachedRecords = null;
     cachedRecordsPairId = null;
+    cachedRecordsRevision = null;
+    cachedRecordsRevisionPairId = null;
     clearRenderedPrivateMedia();
     document.dispatchEvent(new Event("tw:privacy-lock-show"));
     setStatus("Your diary, letters and photos are hidden on this device.");
@@ -1806,7 +1889,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   });
 
-  $("refreshRecords").addEventListener("click", renderRecords);
   $("pairDisplayName").addEventListener("input", () => {
     $("pairDisplayName").dataset.editing = "true";
   });
@@ -1946,21 +2028,57 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const payload = activeTab === "diary"
       ? { title: $("recordTitle").value.trim(), body }
       : { body };
+    const pairId = activePair.pair_id;
     const recordId = editingRecordId;
+    const baseRecords = cachedRecordsPairId === pairId && Array.isArray(cachedRecords)
+      ? cachedRecords : null;
+    const previousRevision = cachedRecordsRevisionPairId === pairId
+      ? cachedRecordsRevision : null;
     $("saveRecord").disabled = true;
     setStatus(recordId ? "Encrypting your changes…" : "Encrypting on this device and saving…");
     try {
       if (recordId) {
-        await updatePrivateSpaceRecord(currentUser, activePair.pair_id, recordId, activeTab, payload);
+        await updatePrivateSpaceRecord(currentUser, pairId, recordId, activeTab, payload);
+        if (baseRecords && Number.isSafeInteger(previousRevision) &&
+            baseRecords.some(record => record.id === recordId)) {
+          cachedRecords = baseRecords.map(record =>
+            record.id === recordId ? { ...record, ...payload, type: activeTab } : record
+          );
+          cachedRecordsPairId = pairId;
+          cachedRecordsRevision = previousRevision + 1;
+          cachedRecordsRevisionPairId = pairId;
+        } else {
+          cachedRecords = null;
+          cachedRecordsPairId = null;
+          cachedRecordsRevision = null;
+          cachedRecordsRevisionPairId = null;
+        }
         setStatus("Your changes were saved privately. ♡");
       } else {
-        await addPrivateSpaceRecord(currentUser, activePair.pair_id, activeTab, payload);
+        const created = await addPrivateSpaceRecord(currentUser, pairId, activeTab, payload);
+        if (baseRecords && Number.isSafeInteger(previousRevision)) {
+          cachedRecords = [...baseRecords, {
+            id: created.id,
+            authorUid: created.authorUid,
+            createdAt: created.createdAt,
+            type: activeTab,
+            ...payload
+          }];
+          cachedRecordsPairId = pairId;
+          cachedRecordsRevision = previousRevision + 1;
+          cachedRecordsRevisionPairId = pairId;
+        } else {
+          cachedRecords = null;
+          cachedRecordsPairId = null;
+          cachedRecordsRevision = null;
+          cachedRecordsRevisionPairId = null;
+        }
         setStatus(activeTab === "diary" ? "Your memory was encrypted and saved. ♡" : "Your message was encrypted and sent. ♡");
       }
-      cachedRecords = null;
-      cachedRecordsPairId = null;
+      const canRenderFromCache = cachedRecordsPairId === pairId &&
+        cachedRecordsRevisionPairId === pairId && Number.isSafeInteger(cachedRecordsRevision);
       cancelRecordEdit();
-      await renderRecords();
+      await renderRecords(canRenderFromCache);
     } catch (error) {
       setStatus(error.message || "The encrypted record could not be saved.");
     } finally {
@@ -1996,16 +2114,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setText("authMessage", error.message || "Google redirect sign-in could not be completed.");
     $("googleLogin").disabled = false;
   });
-  // Keep diary/chat feeling current without polling in background tabs.
-  setInterval(() => {
-    if (document.visibilityState !== "visible" || !currentUser) return;
-    if (activePair) {
-      if (activeTab !== "photos") renderRecords();
-      else refreshPairProfiles();
-    } else {
-      refreshSpaces();
-    }
-  }, 15_000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       clearPrivacyIdleLock();
@@ -2027,16 +2135,19 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     else showSignedOut();
   });
 
-  // Poll text records while the shared space is visible. Hidden tabs stop
-  // making requests, and the single-flight guard prevents overlapping loads.
+  // Check only the tiny record revision in the background. Full encrypted
+  // history is fetched and decrypted only when the revision actually changes.
   setInterval(() => {
-    if (document.visibilityState === "visible" && activePair) {
+    if (document.visibilityState !== "visible" || !currentUser) return;
+    if (activePair) {
       refreshPairDeletionState();
-      if (activeTab !== "photos") renderRecords();
+      if (activeTab !== "photos") refreshSharedRecordsIfChanged();
       else refreshPairProfiles();
+    } else {
+      refreshSpaces();
     }
-  }, 7000);
+  }, 4_000);
 </script>
-<script src="src/diary-book.js?v=writing-first-simple-form-1" defer></script>
+<script src="src/diary-book.js?v=shared-record-sync-1" defer></script>
 </body>
 </html>

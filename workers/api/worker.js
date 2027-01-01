@@ -640,9 +640,15 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
   if (entryId) {
     if (!UUID_RE.test(entryId)) return json({ error: "Invalid record ID" }, 400, origin);
     if (request.method === "DELETE") {
-      const deleted = await env.DB.prepare(`DELETE FROM entries
-        WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid).run();
-      if ((deleted.meta?.changes || 0) !== 1) {
+      const results = await env.DB.batch([
+        env.DB.prepare(`UPDATE pairs SET record_revision = record_revision + 1
+          WHERE pair_id = ? AND EXISTS (
+            SELECT 1 FROM entries WHERE pair_id = ? AND entry_id = ? AND author_uid = ?
+          )`).bind(pairId, pairId, entryId, uid),
+        env.DB.prepare(`DELETE FROM entries
+          WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`).bind(pairId, entryId, uid)
+      ]);
+      if ((results[1]?.meta?.changes || 0) !== 1) {
         return json({ error: "Record not found or only its author can delete it" }, 404, origin);
       }
       return json({ deleted: true }, 200, origin);
@@ -652,11 +658,17 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
       if (!validateRecordEnvelope(body) || Object.keys(body).sort().join(",") !== "ciphertext,iv,salt,version") {
         return json({ error: "Invalid encrypted record" }, 400, origin);
       }
-      const updated = await env.DB.prepare(`UPDATE entries
-        SET version = 1, salt = ?, iv = ?, ciphertext = ?
-        WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`)
-        .bind(body.salt, body.iv, body.ciphertext, pairId, entryId, uid).run();
-      if ((updated.meta?.changes || 0) !== 1) {
+      const results = await env.DB.batch([
+        env.DB.prepare(`UPDATE entries
+          SET version = 1, salt = ?, iv = ?, ciphertext = ?
+          WHERE pair_id = ? AND entry_id = ? AND author_uid = ?`)
+          .bind(body.salt, body.iv, body.ciphertext, pairId, entryId, uid),
+        env.DB.prepare(`UPDATE pairs SET record_revision = record_revision + 1
+          WHERE pair_id = ? AND EXISTS (
+            SELECT 1 FROM entries WHERE pair_id = ? AND entry_id = ? AND author_uid = ?
+          )`).bind(pairId, pairId, entryId, uid)
+      ]);
+      if ((results[0]?.meta?.changes || 0) !== 1) {
         return json({ error: "Record not found or only its author can edit it" }, 404, origin);
       }
       return json({ updated: true }, 200, origin);
@@ -665,7 +677,13 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
   }
 
   if (request.method === "GET") {
-    const cursorValue = new URL(request.url).searchParams.get("before");
+    const search = new URL(request.url).searchParams;
+    if (search.get("summary") === "1") {
+      const result = await env.DB.prepare(`SELECT record_revision FROM pairs WHERE pair_id = ? LIMIT 1`)
+        .bind(pairId).first();
+      return json({ revision: Number(result?.record_revision || 0) }, 200, origin);
+    }
+    const cursorValue = search.get("before");
     let sql = `SELECT entry_id, author_uid, version, salt, iv, ciphertext, created_at
       FROM entries WHERE pair_id = ?`;
     const bindings = [pairId];
@@ -695,9 +713,14 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
     }
     const newEntryId = crypto.randomUUID();
     const createdAt = Date.now();
-    await env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
-      VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
-      .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt).run();
+    const results = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
+        VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
+        .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt),
+      env.DB.prepare(`UPDATE pairs SET record_revision = record_revision + 1 WHERE pair_id = ?`)
+        .bind(pairId)
+    ]);
+    if ((results[0]?.meta?.changes || 0) !== 1) throw new Error("Encrypted record could not be saved");
     return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, origin);
   }
   return json({ error: "Method not allowed" }, 405, origin);

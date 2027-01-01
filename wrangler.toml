@@ -1,5 +1,5 @@
 name = "project-two-api"
-main = "worker/index.js"
+main = "workers/api/worker.js"
 compatibility_date = "2026-12-29"
 workers_dev = true
 

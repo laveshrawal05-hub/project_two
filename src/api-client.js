@@ -139,7 +139,11 @@ export async function addPrivateSpaceRecord(user, pairId, type, payload) {
     method: "POST",
     body: encrypted
   });
-  return result.entryId;
+  return {
+    id: result.entryId,
+    authorUid: result.authorUid,
+    createdAt: result.createdAt
+  };
 }
 
 export async function savePrivateSpaceProfile(user, pairId, displayName) {
@@ -155,8 +159,18 @@ export async function savePrivateSpaceProfile(user, pairId, displayName) {
     await updatePrivateSpaceRecord(user, pairId, existing.id, "profile", { displayName: normalized });
     return { id: existing.id, displayName: normalized };
   }
-  const id = await addPrivateSpaceRecord(user, pairId, "profile", { displayName: normalized });
-  return { id, displayName: normalized };
+  const created = await addPrivateSpaceRecord(user, pairId, "profile", { displayName: normalized });
+  return { id: created.id, displayName: normalized };
+}
+
+export async function getPrivateSpaceRecordRevision(user, pairId) {
+  const path = "/v1/pairs/" + encodeURIComponent(pairId) + "/entries?summary=1";
+  const result = await apiRequest(user, path);
+  const revision = Number(result.revision);
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw new Error("The shared diary sync status is unavailable.");
+  }
+  return revision;
 }
 
 export async function listPrivateSpaceRecords(user, pairId) {
