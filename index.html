@@ -604,7 +604,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
       let own = records.find(record => record.type === "profile" && record.authorUid === userId);
       if (!own) {
-        const googleName = String(currentUser.displayName || "").trim().replace(/\\s+/g, " ").slice(0, 40);
+        const googleName = String(currentUser.displayName || "").trim().replace(/\s+/g, " ").slice(0, 40);
         if (googleName) {
           const saved = await savePrivateSpaceProfile(currentUser, pairId, googleName);
           own = { id: saved.id, authorUid: userId, type: "profile", displayName: saved.displayName };
@@ -1740,7 +1740,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !activePair || privacyLocked) return;
     const button = $("savePairDisplayName");
     const input = $("pairDisplayName");
-    const name = input.value.trim().replace(/\\s+/g, " ");
+    const name = input.value.trim().replace(/\s+/g, " ");
     if (!name || name.length > 40) {
       setText("pairProfileStatus", "Choose a name between 1 and 40 characters.");
       input.focus();
