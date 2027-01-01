@@ -160,12 +160,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
               <button class="secondary hidden" id="retryInviteCheck" type="button">Check invitation again</button>
             </div>
           </div>
-          <div class="invite-paste" id="signedInInviteEntry">
-            <label class="field" for="signedInInviteUrl"><span>Have an invitation link? Paste it here</span></label>
+          <details class="fold invite-paste" id="signedInInviteEntry">
+            <summary>Already have an invitation link? Paste it here</summary>
+            <label class="field" for="signedInInviteUrl"><span>Invitation link</span></label>
             <textarea id="signedInInviteUrl" rows="2" placeholder="Paste the full invitation link here" spellcheck="false" autocomplete="off"></textarea>
             <button class="secondary" id="continueSignedInInvite" type="button">Continue with invitation</button>
             <div class="toast" id="signedInInviteEntryStatus" role="status" aria-live="polite"></div>
-          </div>
+          </details>
           <div id="backupNotice" class="space-state" role="status"></div>
           <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
@@ -750,6 +751,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("inviteValidationMessage").textContent =
           "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.";
         $("signedInInviteEntry").classList.remove("hidden");
+        $("signedInInviteEntry").open = true;
         pendingInvite = null;
         inviteCheckCache = null;
         try { sessionStorage.removeItem("tw_pending_invite"); } catch {}
