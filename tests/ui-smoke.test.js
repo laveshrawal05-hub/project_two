@@ -535,3 +535,28 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
   assert.match(book, /Just write below and tap Save/);
   assert.match(html, /Save to our diary ♡/);
 });
+
+
+test("an active diary exposes incoming invitations and a separate invite action", () => {
+  assert.match(html, /id="signedInInviteEntry"/);
+  assert.match(html, /id="signedInInviteUrl"/);
+  assert.match(html, /id="createAnotherSpace"/);
+  assert.match(html, /id="inviteAnotherStatus"/);
+  assert.match(html, /This diary is already shared by its two members/);
+  assert.doesNotMatch(html, /#signedInInviteEntry\s*\{display:none\}/);
+  assert.match(html, /createInvitationFromScreen\("createAnotherSpace", "inviteAnotherStatus", false\)/);
+});
+
+test("multiple private spaces can be selected and the newly joined one is preferred", () => {
+  assert.match(html, /id="spaceSwitcherWrap"/);
+  assert.match(html, /id="spaceSwitcher"/);
+  assert.match(html, /function setPreferredPairId\(pairId\)/);
+  assert.match(html, /const preferred = spaces\.find\(pair => pair\.pair_id === preferredPairId\)/);
+  assert.match(html, /setPreferredPairId\(joined\.pairId\)/);
+  assert.match(html, /sessionStorage\.setItem\("tw_preferred_space"/);
+});
+
+test("invite creation errors stay visible instead of clearing the main status", () => {
+  assert.match(html, /setStatus\("Invite link was not created: " \+ message\)/);
+  assert.doesNotMatch(html, /setText\("createSpaceStatus", error\.message[\s\S]{0,120}?setStatus\("\");/);
+});

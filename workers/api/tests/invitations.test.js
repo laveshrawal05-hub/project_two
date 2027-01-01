@@ -79,7 +79,7 @@ function makeDb(row) {
   };
 }
 
-async function runAs(uid, url, body, DB) {
+async function runAs(uid, url, body, DB, method = "POST") {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async urlValue => {
     assert.match(String(urlValue), /securetoken@system\.gserviceaccount\.com/);
@@ -91,13 +91,13 @@ async function runAs(uid, url, body, DB) {
   try {
     const token = await makeToken(uid);
     const response = await worker.fetch(new Request(url, {
-      method: "POST",
+      method,
       headers: {
         authorization: "Bearer " + token,
         "content-type": "application/json",
         origin: "https://project-two-preview.pages.dev"
       },
-      body: JSON.stringify(body)
+      ...(method === "GET" || method === "DELETE" ? {} : { body: JSON.stringify(body) })
     }), { DB, FIREBASE_PROJECT_ID: PROJECT_ID });
     return { status: response.status, body: await response.json() };
   } finally {
@@ -296,4 +296,65 @@ test("invitation check rejects expired and consumed invitations for non-members"
     expires_at: Date.now() + 60_000
   });
   assert.deepEqual(consumed.body, { valid: false, reason: "unavailable" });
+});
+
+
+test("an owner can revoke an unused pending invitation", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => {
+              assert.match(sql, /FROM pairs/);
+              assert.deepEqual(values, [pairId, "sender-uid"]);
+              return { pair_id: pairId };
+            }
+          };
+        }
+      };
+    },
+    async batch(batchStatements) {
+      statements.push(...batchStatements);
+      assert.equal(batchStatements.length, 2);
+      assert.match(batchStatements[0].sql, /DELETE FROM invitations/);
+      assert.match(batchStatements[1].sql, /DELETE FROM pairs/);
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const result = await runAs(
+    "sender-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/pairs/" + pairId + "/invitation",
+    null,
+    DB,
+    "DELETE"
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { revoked: true });
+  assert.equal(statements.length, 2);
+});
+
+test("an active diary cannot be removed through pending invitation cancellation", async () => {
+  const DB = {
+    prepare(sql) {
+      return {
+        bind() {
+          return { first: async () => null };
+        }
+      };
+    },
+    async batch() {
+      assert.fail("The cancellation batch must not run for an active diary.");
+    }
+  };
+  const result = await runAs(
+    "sender-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/pairs/" + pairId + "/invitation",
+    null,
+    DB,
+    "DELETE"
+  );
+  assert.equal(result.status, 404);
+  assert.match(result.body.error, /Pending invitation not found or already accepted/);
 });
