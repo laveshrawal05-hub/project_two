@@ -625,7 +625,7 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=4/);
+  assert.match(html, /src\/social-ui\.css\?v=5/);
   assert.match(html, /src\/social-ui\.js\?v=3/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
