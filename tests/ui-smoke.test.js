@@ -625,7 +625,7 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=3/);
+  assert.match(html, /src\/social-ui\.css\?v=4/);
   assert.match(html, /src\/social-ui\.js\?v=3/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
@@ -653,6 +653,7 @@ test("social mobile styles provide a safe-area bottom bar and keep diary writing
   assert.match(css, /\.mobile-page-nav\{display:none!important\}/);
   assert.match(css, /padding:12px 14px 108px/);
   assert.match(css, /#appStatus:empty,#backupNotice:empty,#exportNotice:empty/);
+  assert.doesNotMatch(css, /#auth>\\.line\\{display:none/);
 });
 
 test("signed-in dashboard card avoids notebook binding stripes and keeps a clean background", () => {
