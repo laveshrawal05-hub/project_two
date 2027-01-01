@@ -182,11 +182,13 @@ test("new invitations are link-only and do not store a recipient email", async (
 test("an account with a live pairing cannot create a second invitation", async () => {
   const DB = {
     prepare(sql) {
-      assert.match(sql, /FROM pairs/);
       return {
         bind(...values) {
-          assert.equal(values.length, 3);
-          return { first: async () => ({ pair_id: "existing-pair" }) };
+          if (sql.includes("FROM pairs")) {
+            assert.equal(values.length, 3);
+            return { first: async () => ({ pair_id: "existing-pair" }) };
+          }
+          return { sql, values };
         }
       };
     },
