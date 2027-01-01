@@ -813,6 +813,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("This invitation is linked to a different Google email.");
+      } else if (result?.reason === "already_paired") {
+        setText("inviteValidationTitle", "This Google account already has a private space");
+        setText("inviteValidationMessage", "Each Google account can be paired with only one person at a time. Open your existing space, or ask both people in that space to agree to end it before joining another.");
+        $("signedInInviteEntry").classList.add("hidden");
+        setStatus("This account already belongs to another private pairing.");
       } else {
         setText("inviteValidationTitle", "This invitation is unavailable");
         setText("inviteValidationMessage", "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.");

@@ -201,15 +201,45 @@ async function createInvitation(request, env, identity) {
       .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
     env.DB.prepare(`INSERT INTO pairs (pair_id, owner_uid, partner_uid, status, created_at, activated_at)
       SELECT ?, ?, NULL, 'pending', ?, NULL
-      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
-      .bind(pairId, uid, now, uid),
+      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5
+      AND NOT EXISTS (
+        SELECT 1 FROM pairs existing
+        LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
+        WHERE (existing.owner_uid = ? OR existing.partner_uid = ?)
+          AND (
+            existing.status = 'active'
+            OR (existing.status = 'pending'
+              AND existing_invitation.consumed_at IS NULL
+              AND existing_invitation.expires_at > ?)
+          )
+      )`)
+      .bind(pairId, uid, now, uid, uid, uid, now),
     env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
       SELECT ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
       .bind(tokenHash, pairId, uid, expiresAt, now, JSON.stringify(keyEnvelope), inviteProofHash, pairId, uid)
   ]);
   if ((results[1]?.meta?.changes || 0) !== 1) {
-    return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
+    const count = results[0]?.results?.[0]?.count || 0;
+    if (count > 5) {
+      return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
+    }
+    const existing = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+      LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
+      WHERE (existing.owner_uid = ? OR existing.partner_uid = ?)
+        AND (
+          existing.status = 'active'
+          OR (existing.status = 'pending'
+            AND existing_invitation.consumed_at IS NULL
+            AND existing_invitation.expires_at > ?)
+        )
+      LIMIT 1`).bind(uid, uid, now).first();
+    if (existing) {
+      return json({ error: "This Google account already has a private pairing. Open that space, or end it together before starting another." },
+        409, request.headers.get("origin") || "");
+    }
+    return json({ error: "The invitation could not be created. Please try again." },
+      409, request.headers.get("origin") || "");
   }
   if ((results[2]?.meta?.changes || 0) !== 1) throw new Error("Invitation could not be stored");
   return json({ pairId, expiresAt }, 201, request.headers.get("origin") || "");
@@ -267,6 +297,24 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
   }
 
+  // A Google account can belong to only one active pairing (or one live
+  // pending invitation as its owner). This check gives the recipient a clear
+  // reason before exposing the encrypted handoff envelope.
+  const existingPair = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+    LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
+    WHERE existing.pair_id <> ?
+      AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+      AND (
+        existing.status = 'active'
+        OR (existing.status = 'pending'
+          AND existing_invitation.consumed_at IS NULL
+          AND existing_invitation.expires_at > ?)
+      )
+    LIMIT 1`).bind(invitation.pair_id, uid, uid, Date.now()).first();
+  if (existingPair) {
+    return json({ valid: false, reason: "already_paired" }, 200, request.headers.get("origin") || "");
+  }
+
   // Return the encrypted key envelope only after proving possession of the
   // invitation secret and confirming this is the intended, different account.
   // It remains encrypted to the fragment secret and is not usable by the API.
@@ -311,8 +359,20 @@ async function redeemInvitation(request, env, identity) {
           AND (recipient_email_hash IS NULL OR recipient_email_hash = ?)
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
-      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
-      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid),
+      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20
+      AND NOT EXISTS (
+        SELECT 1 FROM pairs existing
+        LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
+        WHERE existing.pair_id <> pairs.pair_id
+          AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+          AND (
+            existing.status = 'active'
+            OR (existing.status = 'pending'
+              AND existing_invitation.consumed_at IS NULL
+              AND existing_invitation.expires_at > ?)
+          )
+      )`)
+      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid, uid, uid, now),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
@@ -326,8 +386,29 @@ async function redeemInvitation(request, env, identity) {
   const rows = results[2]?.results || [];
   if (!rows.length) {
     const count = results[0]?.results?.[0]?.count || 0;
-    return json({ error: count > 20 ? "Invitation attempts are temporarily limited." : "Invitation is invalid, expired, already used, or belongs to this account." },
-      count > 20 ? 429 : 400, request.headers.get("origin") || "");
+    if (count > 20) {
+      return json({ error: "Invitation attempts are temporarily limited." }, 429, request.headers.get("origin") || "");
+    }
+    const occupied = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+      LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
+      WHERE existing.pair_id <> (
+        SELECT pair_id FROM invitations
+        WHERE token_hash = ? AND invite_proof_hash = ?
+      )
+        AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+        AND (
+          existing.status = 'active'
+          OR (existing.status = 'pending'
+            AND existing_invitation.consumed_at IS NULL
+            AND existing_invitation.expires_at > ?)
+        )
+      LIMIT 1`).bind(tokenHash, inviteProofHash, uid, uid, now).first();
+    if (occupied) {
+      return json({ error: "This Google account already belongs to another private pairing. Both people must agree to end that space before joining another." },
+        409, request.headers.get("origin") || "");
+    }
+    return json({ error: "Invitation is invalid, expired, already used, or belongs to this account." },
+      400, request.headers.get("origin") || "");
   }
   let keyEnvelope;
   try { keyEnvelope = JSON.parse(rows[0].key_envelope); }

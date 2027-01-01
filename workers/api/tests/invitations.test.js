@@ -60,19 +60,25 @@ async function recipientHash(invite, email) {
   return Buffer.from(digest).toString("hex");
 }
 
-function makeDb(row) {
+function makeDb(row, otherPair = null) {
   return {
     prepare(sql) {
-      assert.match(sql, /FROM invitations/);
-      assert.match(sql, /INNER JOIN pairs/);
-      assert.match(sql, /pairs\.pair_id/);
-      assert.match(sql, /invitations\.key_envelope/);
+      if (sql.includes("FROM invitations")) {
+        assert.match(sql, /INNER JOIN pairs/);
+        assert.match(sql, /pairs\.pair_id/);
+        assert.match(sql, /invitations\.key_envelope/);
+        return {
+          bind(...values) {
+            assert.equal(values.length, 2);
+            return { first: async () => row };
+          }
+        };
+      }
+      assert.match(sql, /FROM pairs/);
       return {
         bind(...values) {
-          assert.equal(values.length, 2);
-          return {
-            first: async () => row
-          };
+          assert.equal(values.length, 4);
+          return { first: async () => otherPair };
         }
       };
     }
@@ -105,7 +111,7 @@ async function runAs(uid, url, body, DB, method = "POST") {
   }
 }
 
-async function checkAs(uid, row) {
+async function checkAs(uid, row, otherPair = null) {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async url => {
     assert.match(String(url), /securetoken@system\.gserviceaccount\.com/);
@@ -128,7 +134,7 @@ async function checkAs(uid, row) {
         body: JSON.stringify({ inviteId, inviteProof })
       }
     ), {
-      DB: makeDb(row),
+      DB: makeDb(row, otherPair),
       FIREBASE_PROJECT_ID: PROJECT_ID
     });
     return { status: response.status, body: await response.json() };
@@ -172,6 +178,37 @@ test("new invitations are link-only and do not store a recipient email", async (
   assert.equal(insert.values.includes("recipient@example.com"), false);
 });
 
+
+test("an account with a live pairing cannot create a second invitation", async () => {
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /FROM pairs/);
+      return {
+        bind(...values) {
+          assert.equal(values.length, 3);
+          return { first: async () => ({ pair_id: "existing-pair" }) };
+        }
+      };
+    },
+    async batch(batchStatements) {
+      assert.equal(batchStatements.length, 3);
+      assert.match(batchStatements[1].sql, /NOT EXISTS/);
+      return [
+        { results: [{ count: 1 }] },
+        { meta: { changes: 0 } },
+        { meta: { changes: 0 } }
+      ];
+    }
+  };
+  const result = await runAs("sender-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/invitations",
+    { pairId, inviteId, inviteProofHash: inviteProof, keyEnvelope },
+    DB
+  );
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /already has a private pairing/);
+});
+
 test("redemption allows link-only invitations and preserves legacy email binding", async () => {
   const statements = [];
   const DB = {
@@ -207,7 +244,45 @@ test("redemption allows link-only invitations and preserves legacy email binding
   assert.equal(result.status, 200);
   assert.equal(result.body.pairId, pairId);
   assert.match(statements[1].sql, /recipient_email_hash IS NULL OR recipient_email_hash = \?/);
+  assert.match(statements[1].sql, /NOT EXISTS/);
+  assert.equal(statements[1].values.length, 12);
   assert.equal(statements[1].values[6], await recipientHash(inviteId, "recipient@example.com"));
+});
+
+
+test("redemption rejects an account already paired elsewhere", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          if (sql.includes("SELECT existing.pair_id")) {
+            assert.equal(values.length, 5);
+            return { first: async () => ({ pair_id: "another-space" }) };
+          }
+          const statement = { sql, values };
+          statements.push(statement);
+          return { ...statement, first: async () => null };
+        }
+      };
+    },
+    async batch(batchStatements) {
+      assert.equal(batchStatements.length, 3);
+      return [
+        { results: [{ count: 1 }] },
+        { meta: { changes: 0 } },
+        { results: [] }
+      ];
+    }
+  };
+  const result = await runAs("recipient-uid",
+    "https://project-two-api.twoworlds.workers.dev/v1/invitations/redeem",
+    { inviteId, inviteProof },
+    DB
+  );
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /already belongs to another private pairing/);
+  assert.match(statements[1].sql, /NOT EXISTS/);
 });
 
 test("invitation check rejects the sender account before the join screen", async () => {
@@ -235,6 +310,22 @@ test("invitation check allows a different recipient account", async () => {
   });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { valid: true, pairId, keyEnvelope });
+});
+
+
+test("invitation check rejects an account already paired in another space", async () => {
+  const result = await checkAs("other-uid", {
+    pair_id: pairId,
+    owner_uid: "sender-uid",
+    partner_uid: null,
+    status: "pending",
+    consumed_at: null,
+    expires_at: Date.now() + 60_000,
+    recipient_email_hash: null,
+    key_envelope: JSON.stringify(keyEnvelope)
+  }, { pair_id: "another-space" });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { valid: false, reason: "already_paired" });
 });
 
 test("invitation check offers the existing space to an account that already joined", async () => {

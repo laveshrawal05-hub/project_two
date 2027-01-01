@@ -71,6 +71,9 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
     if (prepared?.reason === "same_account") {
       throw new Error("Sign out and use the recipient's different Google account.");
     }
+    if (prepared?.reason === "already_paired") {
+      throw new Error("This Google account is already linked to another private space. Both people must agree to end that space before joining another.");
+    }
     if (prepared?.alreadyMember) {
       throw new Error("This account has already joined. Refresh your private spaces to open it.");
     }
