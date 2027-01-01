@@ -251,11 +251,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
                 <div class="pair-person"><span>YOUR PARTNER</span><strong id="partnerDisplayName">Waiting for your partner…</strong></div>
               </div>
               <label class="field" for="pairDisplayName">
-                <span>How should your partner see you?</span>
-                <input id="pairDisplayName" maxlength="40" placeholder="Choose your shared name" autocomplete="nickname">
+                <span>Your name in this private space</span>
+                <input id="pairDisplayName" maxlength="40" placeholder="Your nickname or any name you like" autocomplete="nickname">
               </label>
               <div class="action-row"><button class="secondary" id="savePairDisplayName" type="button">Save my name</button></div>
-              <p class="pair-profile-note" id="pairProfileStatus" role="status" aria-live="polite">Your Google profile name will be shared privately. You can change it anytime.</p>
+              <p class="pair-profile-note" id="pairProfileStatus" role="status" aria-live="polite">Choose a nickname or any name you like. It appears only inside this private space; your Google account name stays unchanged.</p>
             </section>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
@@ -539,7 +539,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function updateProfile(user) {
     $("auth").classList.add("hidden");
     $("diary").classList.add("show");
-    setText("hello", "Hello, " + (user.displayName || "friend"));
+    setText("hello", "Your little universe");
     setText("userEmail", user.email || "Google account");
     if (user.photoURL) {
       $("userPhoto").src = user.photoURL;
@@ -624,13 +624,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const partner = records.find(record => record.type === "profile" && record.authorUid !== userId);
       setText("yourDisplayName", own?.displayName || "Choose your name");
       setText("partnerDisplayName", partner?.displayName || "Not shared yet");
+      setText("hello", "Hello, " + (own?.displayName || "friend"));
       const input = $("pairDisplayName");
       if (input && input.dataset.editing !== "true") {
         input.value = own?.displayName || String(currentUser.displayName || "").slice(0, 40);
       }
       setText("pairProfileStatus", partner
-        ? "Your names are shared only inside this encrypted diary. You can update yours anytime."
-        : "Your name is shared privately. Your partner’s name will appear when they open the diary.");
+        ? "Your nicknames are shared only inside this encrypted diary. You can update yours anytime."
+        : "Your nickname is private to this space. Your partner’s chosen name will appear when they open the diary.");
       return records;
     } catch {
       setText("pairProfileStatus", "Names could not be refreshed. Your diary is still available.");
@@ -744,9 +745,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
-  async function verifyActiveSpaceMembership() {
+  async function verifyActiveSpaceMembership(force = false) {
     if (!currentUser || !activePair || membershipCheckInFlight) return;
-    if (Date.now() - lastMembershipCheckAt < 15_000) return;
+    if (!force && Date.now() - lastMembershipCheckAt < 15_000) return;
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
     membershipCheckInFlight = true;
@@ -757,6 +758,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           spaces.some(space => space.pair_id === pairId && space.status === "active")) return;
 
       activePair = null;
+      privacyPinConfigured = false;
+      privacyLocked = false;
+      $("activePair").removeAttribute("data-privacy-locked");
+      hideSpacePanels();
       cachedRecords = null;
       cachedRecordsPairId = null;
       cachedRecordsRevision = null;
@@ -775,7 +780,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         // Local storage is optional.
       }
       if (preferredPairId === pairId) setPreferredPairId(null);
-      setStatus("This shared space was deleted by one of its participants.");
+      showNoPair();
+      setStatus("This shared space was deleted. You are signed out of that space; your Google account remains signed in.");
       await refreshSpaces();
     } catch {
       // A temporary network error must not clear the current local screen.
@@ -1726,7 +1732,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         ? "Checking this invitation with the private service…"
         : "Invitation saved. Sign in to verify it and continue.";
       if (currentUser) {
-        await showInviteAcceptance();
+        const acceptanceShown = await showInviteAcceptance();
+        // An already-accepted/stale link returns false. Reopen the member's
+        // current spaces instead of leaving the screen blank.
+        if (!acceptanceShown) await refreshSpaces();
       } else {
         $("authInviteEntry").classList.add("hidden");
         showSignedOut();
@@ -1912,7 +1921,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       cachedRecords = null;
       cachedRecordsPairId = null;
       await refreshPairProfiles();
-      setText("pairProfileStatus", "Your name is saved and visible to your partner.");
+      setText("pairProfileStatus", "Your name is saved for this private space. Your partner will see it here.");
     } catch (error) {
       setText("pairProfileStatus", error.message || "Could not save your name.");
     } finally {
@@ -2123,6 +2132,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser) return;
     resetPrivacyIdleLock();
     if (activePair) {
+      verifyActiveSpaceMembership(true);
       if (activeTab !== "photos") renderRecords();
       else refreshPairProfiles();
     } else {

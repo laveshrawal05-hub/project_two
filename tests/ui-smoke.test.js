@@ -44,7 +44,7 @@ test("both members can see and edit their encrypted shared display names", () =>
   for (const id of ["yourDisplayName", "partnerDisplayName", "pairDisplayName", "savePairDisplayName", "pairProfileStatus"]) {
     assert.ok(html.includes('id="' + id + '"'));
   }
-  assert.ok(html.includes("How should your partner see you?"));
+  assert.ok(html.includes("Your name in this private space"));
   assert.ok(html.includes("savePrivateSpaceProfile(currentUser, activePair.pair_id, name)"));
   assert.ok(html.includes("refreshPairProfiles(items)"));
 });
@@ -657,4 +657,37 @@ test("shared diary saves optimistically and syncs using compact server revisions
   assert.match(html, /\}, 4_000\);/);
   assert.doesNotMatch(html, /\}, 15_000\);/);
   assert.doesNotMatch(html, /\}, 7000\);/);
+});
+
+
+
+test("pasting an invitation as an already-member account reopens that account's spaces", () => {
+  assert.ok(html.includes("const acceptanceShown = await showInviteAcceptance();"));
+  assert.ok(html.includes("if (!acceptanceShown) await refreshSpaces();"));
+  const acceptance = html.slice(html.indexOf("async function showInviteAcceptance"), html.indexOf("async function refreshSpaces"));
+  assert.ok(acceptance.includes("result?.alreadyMember === true"));
+  assert.ok(acceptance.includes("pendingInvite = null"));
+});
+
+test("a deleted shared space is hidden and cleaned on the remaining member's device", () => {
+  const start = html.indexOf("async function verifyActiveSpaceMembership");
+  const end = html.indexOf("function readPreferredPairId", start);
+  const membership = html.slice(start, end);
+  assert.ok(membership.includes("hideSpacePanels();"));
+  assert.ok(membership.includes("showNoPair();"));
+  assert.ok(membership.includes("removePairSecret(pairId)"));
+  assert.ok(membership.includes("privacyPinConfigured = false"));
+  assert.ok(membership.includes("your Google account remains signed in"));
+  assert.ok(html.includes("verifyActiveSpaceMembership(true);"));
+});
+
+test("the app supports per-space nicknames without changing the Google account profile", () => {
+  assert.ok(html.includes("Your name in this private space"));
+  assert.ok(html.includes("Your nickname or any name you like"));
+  assert.ok(html.includes("your Google account name stays unchanged"));
+  const start = html.indexOf("async function refreshPairProfiles");
+  const end = html.indexOf("async function showActivePair", start);
+  const profiles = html.slice(start, end);
+  assert.ok(profiles.includes('setText("hello", "Hello, " + (own?.displayName || "friend"));'));
+  assert.ok(html.includes('setText("hello", "Your little universe");'));
 });
