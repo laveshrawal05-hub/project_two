@@ -1,5 +1,5 @@
 import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
-import { preparePhoto } from "./media.js";
+import { preparePhoto } from "./media.js?v=gif-1";
 import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret, getOrCreateDeviceId } from "./key-store.js";
 import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
@@ -247,7 +247,8 @@ export async function downloadPrivateSpacePhoto(user, pairId, mediaId) {
   const result = await apiRequest(user,
     "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId));
   const bytes = await decryptBytes(result.photo, key, pairId);
-  return new Blob([bytes], { type: "image/jpeg" });
+  const gif = bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46;
+  return new Blob([bytes], { type: gif ? "image/gif" : "image/jpeg" });
 }
 
 export async function deletePrivateSpacePhoto(user, pairId, mediaId) {
