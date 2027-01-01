@@ -285,7 +285,7 @@ test("redemption rejects an account already paired elsewhere", async () => {
         bind(...values) {
           if (sql.includes("SELECT existing.pair_id")) {
             assert.equal(values.length, 7);
-            return { first: async () => ({ pair_id: "another-space", owner_uid: "other-owner", partner_uid: "other-partner" }) };
+            return { first: async () => ({ pair_id: "another-space", owner_uid: "recipient-uid", partner_uid: "someone-else" }) };
           }
           const statement = { sql, values };
           statements.push(statement);
