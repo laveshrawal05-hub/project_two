@@ -43,14 +43,28 @@ body.open-book:has(#activePair[data-privacy-locked="false"]) .tw-nav{display:gri
 @media(max-width:760px){
   body.open-book{padding-bottom:90px}
   #activePair .mobile-page-nav{display:none!important}
-  #activePair .book-page{min-height:420px;height:min(72vh,640px);overflow:auto}
   #activePair .book-page-right{padding:12px 14px 108px}
   #activePair .book-page .page-title{font-size:20px;margin-bottom:8px}
   #activePair #recordForm .field{margin:8px 0}
   #activePair .tw-link{min-height:34px;margin:0 0 6px;padding:4px 8px}
   #activePair .record-card{box-shadow:0 4px 16px #c72f6c10}
 }
-@media(min-width:761px){
-  .tw-nav{display:none!important}
-  body.open-book{padding-bottom:0}
-}
+
+/* v5: touch sizes, readable text, writing first */
+#activePair :is(button,input,summary,label,li),#auth .line{font-family:Mukta,system-ui,sans-serif}
+#activePair .field span{font-size:13px}
+html body summary{min-height:44px;padding-block:10px;line-height:24px}
+#activePair :is(#refreshRecords,#recordSearch,#recordTitle,.sticker-choice,.tw-link),#pairIdentityPanel .tw-link,#logout{min-height:44px}
+#activePair .book-toolbar :is(button,summary),#activePair .book-toolbar #hideMessages{min-height:44px;font-size:13px}
+#pairIdentityPanel .pair-person{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:8px;align-content:center;text-align:left}
+#pairIdentityPanel .pair-person::before{grid-row:span 2;width:40px;height:40px;margin:0;font-size:18px}
+#pairIdentityPanel .pair-person span{font-size:12px;letter-spacing:0}
+#pairIdentityPanel .tw-link{margin:2px auto 0}
+.tw-link span+span{margin-left:6px}
+.foot{font-size:12px}
+#activePair #recordForm{display:flex;flex-direction:column}
+#activePair #titleField{order:1}
+#activePair #saveRecord{order:2}
+@media(pointer:coarse){body:has(:is(textarea,input,[contenteditable="true"]):focus) .tw-nav{display:none!important}}
+#activePair .emoji-choice{min-width:44px;min-height:44px}
+#activePair :is(.sticker-category,.page-number,.help-details li,.help-details strong){font-size:12px}
