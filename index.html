@@ -160,9 +160,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         <h2 id="hello">Your little universe</h2>
         <p class="sub">A private space for the moments that matter.</p>
         <details class="fold space-switcher hidden" id="spaceSwitcherWrap">
-          <summary>Your other private diaries</summary>
-          <label class="field" for="spaceSwitcher"><span>Open a private space</span></label>
+          <summary>Your private spaces</summary>
+          <label class="field" id="spaceSwitcherLabel" for="spaceSwitcher"><span>Open a private space</span></label>
           <select id="spaceSwitcher" aria-label="Choose a private diary"></select>
+          <div class="action-row">
+            <button class="secondary" id="createAdditionalSpace" type="button">Create another private space +</button>
+          </div>
+          <div class="guide-status" id="createAdditionalSpaceStatus" role="status" aria-live="polite"></div>
         </details>
         <div class="space-box">
           <div id="appStatus" class="space-state" role="status"></div>
@@ -300,16 +304,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             </section>
             <section class="space-panel" aria-labelledby="deleteSpaceTitle">
               <div class="space-topline"><strong id="deleteSpaceTitle">Delete shared space</strong><span>⌑</span></div>
-              <p>Deletion requires agreement from both participants. One person requests it; the other can confirm or decline. The requester can cancel.</p>
-              <div class="space-state" id="deleteSpaceStatus" role="status">Checking deletion status…</div>
+              <p>Either you or your partner can delete this space. It immediately ends the connection and removes this space's shared diary entries, messages and photos for both participants.</p>
+              <div class="space-state" id="deleteSpaceStatus" role="status">Deleting this space removes its shared cloud history for both participants.</div>
               <div class="action-row">
-                <button class="secondary" id="refreshDeleteState" type="button">Refresh status</button>
-                <button class="secondary" id="requestDeleteSpace" type="button" disabled>Request deletion</button>
-                <button class="secondary hidden" id="cancelDeleteSpace" type="button">Cancel my request</button>
-                <button class="secondary hidden" id="declineDeleteSpace" type="button">Decline request</button>
-                <button class="primary hidden" id="confirmDeleteSpace" type="button">Confirm permanent deletion</button>
+                <button class="secondary" id="deleteSpaceNow" type="button">Delete this shared space</button>
               </div>
-              <p class="key-note">This removes the shared cloud records and space. Previously downloaded recovery files, exports, and copies already stored on an individual device cannot be remotely erased.</p>
+              <p class="key-note">This action cannot be undone. Other private spaces remain untouched. Previously downloaded recovery files, exports, screenshots and copies already stored on either device cannot be remotely erased.</p>
             </section>
           </div>
         </div>
@@ -343,15 +343,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     deletePrivateSpaceRecord,
     updatePrivateSpaceRecord,
     exportPrivateSpaceArchive,
-    getPairDeletionRequest,
-    requestPairDeletion,
-    cancelPairDeletion,
-    declinePairDeletion,
-    confirmPairDeletion,
+    deletePrivateSpace,
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
-  } from "./src/api-client.js";
+  } from "./src/api-client.js?v=multi-space-1";
   import {
     storePendingInvite, getPendingInvite, getPrivacyPinConfig,
     setPrivacyPin, verifyPrivacyPin, clearPrivacyPin
@@ -406,9 +402,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let inviteCreationEpoch = 0;
   let spacesRefreshInFlight = false;
   let lastKnownPendingPair = null;
-  let deletionStatusInFlight = false;
-  let deletionStatusPairId = null;
-  let deletionStatusReadyForPair = null;
+  let membershipCheckInFlight = false;
+  let lastMembershipCheckAt = 0;
   let cachedRecords = null;
   let cachedRecordsPairId = null;
   let cachedRecordsRevision = null;
@@ -658,12 +653,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("signedInInviteEntry").classList.remove("hidden");
     activePair = pair;
     $("activePair").dataset.privacyLocked = "pending";
-    if (deletionStatusReadyForPair !== pair.pair_id) {
-      $("requestDeleteSpace").disabled = true;
-      $("requestDeleteSpace").classList.remove("hidden");
-      ["cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"].forEach(id => $(id).classList.add("hidden"));
-      setText("deleteSpaceStatus", "Checking deletion status…");
-    }
+    $("deleteSpaceNow").disabled = false;
+    setText("deleteSpaceStatus", "Either member can delete this space. Other spaces remain separate.");
     ownedPendingPairId = null;
     hideSpacePanels();
     $("activePair").classList.remove("hidden");
@@ -696,7 +687,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     $("activePair").dataset.privacyLocked = privacyPinConfigured ? String(privacyLocked) : "pin-required";
     // Do not hold the diary-book transition on the independent deletion-status API.
-    refreshPairDeletionState();
     if (!privacyPinConfigured) {
       clearRenderedPrivateMedia();
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
@@ -714,81 +704,83 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     else await renderRecords();
   }
 
-  async function refreshPairDeletionState() {
+  async function deleteCurrentSpace() {
     if (!activePair || !currentUser) return;
     const pairId = activePair.pair_id;
-    const userId = currentUser.uid;
-    // The seven-second poll must never hide the current action while the next
-    // status request is in flight. Keep the last confirmed controls on screen.
-    if (deletionStatusInFlight) return;
-    deletionStatusInFlight = true;
-    deletionStatusPairId = pairId;
-    const requestButton = $("requestDeleteSpace");
-    const cancelButton = $("cancelDeleteSpace");
-    const declineButton = $("declineDeleteSpace");
-    const confirmButton = $("confirmDeleteSpace");
-    const statusNode = $("deleteSpaceStatus");
-    if (!requestButton || !cancelButton || !declineButton || !confirmButton || !statusNode) {
-      deletionStatusInFlight = false;
-      deletionStatusPairId = null;
-      return;
-    }
+    const confirmed = window.confirm(
+      "Delete this shared space for both people? Its diary entries, messages and photos in the cloud will be permanently removed. Other spaces will not be affected."
+    );
+    if (!confirmed) return;
+
+    const button = $("deleteSpaceNow");
+    button.disabled = true;
+    setText("deleteSpaceStatus", "Deleting this shared space…");
     try {
-      const deletion = await getPairDeletionRequest(currentUser, pairId);
-      if (!currentUser || currentUser.uid !== userId || !activePair || activePair.pair_id !== pairId) return;
-      // Apply visibility only after a successful response. A network error leaves
-      // the previous, known-good action visible instead of making it blink away.
-      requestButton.classList.toggle("hidden", Boolean(deletion));
-      cancelButton.classList.toggle("hidden", !deletion || deletion.requester_uid !== userId);
-      declineButton.classList.toggle("hidden", !deletion || deletion.requester_uid === userId);
-      confirmButton.classList.toggle("hidden", !deletion || deletion.requester_uid === userId);
-      requestButton.disabled = false;
-      deletionStatusReadyForPair = pairId;
-      if (!deletion) {
-        setText("deleteSpaceStatus", "No deletion request is pending.");
-      } else if (deletion.requester_uid === userId) {
-        setText("deleteSpaceStatus", "Your request is waiting for the other participant to confirm.");
-      } else {
-        setText("deleteSpaceStatus", "The other participant requested deletion. Confirm only if you both agree.");
+      await deletePrivateSpace(currentUser, pairId);
+      const { removePairSecret } = await import("./src/key-store.js");
+      await removePairSecret(pairId).catch(() => {});
+      try {
+        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_invite_" + pairId);
+      } catch {
+        // Cloud deletion is complete; local cleanup is best-effort.
       }
+      activePair = null;
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cachedRecordsRevision = null;
+      cachedRecordsRevisionPairId = null;
+      clearPrivacyIdleLock();
+      clearRenderedPrivateMedia();
+      $("records").replaceChildren();
+      $("photoGrid").replaceChildren();
+      $("backupNotice").replaceChildren();
+      setPreferredPairId(null);
+      setText("deleteSpaceStatus", "This shared space and its cloud records were deleted.");
+      await refreshSpaces();
     } catch (error) {
-      if (currentUser?.uid === userId && activePair?.pair_id === pairId) {
-        setText("deleteSpaceStatus", error.message || "Could not check deletion status. Your current action remains available.");
-      }
-    } finally {
-      deletionStatusInFlight = false;
-      deletionStatusPairId = null;
-      if (activePair && activePair.pair_id !== pairId) queueMicrotask(refreshPairDeletionState);
+      setText("deleteSpaceStatus", error.message || "Could not delete this shared space.");
+      button.disabled = false;
     }
   }
 
-  async function completePairDeletion(action, buttonId) {
-    if (!activePair || !currentUser) return;
+  async function verifyActiveSpaceMembership() {
+    if (!currentUser || !activePair || membershipCheckInFlight) return;
+    if (Date.now() - lastMembershipCheckAt < 15_000) return;
     const pairId = activePair.pair_id;
-    if (action === "confirm" && !window.confirm("Permanently delete all shared diary, chat and photo data for both participants? This cannot be undone.")) {
-      return;
-    }
-    const button = $(buttonId);
-    button.disabled = true;
+    const userId = currentUser.uid;
+    membershipCheckInFlight = true;
+    lastMembershipCheckAt = Date.now();
     try {
-      if (action === "request") await requestPairDeletion(currentUser, pairId);
-      else if (action === "cancel") await cancelPairDeletion(currentUser, pairId);
-      else if (action === "decline") await declinePairDeletion(currentUser, pairId);
-      else if (action === "confirm") await confirmPairDeletion(currentUser, pairId);
-      if (action === "confirm") {
-        const { removePairSecret } = await import("./src/key-store.js");
-        await removePairSecret(pairId).catch(() => {});
-        activePair = null;
-        $("backupNotice").replaceChildren();
-        setText("deleteSpaceStatus", "The shared space and its cloud records were deleted.");
-        await refreshSpaces();
-      } else {
-        await refreshPairDeletionState();
+      const spaces = await listPrivateSpaces(currentUser);
+      if (currentUser?.uid !== userId || activePair?.pair_id !== pairId ||
+          spaces.some(space => space.pair_id === pairId && space.status === "active")) return;
+
+      activePair = null;
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cachedRecordsRevision = null;
+      cachedRecordsRevisionPairId = null;
+      clearPrivacyIdleLock();
+      clearRenderedPrivateMedia();
+      $("records").replaceChildren();
+      $("photoGrid").replaceChildren();
+      $("backupNotice").replaceChildren();
+      const { removePairSecret } = await import("./src/key-store.js");
+      await removePairSecret(pairId).catch(() => {});
+      try {
+        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_invite_" + pairId);
+      } catch {
+        // Local storage is optional.
       }
-    } catch (error) {
-      setText("deleteSpaceStatus", error.message || "Could not update deletion request.");
+      if (preferredPairId === pairId) setPreferredPairId(null);
+      setStatus("This shared space was deleted by one of its participants.");
+      await refreshSpaces();
+    } catch {
+      // A temporary network error must not clear the current local screen.
     } finally {
-      button.disabled = false;
+      membershipCheckInFlight = false;
     }
   }
 
@@ -803,8 +795,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function setPreferredPairId(pairId) {
     preferredPairId = typeof pairId === "string" && pairId ? pairId : null;
-    if (!currentUser || !preferredPairId) return;
+    if (!currentUser) return;
     try {
+      if (!preferredPairId) {
+        sessionStorage.removeItem("tw_preferred_space");
+        return;
+      }
       sessionStorage.setItem("tw_preferred_space", JSON.stringify({
         uid: currentUser.uid,
         pairId: preferredPairId
@@ -817,22 +813,26 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function renderSpaceSwitcher(spaces, selectedPairId) {
     const wrap = $("spaceSwitcherWrap");
     const select = $("spaceSwitcher");
+    const label = $("spaceSwitcherLabel");
     const available = Array.isArray(spaces) ? spaces : [];
     select.replaceChildren();
-    for (const pair of available) {
+    available.forEach((pair, index) => {
       const option = document.createElement("option");
       option.value = pair.pair_id;
       const date = Number(pair.created_at) > 0
         ? new Date(Number(pair.created_at)).toLocaleDateString()
         : "";
-      const label = pair.status === "pending" ? "Invitation waiting" : "Shared diary";
-      option.textContent = date ? label + " · " + date : label;
+      const name = pair.status === "pending" ? "Invitation waiting" : "Private space " + (index + 1);
+      option.textContent = date ? name + " · " + date : name;
       select.append(option);
-    }
+    });
     if (selectedPairId && available.some(pair => pair.pair_id === selectedPairId)) {
       select.value = selectedPairId;
     }
-    wrap.classList.toggle("hidden", available.length < 2);
+    const canSwitch = available.length > 1;
+    select.classList.toggle("hidden", !canSwitch);
+    label.classList.toggle("hidden", !canSwitch);
+    wrap.classList.toggle("hidden", available.length === 0);
   }
 
   function showNoPair() {
@@ -1662,6 +1662,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     createInvitationFromScreen("createSpace", "createSpaceStatus", true);
   });
 
+  $("createAdditionalSpace").addEventListener("click", () => {
+    createInvitationFromScreen("createAdditionalSpace", "createAdditionalSpaceStatus", false);
+  });
+
   function selectInvitationLink() {
     const field = $("inviteLink");
     if (!field.value) {
@@ -1853,11 +1857,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setPreferredPairId(nextPairId);
     await refreshSpaces();
   });
-  $("refreshDeleteState").addEventListener("click", refreshPairDeletionState);
-  $("requestDeleteSpace").addEventListener("click", () => completePairDeletion("request", "requestDeleteSpace"));
-  $("cancelDeleteSpace").addEventListener("click", () => completePairDeletion("cancel", "cancelDeleteSpace"));
-  $("declineDeleteSpace").addEventListener("click", () => completePairDeletion("decline", "declineDeleteSpace"));
-  $("confirmDeleteSpace").addEventListener("click", () => completePairDeletion("confirm", "confirmDeleteSpace"));
+  $("deleteSpaceNow").addEventListener("click", deleteCurrentSpace);
 
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
@@ -2140,7 +2140,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   setInterval(() => {
     if (document.visibilityState !== "visible" || !currentUser) return;
     if (activePair) {
-      refreshPairDeletionState();
+      verifyActiveSpaceMembership();
       if (activeTab !== "photos") refreshSharedRecordsIfChanged();
       else refreshPairProfiles();
     } else {

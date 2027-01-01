@@ -202,26 +202,25 @@ test("new invitations are link-only and do not store a recipient email", async (
 });
 
 
-test("an account with a live pairing cannot create a second invitation", async () => {
+test("an account with an existing live space can create another invitation", async () => {
+  const statements = [];
   const DB = {
     prepare(sql) {
       return {
         bind(...values) {
-          if (sql.startsWith("SELECT existing.pair_id")) {
-            assert.equal(values.length, 5);
-            return { first: async () => ({ pair_id: "existing-pair", owner_uid: "sender-uid", partner_uid: null }) };
-          }
-          return { sql, values };
+          const statement = { sql, values };
+          statements.push(statement);
+          return statement;
         }
       };
     },
     async batch(batchStatements) {
       assert.equal(batchStatements.length, 3);
-      assert.match(batchStatements[1].sql, /NOT EXISTS/);
+      assert.doesNotMatch(batchStatements[1].sql, /NOT EXISTS/);
       return [
-        { results: [{ count: 1 }] },
-        { meta: { changes: 0 } },
-        { meta: { changes: 0 } }
+        { results: [{ count: 2 }] },
+        { meta: { changes: 1 } },
+        { meta: { changes: 1 } }
       ];
     }
   };
@@ -230,8 +229,9 @@ test("an account with a live pairing cannot create a second invitation", async (
     { pairId, inviteId, inviteProofHash: inviteProof, keyEnvelope },
     DB
   );
-  assert.equal(result.status, 409);
-  assert.match(result.body.error, /already has a private pairing/);
+  assert.equal(result.status, 201);
+  assert.equal(result.body.pairId, pairId);
+  assert.equal(statements[1].values.length, 6);
 });
 
 test("redemption allows link-only invitations and preserves legacy email binding", async () => {
@@ -269,36 +269,37 @@ test("redemption allows link-only invitations and preserves legacy email binding
   assert.equal(result.status, 200);
   assert.equal(result.body.pairId, pairId);
   assert.match(statements[1].sql, /recipient_email_hash IS NULL OR recipient_email_hash = \?/);
-  assert.match(statements[1].sql, /NOT EXISTS/);
-  assert.equal(statements[1].values.length, 17);
+  assert.doesNotMatch(statements[1].sql, /NOT EXISTS/);
+  assert.equal(statements[1].values.length, 12);
   assert.equal(statements[1].values[8], await recipientHash(inviteId, "recipient@example.com"));
   assert.equal(statements[1].values[1], await identityHash("recipient@example.com"));
   assert.equal(statements[1].values[2], await identityHash(DEVICE_ID, "device"));
 });
 
 
-test("redemption rejects an account already paired elsewhere", async () => {
+test("redemption succeeds when the recipient already has another live space", async () => {
   const statements = [];
   const DB = {
     prepare(sql) {
       return {
         bind(...values) {
-          if (sql.includes("SELECT existing.pair_id")) {
-            assert.equal(values.length, 7);
-            return { first: async () => ({ pair_id: "another-space", owner_uid: "recipient-uid", partner_uid: "someone-else" }) };
-          }
           const statement = { sql, values };
           statements.push(statement);
-          return { ...statement, first: async () => null };
+          return statement;
         }
       };
     },
     async batch(batchStatements) {
       assert.equal(batchStatements.length, 3);
       return [
-        { results: [{ count: 1 }] },
-        { meta: { changes: 0 } },
-        { results: [] }
+        { results: [{ count: 2 }] },
+        { meta: { changes: 1 } },
+        { results: [{
+          pair_id: pairId,
+          owner_uid: "sender-uid",
+          key_envelope: JSON.stringify(keyEnvelope),
+          expires_at: Date.now() + 60_000
+        }] }
       ];
     }
   };
@@ -307,9 +308,10 @@ test("redemption rejects an account already paired elsewhere", async () => {
     { inviteId, inviteProof },
     DB
   );
-  assert.equal(result.status, 409);
-  assert.match(result.body.error, /already belongs to another private pairing/);
-  assert.match(statements[1].sql, /NOT EXISTS/);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.pairId, pairId);
+  assert.doesNotMatch(statements[1].sql, /NOT EXISTS/);
+  assert.equal(statements[1].values.length, 12);
 });
 
 test("invitation check rejects the sender account before the join screen", async () => {
@@ -356,7 +358,7 @@ test("invitation check rejects a second UID with the same verified email", async
   assert.deepEqual(result.body, { valid: false, reason: "same_email" });
 });
 
-test("invitation check rejects an account already paired in another space", async () => {
+test("invitation check allows an account already participating in another space", async () => {
   const result = await checkAs("other-uid", {
     pair_id: pairId,
     owner_uid: "sender-uid",
@@ -368,7 +370,7 @@ test("invitation check rejects an account already paired in another space", asyn
     key_envelope: JSON.stringify(keyEnvelope)
   }, { pair_id: "another-space", owner_uid: "other-uid", partner_uid: null });
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { valid: false, reason: "already_paired" });
+  assert.deepEqual(result.body, { valid: true, pairId, keyEnvelope });
 });
 
 test("invitation check offers the existing space to an account that already joined", async () => {
@@ -527,4 +529,57 @@ test("active pair members can read a compact record revision without downloading
   assert.deepEqual(result.body, { revision: 17 });
   assert.ok(queries.some(sql => /record_revision/.test(sql)));
   assert.ok(!queries.some(sql => /FROM entries/.test(sql)));
+});
+
+
+test("either member can delete only the selected private space", async () => {
+  for (const uid of ["sender-uid", "recipient-uid"]) {
+    const batches = [];
+    const DB = {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              sql,
+              values,
+              first: async () => {
+                assert.match(sql, /SELECT pair_id FROM pairs/);
+                assert.deepEqual(values, [pairId, uid, uid]);
+                return { pair_id: pairId };
+              }
+            };
+          }
+        };
+      },
+      async batch(statements) {
+        batches.push(statements);
+        assert.equal(statements.length, 6);
+        return [
+          { meta: { changes: 0 } },
+          { meta: { changes: 2 } },
+          { meta: { changes: 1 } },
+          { meta: { changes: 1 } },
+          { meta: { changes: 0 } },
+          { meta: { changes: 1 } }
+        ];
+      }
+    };
+    const result = await runAs(uid,
+      "https://project-two-api.twoworlds.workers.dev/v1/pairs/" + pairId + "/deletion/delete",
+      {},
+      DB
+    );
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body, { deleted: true });
+    const statements = batches[0];
+    for (const table of ["pair_deletion_confirmations", "entries", "media", "invitations", "pair_deletions"]) {
+      const statement = statements.find(item => item.sql.includes("DELETE FROM " + table));
+      assert.ok(statement, "deletion includes " + table);
+      assert.ok(statement.sql.includes("pair_id = ?"));
+      assert.equal(statement.values[0], pairId);
+      assert.match(statement.sql, /owner_uid = \? OR partner_uid = \?/);
+    }
+    assert.match(statements[5].sql, /DELETE FROM pairs WHERE pair_id = \?/);
+    assert.deepEqual(statements[5].values, [pairId, uid, uid]);
+  }
 });
