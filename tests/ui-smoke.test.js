@@ -335,7 +335,7 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /function syncHideButtonPlacement\(\)/);
 });
 
-test("reading pages fill by rendered message height and keep mobile Hide beside Save", async () => {
+test("reading pages fill by rendered message height in the writing-first layout", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const availableHeight = records\.clientHeight/);
   assert.match(book, /records\.classList\.add\("measuring-cards"\)/);
@@ -347,9 +347,9 @@ test("reading pages fill by rendered message height and keep mobile Hide beside 
   assert.match(book, /overflow-y:auto;margin:8px 0 6px/);
   assert.match(book, /textContent: "Take a look inside"/);
   assert.match(book, /justify-content:flex-end;gap:10px/);
-  assert.match(book, /textContent = "Hide now 🔒"/);
-  assert.match(book, /min-width:94px;min-height:48px/);
-  assert.match(book, /\.book-page-right \.record-form-actions\{position:sticky;bottom:0/);
+  assert.match(book, /textContent = "Hide diary 🔒"/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
+  assert.match(book, /\.book-spread\{display:flex;flex-direction:column/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
   assert.match(book, /function syncHideButtonPlacement\(\)/);
   assert.match(book, /body\.open-book #hello[^{]*\{[^}]*margin:0 0 4px clamp\(16px,2\.5vw,28px\)/);
@@ -396,15 +396,14 @@ test("emoji-only insertion leaves a usable caret for writing immediately afterwa
   assert.match(book, /replace\(\/\\u200B\/g, ""\)/);
 });
 
-test("Hide stays reachable on mobile and remains beside Save on wider layouts", async () => {
+test("Hide stays reachable in the fixed toolbar on every screen size", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /function syncHideButtonPlacement\(\)/);
-  assert.match(book, /hideMessagesButton\.parentNode !== destination/);
-  assert.match(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
-  assert.match(book, /destination\.insertBefore\(hideMessagesButton, cancelEditButton\)/);
-  assert.match(book, /mobile-page-nav #hideMessages\{/);
-  assert.match(book, /const isPhotosTab = Boolean\(tabs\.querySelector\("#photosTab"\)/);
-  assert.match(book, /isPhotosTab \? bookToolbar : recordFormActions/);
+  assert.match(book, /hideMessagesButton\.parentNode !== bookToolbar/);
+  assert.match(book, /bookToolbar\.append\(hideMessagesButton\)/);
+  assert.doesNotMatch(book, /hidePlacementQuery\.matches\s*\?\s*mobilePageNav/);
+  assert.match(book, /\.mobile-page-nav\{display:none!important\}/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
   assert.match(book, /"aria-label": "Diary pages"/);
 });
 
@@ -510,4 +509,29 @@ test("the diary book reconciles login state even when the privacy event fires be
   assert.match(book, /if \(!pair\.classList\.contains\("hidden"\)\)/);
   assert.match(book, /pair\.dataset\.privacyLocked = "true"/);
   assert.match(book, /pair\.dataset\.privacyLocked = "false"/);
+});
+
+
+test("status updates are safe when optional book controls are absent", () => {
+  assert.match(html, /function setText\(id, value\)/);
+  assert.match(html, /if \(node\) node\.textContent/);
+  assert.match(html, /function setStatus\(message\) \{ setText\("appStatus"/);
+  const deletion = html.slice(html.indexOf("async function refreshPairDeletionState()"), html.indexOf("async function completePairDeletion("));
+  assert.match(deletion, /!requestButton \|\| !cancelButton \|\| !declineButton \|\| !confirmButton \|\| !statusNode/);
+});
+
+test("the shared diary opens as one simple writing-first page and chat stays hidden", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /<button id="chatTab"[^>]*hidden/);
+  assert.match(html, /Title \(optional\)/);
+  assert.match(html, /placeholder="Write a memory here…"/);
+  assert.match(book, /\.book-spread\{display:flex;flex-direction:column/);
+  assert.match(book, /\.book-page-right\{order:0/);
+  assert.match(book, /#chatTab\{display:none!important\}/);
+  assert.match(book, /Write in our diary/);
+  assert.match(book, /bookToolbar\.append\(hideMessagesButton\)/);
+  assert.match(book, /\.book-toolbar #hideMessages/);
+  assert.match(book, /Your person can read it too/);
+  assert.match(book, /Just write below and tap Save/);
+  assert.match(html, /Save to our diary ♡/);
 });
