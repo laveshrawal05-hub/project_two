@@ -256,7 +256,20 @@
     ".book-page .record-card-actions{gap:4px}",
     ".book-page .record-card-actions button{width:24px;height:24px;min-width:24px;min-height:24px;font-size:15px}",
     ".book-page .record-card p{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1.38}",
-    "@media(max-width:760px){.book-page .record-card p{font-size:13px;line-height:1.38}}"
+    "@media(max-width:760px){.book-page .record-card p{font-size:13px;line-height:1.38}}",
+    ".writing-prompt-block{padding:12px;border:1px solid #efd9e2;border-radius:13px;background:linear-gradient(135deg,#fff8fa,#fffdf8)}",
+    ".writing-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
+    ".writing-prompt-label{font:13px Georgia,serif;color:#8e6478}",
+    ".writing-prompt-surprise{border:1px solid #e9c9d5;border-radius:999px;padding:7px 10px;background:#fff0f5;color:#984d6e;font:700 11px Georgia,serif;cursor:pointer}",
+    ".writing-prompt-categories{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}",
+    ".writing-prompt-category{border:1px solid #ead3dc;border-radius:999px;padding:7px 10px;background:#fffaf7;color:#927181;font:11px Georgia,serif;cursor:pointer}",
+    ".writing-prompt-category.active,.writing-prompt-category[aria-pressed='true']{border-color:#d89ab0;background:#fcebf1;color:#914b69;box-shadow:0 2px 7px #a04d6f16}",
+    ".writing-prompt-active-category{display:block;margin-top:3px;color:#a17a8b;font:italic 11px Georgia,serif}",
+    ".writing-prompt-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}",
+    ".writing-prompt-chip{min-height:38px;padding:8px 10px;border:1px solid #ecd4dd;border-radius:10px;background:#fff;color:#995775;font:12px/1.35 Kalam,cursive;text-align:left;white-space:normal;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}",
+    ".writing-prompt-chip:hover{background:#fcebf1;border-color:#d9a9bc;transform:translateY(-1px)}",
+    ".writing-prompt-surprise:focus-visible,.writing-prompt-category:focus-visible,.writing-prompt-chip:focus-visible{outline:2px solid #cc7b9a;outline-offset:2px}",
+    "@media(max-width:520px){.writing-prompt-head{align-items:flex-start}.writing-prompt-options{grid-template-columns:1fr}.writing-prompt-category{padding:7px 9px;font-size:10px}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -406,22 +419,149 @@
   const rightTitle = el("h3", { className: "page-title", textContent: "Write in our diary" });
   const rightSubtitle = el("p", { className: "page-subtitle", textContent: "Write a memory. Your person can read it too." });
   const pageNote = el("p", { className: "page-write-note", textContent: "Tap a starter or write your own. Save whenever it feels right. ♡" });
+  const promptCategories = [
+    {
+      "name": "Little Moments",
+      "prompts": [
+        "A moment that made me smile",
+        "The best part of today",
+        "Something funny happened today",
+        "A little thing I noticed",
+        "Today felt different because...",
+        "A moment I wish could last forever"
+      ]
+    },
+    {
+      "name": "For You ♡",
+      "prompts": [
+        "One thing I adore about you",
+        "Just a little reminder...",
+        "Something I want you to know",
+        "Today, I missed you when...",
+        "You make ordinary days special",
+        "A thank-you from my heart"
+      ]
+    },
+    {
+      "name": "Our Memories",
+      "prompts": [
+        "Let's remember this day",
+        "A memory that makes me smile",
+        "Our little adventure",
+        "My favourite moment with you",
+        "A story worth keeping",
+        "One day we'll laugh about this"
+      ]
+    },
+    {
+      "name": "Dreams & Tomorrow",
+      "prompts": [
+        "Something I want us to do",
+        "Our next little adventure",
+        "A place I'd love to visit with you",
+        "One dream for our future",
+        "Imagine us doing this...",
+        "A promise for tomorrow"
+      ]
+    },
+    {
+      "name": "Just for Fun",
+      "prompts": [
+        "Guess what happened today!",
+        "Something silly to make you laugh",
+        "If we could go anywhere...",
+        "One question for you",
+        "Let's make a little challenge",
+        "A random thought about us"
+      ]
+    },
+    {
+      "name": "Secret Notes",
+      "prompts": [
+        "Read this when you miss me",
+        "A little note for later",
+        "Something I've never told you",
+        "Open this on a difficult day",
+        "A tiny piece of my heart",
+        "A message from another day"
+      ]
+    }
+  ];
   const promptBlock = el("div", { className: "writing-prompt-block" });
-  promptBlock.append(el("span", { className: "writing-prompt-label", textContent: "A little inspiration? Tap to begin." }));
-  const promptOptions = el("div", { className: "writing-prompt-options" });
-  [
-    { label: "A tiny happy moment", text: "A tiny thing that made me smile today was " },
-    { label: "A memory to keep", text: "One moment I want us to remember is " },
-    { label: "A note for you", text: "Something I want you to know is " }
-  ].forEach(prompt => {
-    const button = el("button", { type: "button", className: "writing-prompt-chip", textContent: prompt.label });
-    button.setAttribute("aria-label", "Start writing: " + prompt.label);
-    button.addEventListener("click", () => {
-      document.dispatchEvent(new CustomEvent("tw:writing-prompt", { detail: { text: prompt.text } }));
-    });
-    promptOptions.append(button);
+  const promptHead = el("div", { className: "writing-prompt-head" });
+  promptHead.append(el("span", { className: "writing-prompt-label", textContent: "Need a little inspiration? ♡" }));
+  const surprisePromptButton = el("button", {
+    type: "button",
+    className: "writing-prompt-surprise",
+    textContent: "Surprise me ✨"
   });
-  promptBlock.append(promptOptions);
+  surprisePromptButton.setAttribute("aria-label", "Choose a random writing prompt");
+  promptHead.append(surprisePromptButton);
+
+  const promptCategoryBar = el("div", {
+    className: "writing-prompt-categories",
+    role: "group",
+    "aria-label": "Choose a writing prompt category"
+  });
+  const activePromptCategory = el("span", { className: "writing-prompt-active-category" });
+  const promptOptions = el("div", {
+    className: "writing-prompt-options",
+    role: "group",
+    "aria-label": "Writing prompts"
+  });
+  const promptCategoryButtons = promptCategories.map((category, index) => {
+    const button = el("button", {
+      type: "button",
+      className: "writing-prompt-category",
+      textContent: category.name
+    });
+    button.setAttribute("aria-pressed", String(index === 0));
+    button.addEventListener("click", () => renderPromptCategory(index));
+    promptCategoryBar.append(button);
+    return button;
+  });
+
+  function startWritingPrompt(prompt) {
+    document.dispatchEvent(new CustomEvent("tw:writing-prompt", {
+      detail: { text: prompt + "\n\n" }
+    }));
+  }
+
+  function renderPromptCategory(index) {
+    const category = promptCategories[index];
+    if (!category) return;
+    activePromptCategory.textContent = category.name;
+    promptOptions.setAttribute("aria-label", "Choose a prompt from " + category.name);
+    promptCategoryButtons.forEach((button, buttonIndex) => {
+      const selected = buttonIndex === index;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    promptOptions.replaceChildren();
+    category.prompts.forEach(prompt => {
+      const button = el("button", {
+        type: "button",
+        className: "writing-prompt-chip",
+        textContent: prompt
+      });
+      button.setAttribute("aria-label", "Start writing: " + prompt);
+      button.addEventListener("click", () => startWritingPrompt(prompt));
+      promptOptions.append(button);
+    });
+  }
+
+  surprisePromptButton.addEventListener("click", () => {
+    const choices = promptCategories.flatMap((category, categoryIndex) =>
+      category.prompts.map(prompt => ({ categoryIndex, prompt }))
+    );
+    const choice = choices[Math.floor(Math.random() * choices.length)];
+    if (!choice) return;
+    renderPromptCategory(choice.categoryIndex);
+    startWritingPrompt(choice.prompt);
+  });
+
+  promptBlock.append(promptHead, promptCategoryBar, activePromptCategory, promptOptions);
+  renderPromptCategory(0);
   right.append(rightTitle, rightSubtitle, pageNote, promptBlock, form);
   if (photoPanel) right.append(photoPanel);
   right.append(el("div", { className: "page-number", textContent: "02" }));
