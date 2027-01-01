@@ -1,0 +1,1 @@
+ALTER TABLE pairs ADD COLUMN record_revision INTEGER NOT NULL DEFAULT 0;
