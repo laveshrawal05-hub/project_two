@@ -95,11 +95,9 @@
     .backup-guide .secondary{display:inline-block;margin:5px 0;text-decoration:none}
     .guide-status{font-size:11px;color:var(--rose);line-height:1.5;margin-top:7px}
 
-body{background:#fdf6f3 radial-gradient(#ecd9dd 1px,transparent 1px) 0 0/18px 18px}
 h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
-.card{position:relative;overflow:visible;background:repeating-linear-gradient(#fffdf8 0 31px,#f3e8e8 31px 32px);padding-left:36px;border-radius:6px 18px 18px 6px}
-.card::before{content:"";position:absolute;inset:24px auto 24px -7px;width:18px;height:auto;background:repeating-linear-gradient(#a8808f 0 7px,transparent 7px 34px)}
-.card::after{content:"";position:absolute;inset:-6px 28px auto auto;width:18px;height:46px;background:#e58aa6;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+/* Keep the signed-in dashboard calm and uncluttered; the diary has its own paper styling. */
+.card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px;padding:clamp(24px,4vw,40px);backdrop-filter:blur(14px)}
 .stk{display:block;margin:0 auto 8px;width:104px}
 .fold{border:1px dashed #e7c3ce;border-radius:12px;padding:10px 12px;margin:10px 0;background:#fffafb;text-align:left}
 .fold>summary{cursor:pointer;font-weight:600;color:#a83e65}
