@@ -231,12 +231,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Our shared diary</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
-            <section class="space-panel" id="inviteAnotherSpace">
-              <h3 class="guide-heading">Start another shared diary ♡</h3>
-              <p>This diary is already shared by its two members. To invite someone else, create a separate diary. Your existing memories and partner will not be changed or copied.</p>
-              <button class="secondary" id="createAnotherSpace" type="button">Create a new invite link</button>
-              <div class="guide-status" id="inviteAnotherStatus" role="status" aria-live="polite"></div>
-            </section>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -813,6 +807,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("signedInInviteEntry").classList.add("hidden");
         $("switchInviteAccount").classList.remove("hidden");
         setStatus("This invitation is linked to a different Google email.");
+      } else if (result?.reason === "already_paired") {
+        setText("inviteValidationTitle", "This Google account already has a private space");
+        setText("inviteValidationMessage", "Each Google account can be paired with only one person at a time. Open your existing space, or ask both people in that space to agree to end it before joining another.");
+        $("signedInInviteEntry").classList.add("hidden");
+        setStatus("This account already belongs to another private pairing.");
       } else {
         setText("inviteValidationTitle", "This invitation is unavailable");
         setText("inviteValidationMessage", "The link is invalid, expired, or has already been used by another account. Ask the sender for a fresh invitation.");
@@ -1435,10 +1434,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("createSpace").addEventListener("click", () => {
     createInvitationFromScreen("createSpace", "createSpaceStatus", true);
-  });
-
-  $("createAnotherSpace").addEventListener("click", () => {
-    createInvitationFromScreen("createAnotherSpace", "inviteAnotherStatus", false);
   });
 
   function selectInvitationLink() {

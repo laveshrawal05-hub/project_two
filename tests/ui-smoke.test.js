@@ -537,17 +537,17 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
 });
 
 
-test("an active diary exposes incoming invitations and a separate invite action", () => {
+test("an active diary remains between its same two accounts and cannot start a second pair", () => {
   assert.match(html, /id="signedInInviteEntry"/);
   assert.match(html, /id="signedInInviteUrl"/);
-  assert.match(html, /id="createAnotherSpace"/);
-  assert.match(html, /id="inviteAnotherStatus"/);
-  assert.match(html, /This diary is already shared by its two members/);
+  assert.doesNotMatch(html, /id="createAnotherSpace"/);
+  assert.doesNotMatch(html, /id="inviteAnotherSpace"/);
+  assert.doesNotMatch(html, /Start another shared diary/);
+  assert.doesNotMatch(html, /createInvitationFromScreen\("createAnotherSpace"/);
   assert.equal(html.includes(".space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}"), false);
-  assert.match(html, /createInvitationFromScreen\("createAnotherSpace", "inviteAnotherStatus", false\)/);
 });
 
-test("multiple private spaces can be selected and the newly joined one is preferred", () => {
+test("the private-space switcher stays hidden unless a legacy account has multiple spaces", () => {
   assert.match(html, /id="spaceSwitcherWrap"/);
   assert.match(html, /id="spaceSwitcher"/);
   assert.match(html, /function setPreferredPairId\(pairId\)/);
