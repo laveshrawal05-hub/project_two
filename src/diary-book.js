@@ -59,7 +59,13 @@
   let bodyField = $("recordBody")?.closest(".field");
   const bodyInput = $("recordBody");
   const tabs = pair?.querySelector(".record-tabs");
+  const chatTabButton = $("chatTab");
   if (!pair || !records || !form || !bodyField || !bodyInput || !tabs || pair.dataset.bookReady) return;
+  if (chatTabButton) {
+    chatTabButton.hidden = true;
+    chatTabButton.setAttribute("aria-hidden", "true");
+    chatTabButton.tabIndex = -1;
+  }
   pair.dataset.bookReady = "true";
 
   const css = [
@@ -197,7 +203,24 @@
     ".mobile-page-nav button.active{background:#fff0f5;box-shadow:0 2px 8px #5a2e4014}",
     ".mobile-page-nav .mobile-page-label{min-width:74px;text-align:center;color:#8e687b;font:11px Georgia,serif}",
     ".mobile-page-nav #hideMessages{flex:0 0 auto;width:auto;min-width:88px;min-height:38px;height:38px;padding:0 9px;border:0;border-radius:10px;background:linear-gradient(120deg,#e99ab2,#cf6d91);color:#fff;font:700 11px/1 Georgia,serif;white-space:nowrap;box-shadow:0 4px 10px #d77d9b36}",
-    "@media(max-width:760px){.book-page .record-list{height:clamp(250px,calc(72vh - 190px),430px);min-height:250px}.book-page .record-card p{font-size:13px;line-height:1.5}.book-page .record-pager{margin-top:6px}.book-page-right .record-form-actions{position:sticky;bottom:0;z-index:6;background:linear-gradient(180deg,#fffdf8e8,#fffdf8 30%);padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:8px 0 0;border-top:1px solid #ead9df}.book-toolbar .book-help{max-width:calc(100vw - 145px)}}"
+    "@media(max-width:760px){.book-page .record-list{height:clamp(250px,calc(72vh - 190px),430px);min-height:250px}.book-page .record-card p{font-size:13px;line-height:1.5}.book-page .record-pager{margin-top:6px}.book-page-right .record-form-actions{position:sticky;bottom:0;z-index:6;background:linear-gradient(180deg,#fffdf8e8,#fffdf8 30%);padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:8px 0 0;border-top:1px solid #ead9df}.book-toolbar .book-help{max-width:calc(100vw - 145px)}}",
+    /* One clear writing flow: write first, read previous memories below. */,
+    ".book-spread{display:flex;flex-direction:column;gap:12px;padding:0;background:transparent;box-shadow:none;border-radius:0}",
+    ".book-spread:before{display:none}",
+    ".book-page{height:auto;min-height:0;max-height:none;overflow:visible;padding:24px clamp(16px,3vw,28px) 30px}",
+    ".book-page-right{order:0;border-radius:16px;box-shadow:0 9px 28px #65415318;padding-left:clamp(16px,3vw,28px)}",
+    ".book-page-left{order:1;border-radius:16px;box-shadow:0 9px 28px #65415312}",
+    ".mobile-page-nav{display:none!important}",
+    "#chatTab{display:none!important}",
+    ".book-page-right .page-title{font-size:30px}",
+    ".book-page-right .page-subtitle{font:15px/1.55 Kalam,cursive;color:#896d7b}",
+    ".book-page-right .page-write-note{padding:9px 12px;border-radius:10px;background:#fff3f6;color:#94677a;font:13px/1.55 Kalam,cursive}",
+    ".book-page-right .letter-canvas{min-height:210px;padding:14px 13px;border:1px solid #e9d5dd;border-radius:12px;background:#fffefb;font:16px/1.8 Kalam,cursive;outline:none}",
+    ".book-page-right .letter-canvas:focus{border-color:#d99bb2;box-shadow:0 0 0 3px #e88ca91c}",
+    ".book-page-right .letter-canvas:empty:before{color:#b69aa6;content:attr(data-placeholder);pointer-events:none}",
+    ".book-page-right .field>span{font-size:13px}",
+    ".book-page-right .record-form-actions{display:flex;gap:8px;flex-wrap:wrap}",
+    "@media(max-width:760px){.book-page{min-height:0;height:auto;overflow:visible}.book-page .record-list{height:auto;max-height:440px;min-height:120px}.book-page-right .record-form-actions{position:static}}"
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -344,9 +367,9 @@
   });
 
   const right = el("section", { className: "book-page book-page-right", "aria-label": "Write a letter" });
-  const rightTitle = el("h3", { className: "page-title", textContent: "Dear Diary" });
-  const rightSubtitle = el("p", { className: "page-subtitle", textContent: "A page for the words you want to keep." });
-  const pageNote = el("p", { className: "page-write-note", textContent: "Write freely. Add a little picture wherever your cursor is." });
+  const rightTitle = el("h3", { className: "page-title", textContent: "Write in our diary" });
+  const rightSubtitle = el("p", { className: "page-subtitle", textContent: "Write a memory. Your person can read it too." });
+  const pageNote = el("p", { className: "page-write-note", textContent: "Just write below and tap Save. It will appear in your shared diary." });
   right.append(rightTitle, rightSubtitle, pageNote, form);
   if (photoPanel) right.append(photoPanel);
   right.append(el("div", { className: "page-number", textContent: "02" }));
@@ -382,11 +405,11 @@
   const bookHelp = el("details", { className: "book-help" });
   bookHelp.append(el("summary", { textContent: "Take a look inside" }));
   if (help) bookHelp.append(help);
-  const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide 🔒" });
+  const hideMessagesButton = el("button", { type: "button", className: "secondary", textContent: "Hide diary 🔒" });
   hideMessagesButton.id = "hideMessages";
-  hideMessagesButton.textContent = "Hide now 🔒";
-  hideMessagesButton.title = "Hide now — lock this diary with your device PIN";
-  hideMessagesButton.setAttribute("aria-label", "Hide diary now and lock messages and photos behind the device privacy PIN");
+  hideMessagesButton.textContent = "Hide diary 🔒";
+  hideMessagesButton.title = "Hide the diary on this device";
+  hideMessagesButton.setAttribute("aria-label", "Hide diary and lock it with the device privacy PIN");
   const cancelEditButton = el("button", { type: "button", className: "secondary", textContent: "×" });
   cancelEditButton.id = "cancelEditRecord";
   cancelEditButton.title = "Cancel editing";
@@ -541,7 +564,7 @@
   editor.setAttribute("aria-multiline", "true");
   editor.setAttribute("aria-label", "Write your diary page or private letter");
   editor.setAttribute("spellcheck", "true");
-  editor.dataset.placeholder = "Start writing here…";
+  editor.dataset.placeholder = "Write something you would like to remember…";
   const bodyLabel = bodyField.querySelector("span");
   const editorField = el("div", { className: bodyField.className });
   bodyField.replaceWith(editorField);
@@ -979,8 +1002,8 @@
       pageNote.textContent = "Your words stay encrypted when they leave this device.";
       if (bodyLabel) bodyLabel.textContent = "Your letter";
       editor.dataset.placeholder = "Dear you…";
-      $("diaryTab").textContent = "Dear Diary";
-      $("chatTab").textContent = "Letters";
+      if ($("diaryTab")) $("diaryTab").textContent = "Our diary";
+      if ($("chatTab")) $("chatTab").textContent = "Letters";
 
 
     } else if (active === "photosTab") {
@@ -996,10 +1019,10 @@
       right.setAttribute("aria-label", "Write a diary page");
       leftTitle.textContent = "Our story";
       leftSubtitle.textContent = "The little things we want to remember.";
-      rightTitle.textContent = "Dear Diary";
-      rightSubtitle.textContent = "A page for the words you want to keep.";
-      pageNote.textContent = "Write freely. Add a little picture wherever your cursor is.";
-      if (bodyLabel) bodyLabel.textContent = "Your words";
+      rightTitle.textContent = "Write in our diary";
+      rightSubtitle.textContent = "Write a memory. Your person can read it too.";
+      pageNote.textContent = "Just write below and tap Save. It will appear in your shared diary.";
+      if (bodyLabel) bodyLabel.textContent = "What would you like to remember?";
       editor.dataset.placeholder = "Start writing here…";
       $("diaryTab").textContent = "Dear Diary";
       $("chatTab").textContent = "Letters";
