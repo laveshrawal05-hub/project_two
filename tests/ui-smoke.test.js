@@ -567,7 +567,11 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
 
 test("an active diary can create another independent two-person space", () => {
   assert.match(html, /id="createAdditionalSpace"/);
-  assert.match(html, /createInvitationFromScreen\("createAdditionalSpace", "createAdditionalSpaceStatus", false\)/);
+  assert.match(html, /id="additionalSpaceSetup"/);
+  assert.match(html, /id="confirmCreateAdditionalSpace"/);
+  assert.match(html, /id="cancelCreateAdditionalSpace"/);
+  assert.match(html, /keepCurrentSpace: true/);
+  assert.match(html, /id="returnToCurrentSpace"/);
   assert.match(html, /Each space is still strictly for two people/);
   assert.doesNotMatch(html, /id="startPrivateChat"/);
   assert.doesNotMatch(html, /Start a group diary/);
@@ -683,11 +687,47 @@ test("a deleted shared space is hidden and cleaned on the remaining member's dev
 
 test("the app supports per-space nicknames without changing the Google account profile", () => {
   assert.ok(html.includes("Your name in this private space"));
-  assert.ok(html.includes("Your nickname or any name you like"));
+  assert.ok(html.includes("Type the name your partner should call you"));
   assert.ok(html.includes("your Google account name stays unchanged"));
   const start = html.indexOf("async function refreshPairProfiles");
   const end = html.indexOf("async function showActivePair", start);
   const profiles = html.slice(start, end);
   assert.ok(profiles.includes('setText("hello", "Hello, " + (own?.displayName || "friend"));'));
   assert.ok(html.includes('setText("hello", "Your little universe");'));
+});
+
+
+test("additional-space setup can be cancelled before creating an invitation", () => {
+  assert.ok(html.includes('id="additionalSpaceSetup"'));
+  assert.ok(html.includes('id="confirmCreateAdditionalSpace"'));
+  assert.ok(html.includes('id="cancelCreateAdditionalSpace"'));
+  const clickStart = html.indexOf('$("createAdditionalSpace").addEventListener("click"');
+  const clickEnd = html.indexOf('$("confirmCreateAdditionalSpace").addEventListener', clickStart);
+  const openHandler = html.slice(clickStart, clickEnd);
+  assert.ok(openHandler.includes('additionalSpaceSetup'));
+  assert.ok(!openHandler.includes('createInvitationFromScreen'));
+  assert.ok(html.includes('Nothing was created. Your current diary is unchanged.'));
+});
+
+test("an additional invitation keeps the current diary open and can return to it", () => {
+  assert.ok(html.includes('id="returnToCurrentSpace"'));
+  assert.ok(html.includes('keepCurrentSpace: true'));
+  assert.ok(html.includes('showPendingPair(pair, { keepActiveSpace: Boolean(returnToPairId) })'));
+  const start = html.indexOf('async function showPendingPair(pair, options = {})');
+  const end = html.indexOf('async function refreshPairProfiles', start);
+  const pending = html.slice(start, end);
+  assert.ok(pending.includes('const keepActiveSpace = options.keepActiveSpace === true && Boolean(activePair)'));
+  assert.ok(pending.includes('$("returnToCurrentSpace").classList.remove("hidden")'));
+  assert.ok(pending.includes('if (!keepActiveSpace)'));
+  assert.ok(html.includes('Back in your current diary.'));
+});
+
+test("nickname editor remains outside the diary container replaced by the diary-book script", () => {
+  const panel = html.indexOf('id="pairIdentityPanel"');
+  const active = html.indexOf('id="activePair"');
+  assert.ok(panel !== -1 && active !== -1 && panel < active);
+  const activePanel = html.slice(active, html.indexOf('id="pendingPair"', active));
+  assert.ok(!activePanel.includes('id="pairDisplayName"'));
+  assert.ok(html.includes('id="savePairDisplayName"'));
+  assert.ok(html.includes('Unlock this private space first, then save your nickname.'));
 });
