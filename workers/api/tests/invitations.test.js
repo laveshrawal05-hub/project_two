@@ -208,8 +208,8 @@ test("an account with a live pairing cannot create a second invitation", async (
       return {
         bind(...values) {
           if (sql.startsWith("SELECT existing.pair_id")) {
-            assert.equal(values.length, 3);
-            return { first: async () => ({ pair_id: "existing-pair" }) };
+            assert.equal(values.length, 5);
+            return { first: async () => ({ pair_id: "existing-pair", owner_uid: "sender-uid", partner_uid: null }) };
           }
           return { sql, values };
         }
