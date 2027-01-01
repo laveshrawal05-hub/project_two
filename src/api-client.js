@@ -140,6 +140,30 @@ export async function addPrivateSpaceRecord(user, pairId, type, payload) {
   return result.entryId;
 }
 
+export async function listPrivateSpaceProfiles(user, pairId) {
+  const records = await listPrivateSpaceRecords(user, pairId);
+  return records
+    .filter(record => record.type === "profile")
+    .map(({ id, authorUid, displayName, createdAt }) => ({ id, authorUid, displayName, createdAt }));
+}
+
+export async function savePrivateSpaceProfile(user, pairId, displayName) {
+  const normalized = String(displayName || "").trim().replace(/\\s+/g, " ");
+  if (!normalized || normalized.length > 40 || /[\\u0000-\\u001f\\u007f]/.test(normalized)) {
+    throw new Error("Choose a display name between 1 and 40 characters.");
+  }
+  const records = await listPrivateSpaceRecords(user, pairId);
+  const existing = records.find(record =>
+    record.type === "profile" && record.authorUid === user.uid
+  );
+  if (existing) {
+    await updatePrivateSpaceRecord(user, pairId, existing.id, "profile", { displayName: normalized });
+    return { id: existing.id, displayName: normalized };
+  }
+  const id = await addPrivateSpaceRecord(user, pairId, "profile", { displayName: normalized });
+  return { id, displayName: normalized };
+}
+
 export async function listPrivateSpaceRecords(user, pairId) {
   const key = await getPairSecretKey(pairId);
   const encryptedItems = [];
