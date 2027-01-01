@@ -128,7 +128,6 @@
     ".sticker-choice img{width:100%;height:100%;object-fit:contain}.emoji-choice{font-size:22px}",
     ".sticker-choice.animated-sticker-choice img{object-fit:contain}",
     ".sticker-credit{grid-column:1/-1;margin:2px 0 4px;color:#9a7b89;font:10px/1.5 Georgia,serif}",
-    ".sticker-credit a{color:#97617a;text-decoration:underline}",
     ".privacy-panel{padding:16px;border:1px solid #ead1db;border-radius:14px;background:#fff8fa;margin:12px 0}",
     ".privacy-panel h4{margin:0 0 7px;color:#853e60;font:18px Georgia,serif}",
     ".privacy-panel p{font-size:12px;line-height:1.65;color:#806574}",
@@ -718,15 +717,10 @@
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertSticker(item.name));
   }
-  const animatedCredit = el("p", { className: "sticker-credit" });
-  const animatedCreditLink = el("a", {
-    href: "https://googlefonts.github.io/noto-emoji-animation/",
-    target: "_blank",
-    rel: "noopener noreferrer",
-    textContent: "Animated Noto Emoji by Google"
-  });
-  animatedCredit.append(animatedCreditLink, document.createTextNode(" · CC BY 4.0"));
-  trayItems.append(animatedCredit);
+  trayItems.append(el("p", {
+    className: "sticker-credit",
+    textContent: "Animated Noto Emoji by Google · CC BY 4.0"
+  }));
   trayItems.append(el("div", { className: "sticker-category", textContent: "Emoji shelf" }));
   for (const face of EMOJI) {
     const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
