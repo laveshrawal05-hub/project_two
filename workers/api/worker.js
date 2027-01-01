@@ -25,7 +25,7 @@ function json(data, status = 200, origin = "") {
   if (origin && isAllowedOrigin(origin)) {
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
-    headers.set("access-control-allow-headers", "Authorization, Content-Type");
+    headers.set("access-control-allow-headers", "Authorization, Content-Type, X-TW-Device-ID");
     headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
     headers.set("access-control-max-age", "600");
   }
@@ -141,6 +141,37 @@ async function sha256Hex(value) {
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function hmacSha256Hex(secret, value) {
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw Object.assign(new Error("Account identity protection is not configured."), { status: 503 });
+  }
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  return Array.from(signature, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function getIdentityHashes(request, env, identity) {
+  if (identity.signInProvider !== "google.com" || identity.emailVerified !== true ||
+      typeof identity.email !== "string" || !identity.email.trim()) {
+    throw Object.assign(new Error("Sign in with a verified Google account."), { status: 403 });
+  }
+  const normalizedEmail = identity.email.trim().toLowerCase();
+  const emailHash = await hmacSha256Hex(
+    env.IDENTITY_HASH_SECRET,
+    "project-two:email:v1:" + normalizedEmail
+  );
+  const rawDeviceId = request.headers.get("x-tw-device-id") || "";
+  const deviceHash = UUID_RE.test(rawDeviceId)
+    ? await hmacSha256Hex(
+      env.IDENTITY_HASH_SECRET,
+      "project-two:browser:v1:" + rawDeviceId.toLowerCase()
+    )
+    : null;
+  return { emailHash, deviceHash };
+}
+
 async function readJson(request, maxBytes = 16_384) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > maxBytes) throw Object.assign(new Error("Request body is too large"), { status: 413 });
@@ -184,7 +215,7 @@ async function createInvitation(request, env, identity) {
   const inviteId = body?.inviteId;
   const inviteProofHash = body?.inviteProofHash;
   const keyEnvelope = body?.keyEnvelope;
-  if (signInProvider !== "google.com" || !emailVerified ||
+  if (signInProvider !== "google.com" || !emailVerified || !identity.email ||
       !UUID_RE.test(pairId || "") || !TOKEN_RE.test(inviteId || "") ||
       typeof inviteProofHash !== "string" || !/^[a-f0-9]{64}$/.test(inviteProofHash) ||
       !validateKeyEnvelope(keyEnvelope) ||
@@ -192,6 +223,7 @@ async function createInvitation(request, env, identity) {
     return json({ error: "Use a verified Google account to create this invitation." }, 400, request.headers.get("origin") || "");
   }
 
+  const { emailHash, deviceHash } = await getIdentityHashes(request, env, identity);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
@@ -199,13 +231,15 @@ async function createInvitation(request, env, identity) {
   const results = await env.DB.batch([
     env.DB.prepare(rateLimitStatement(uid, "invite_create", windowStart).sql)
       .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
-    env.DB.prepare(`INSERT INTO pairs (pair_id, owner_uid, partner_uid, status, created_at, activated_at)
-      SELECT ?, ?, NULL, 'pending', ?, NULL
+    env.DB.prepare(`INSERT INTO pairs
+      (pair_id, owner_uid, partner_uid, owner_email_hash, owner_device_hash, status, created_at, activated_at)
+      SELECT ?, ?, NULL, ?, ?, 'pending', ?, NULL
       WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5
       AND NOT EXISTS (
         SELECT 1 FROM pairs existing
         LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-        WHERE (existing.owner_uid = ? OR existing.partner_uid = ?)
+        WHERE (existing.owner_uid = ? OR existing.partner_uid = ?
+          OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
           AND (
             existing.status = 'active'
             OR (existing.status = 'pending'
@@ -213,7 +247,7 @@ async function createInvitation(request, env, identity) {
               AND existing_invitation.expires_at > ?)
           )
       )`)
-      .bind(pairId, uid, now, uid, uid, uid, now),
+      .bind(pairId, uid, emailHash, deviceHash, now, uid, uid, uid, emailHash, emailHash, now),
     env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
       SELECT ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
@@ -224,19 +258,23 @@ async function createInvitation(request, env, identity) {
     if (count > 5) {
       return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
     }
-    const existing = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+    const existing = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
       LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-      WHERE (existing.owner_uid = ? OR existing.partner_uid = ?)
+      WHERE (existing.owner_uid = ? OR existing.partner_uid = ?
+        OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
         AND (
           existing.status = 'active'
           OR (existing.status = 'pending'
             AND existing_invitation.consumed_at IS NULL
             AND existing_invitation.expires_at > ?)
         )
-      LIMIT 1`).bind(uid, uid, now).first();
+      LIMIT 1`).bind(uid, uid, emailHash, emailHash, now).first();
     if (existing) {
-      return json({ error: "This Google account already has a private pairing. Open that space, or end it together before starting another." },
-        409, request.headers.get("origin") || "");
+      const sameUid = existing.owner_uid === uid || existing.partner_uid === uid;
+      const message = sameUid
+        ? "This Google account already has a private pairing. Open that space, or end it together before starting another."
+        : "This verified Google email is already linked to a private space under another account. Sign in with that original Google account, or end the existing space together.";
+      return json({ error: message }, 409, request.headers.get("origin") || "");
     }
     return json({ error: "The invitation could not be created. Please try again." },
       409, request.headers.get("origin") || "");
@@ -256,10 +294,15 @@ async function checkInvitation(request, env, identity) {
     return json({ error: "Invalid invitation check" }, 400, request.headers.get("origin") || "");
   }
 
+  let identityHashes;
+  try { identityHashes = await getIdentityHashes(request, env, identity); }
+  catch (error) { return json({ error: error.message }, error.status || 403, request.headers.get("origin") || ""); }
+  const { emailHash } = identityHashes;
+
   const tokenHash = await sha256Hex(inviteId);
   const inviteProofHash = await sha256Hex(inviteProof);
   const invitation = await env.DB.prepare(`
-    SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.status,
+    SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid, pairs.owner_email_hash, pairs.status,
            invitations.consumed_at, invitations.expires_at, invitations.key_envelope,
            invitations.recipient_email_hash
     FROM invitations
@@ -272,8 +315,6 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "unavailable" }, 200, request.headers.get("origin") || "");
   }
 
-  // A consumed link may still be used by either existing participant to open
-  // the already-connected space. It must never create a third membership.
   if (invitation.status === "active" &&
       (invitation.owner_uid === uid || invitation.partner_uid === uid)) {
     return json({ valid: false, alreadyMember: true }, 200, request.headers.get("origin") || "");
@@ -289,6 +330,9 @@ async function checkInvitation(request, env, identity) {
   if (invitation.owner_uid === uid) {
     return json({ valid: false, reason: "same_account" }, 200, request.headers.get("origin") || "");
   }
+  if (invitation.owner_email_hash && invitation.owner_email_hash === emailHash) {
+    return json({ valid: false, reason: "same_email" }, 200, request.headers.get("origin") || "");
+  }
 
   const invitedEmailHash = email ? await sha256Hex(inviteId + ":" + email.trim().toLowerCase()) : null;
   if (invitation.recipient_email_hash &&
@@ -297,27 +341,24 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
   }
 
-  // A Google account can belong to only one active pairing (or one live
-  // pending invitation as its owner). This check gives the recipient a clear
-  // reason before exposing the encrypted handoff envelope.
-  const existingPair = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+  const existingPair = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
     LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
     WHERE existing.pair_id <> ?
-      AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+      AND (existing.owner_uid = ? OR existing.partner_uid = ?
+        OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
       AND (
         existing.status = 'active'
         OR (existing.status = 'pending'
           AND existing_invitation.consumed_at IS NULL
           AND existing_invitation.expires_at > ?)
       )
-    LIMIT 1`).bind(invitation.pair_id, uid, uid, Date.now()).first();
+    LIMIT 1`).bind(invitation.pair_id, uid, uid, emailHash, emailHash, Date.now()).first();
   if (existingPair) {
-    return json({ valid: false, reason: "already_paired" }, 200, request.headers.get("origin") || "");
+    const sameUid = existingPair.owner_uid === uid || existingPair.partner_uid === uid;
+    return json({ valid: false, reason: sameUid ? "already_paired" : "email_already_paired" },
+      200, request.headers.get("origin") || "");
   }
 
-  // Return the encrypted key envelope only after proving possession of the
-  // invitation secret and confirming this is the intended, different account.
-  // It remains encrypted to the fragment secret and is not usable by the API.
   let keyEnvelope;
   try { keyEnvelope = JSON.parse(invitation.key_envelope); }
   catch { throw new Error("Stored invitation is malformed"); }
@@ -343,6 +384,7 @@ async function redeemInvitation(request, env, identity) {
       Object.keys(body || {}).sort().join(",") !== "inviteId,inviteProof") {
     return json({ error: "Invalid invitation" }, 400, request.headers.get("origin") || "");
   }
+  const { emailHash, deviceHash } = await getIdentityHashes(request, env, identity);
   const now = Date.now();
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const tokenHash = await sha256Hex(inviteId);
@@ -352,11 +394,12 @@ async function redeemInvitation(request, env, identity) {
   const results = await env.DB.batch([
     env.DB.prepare(rate.sql).bind(...rate.params),
     env.DB.prepare(`UPDATE pairs
-      SET partner_uid = ?, status = 'active', activated_at = ?
+      SET partner_uid = ?, partner_email_hash = ?, partner_device_hash = ?, status = 'active', activated_at = ?
       WHERE pair_id = (
         SELECT pair_id FROM invitations
         WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ? AND owner_uid <> ?
           AND (recipient_email_hash IS NULL OR recipient_email_hash = ?)
+          AND (owner_email_hash IS NULL OR owner_email_hash <> ?)
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
       AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20
@@ -364,7 +407,8 @@ async function redeemInvitation(request, env, identity) {
         SELECT 1 FROM pairs existing
         LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
         WHERE existing.pair_id <> pairs.pair_id
-          AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+          AND (existing.owner_uid = ? OR existing.partner_uid = ?
+            OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
           AND (
             existing.status = 'active'
             OR (existing.status = 'pending'
@@ -372,7 +416,8 @@ async function redeemInvitation(request, env, identity) {
               AND existing_invitation.expires_at > ?)
           )
       )`)
-      .bind(uid, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, uid, uid, uid, uid, now),
+      .bind(uid, emailHash, deviceHash, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, emailHash,
+        uid, uid, uid, emailHash, emailHash, now),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
@@ -389,23 +434,27 @@ async function redeemInvitation(request, env, identity) {
     if (count > 20) {
       return json({ error: "Invitation attempts are temporarily limited." }, 429, request.headers.get("origin") || "");
     }
-    const occupied = await env.DB.prepare(`SELECT existing.pair_id FROM pairs existing
+    const occupied = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
       LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
       WHERE existing.pair_id <> (
         SELECT pair_id FROM invitations
         WHERE token_hash = ? AND invite_proof_hash = ?
       )
-        AND (existing.owner_uid = ? OR existing.partner_uid = ?)
+        AND (existing.owner_uid = ? OR existing.partner_uid = ?
+          OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
         AND (
           existing.status = 'active'
           OR (existing.status = 'pending'
             AND existing_invitation.consumed_at IS NULL
             AND existing_invitation.expires_at > ?)
         )
-      LIMIT 1`).bind(tokenHash, inviteProofHash, uid, uid, now).first();
+      LIMIT 1`).bind(tokenHash, inviteProofHash, uid, uid, emailHash, emailHash, now).first();
     if (occupied) {
-      return json({ error: "This Google account already belongs to another private pairing. Both people must agree to end that space before joining another." },
-        409, request.headers.get("origin") || "");
+      const sameUid = occupied.owner_uid === uid || occupied.partner_uid === uid;
+      const message = sameUid
+        ? "This Google account already belongs to another private pairing. Both people must agree to end that space before joining another."
+        : "This verified Google email is already linked to another account in a private space. Sign in with that original Google account, or end the existing space together.";
+      return json({ error: message }, 409, request.headers.get("origin") || "");
     }
     return json({ error: "Invitation is invalid, expired, already used, or belongs to this account." },
       400, request.headers.get("origin") || "");
@@ -421,9 +470,29 @@ async function redeemInvitation(request, env, identity) {
   }, 200, request.headers.get("origin") || "");
 }
 
-async function listPairs(request, env, uid) {
+async function listPairs(request, env, identity) {
+  const { uid } = identity;
+  const { emailHash, deviceHash } = await getIdentityHashes(request, env, identity);
+  if (deviceHash) {
+    await env.DB.prepare(`UPDATE pairs SET
+      owner_email_hash = CASE WHEN owner_uid = ? AND owner_email_hash IS NULL THEN ? ELSE owner_email_hash END,
+      partner_email_hash = CASE WHEN partner_uid = ? AND partner_email_hash IS NULL THEN ? ELSE partner_email_hash END,
+      owner_device_hash = CASE WHEN owner_uid = ? AND owner_device_hash IS NULL THEN ? ELSE owner_device_hash END,
+      partner_device_hash = CASE WHEN partner_uid = ? AND partner_device_hash IS NULL THEN ? ELSE partner_device_hash END
+      WHERE owner_uid = ? OR partner_uid = ?`)
+      .bind(uid, emailHash, uid, emailHash, uid, deviceHash, uid, deviceHash, uid, uid).run();
+  } else {
+    await env.DB.prepare(`UPDATE pairs SET
+      owner_email_hash = CASE WHEN owner_uid = ? AND owner_email_hash IS NULL THEN ? ELSE owner_email_hash END,
+      partner_email_hash = CASE WHEN partner_uid = ? AND partner_email_hash IS NULL THEN ? ELSE partner_email_hash END
+      WHERE owner_uid = ? OR partner_uid = ?`)
+      .bind(uid, emailHash, uid, emailHash, uid, uid).run();
+  }
   const result = await env.DB.prepare(`SELECT pairs.pair_id, pairs.owner_uid, pairs.partner_uid,
-      pairs.status, pairs.created_at, pairs.activated_at
+      pairs.status, pairs.created_at, pairs.activated_at,
+      CASE WHEN pairs.owner_device_hash IS NOT NULL
+        AND pairs.partner_device_hash IS NOT NULL
+        AND pairs.owner_device_hash = pairs.partner_device_hash THEN 1 ELSE 0 END AS same_browser
     FROM pairs
     LEFT JOIN invitations ON invitations.pair_id = pairs.pair_id
     WHERE (pairs.owner_uid = ? OR pairs.partner_uid = ?)
@@ -741,7 +810,7 @@ export default {
         return await redeemInvitation(request, env, identity);
       }
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
-        return await listPairs(request, env, uid);
+        return await listPairs(request, env, identity);
       }
       const invitationRevokeMatch = /^\/v1\/pairs\/([^/]+)\/invitation$/.exec(url.pathname);
       if (invitationRevokeMatch && request.method === "DELETE") {
