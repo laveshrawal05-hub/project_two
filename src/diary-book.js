@@ -116,7 +116,7 @@
     ".placed-object:active,.placed-object.is-selected{cursor:grabbing;outline:1px dashed #cf7b9b;outline-offset:3px;border-radius:8px}",
     ".placed-object>img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}",
     ".placed-emoji{display:grid;place-items:center;width:100%;height:100%;font-family:system-ui,sans-serif;line-height:1;pointer-events:none}",
-    ".object-resize-handle{position:absolute;right:-7px;bottom:-7px;width:17px;height:17px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#ca7193;color:#fff;font:700 10px/1 system-ui;cursor:nwse-resize;box-shadow:0 1px 4px #55304455}",
+    ".object-resize-handle{position:absolute;right:-12px;bottom:-12px;width:28px;height:28px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#ca7193;color:#fff;font:700 10px/1 system-ui;cursor:nwse-resize;box-shadow:0 1px 4px #55304455}",
     ".object-delete-handle{position:absolute;top:-12px;right:-12px;z-index:5;width:28px;height:28px;min-width:28px;min-height:28px;display:grid;place-items:center;padding:0;border:2px solid #fff;border-radius:50%;background:#a94870;color:#fff;font:700 19px/1 system-ui;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 6px #55304455}",
     ".deletable-inline-photo{position:relative;display:inline-block;vertical-align:middle;margin:4px 9px 8px 3px;line-height:0}",
     ".deletable-inline-photo .inline-photo{display:block;margin:0}",
@@ -241,7 +241,7 @@
     ".book-page-right .letter-canvas:empty:before{color:#b69aa6;content:attr(data-placeholder);pointer-events:none}",
     ".book-page-right .field>span{font-size:13px}",
     ".book-page-right .record-form-actions{display:flex;gap:8px;flex-wrap:wrap}",
-    "@media(max-width:760px){.book-page{min-height:0;height:auto;overflow:visible}.book-page .record-list{height:auto;max-height:440px;min-height:120px}.book-page-right .record-form-actions{position:static}}",
+    "@media(max-width:760px){.book-page{display:block;min-height:0;height:auto;overflow:visible}.book-page .record-list{height:auto;max-height:440px;min-height:120px}.book-page-right .record-form-actions{position:static}}",
     /* Compact reading rhythm: fit more short notes without shrinking their text. */
     ".book-page .record-list{gap:2px;margin-top:6px}",
     ".book-page .record-card{padding:3px 3px 4px}",
@@ -698,7 +698,7 @@
 
   const tray = el("details", { className: "sticker-picker" });
   tray.append(el("summary", { textContent: "Add a little magic — stickers & emoji" }));
-  tray.append(el("p", { className: "page-write-note", textContent: "Choose a sticker or emoji, then drag it anywhere on the page. Use the little corner dot to resize." }));
+  tray.append(el("p", { className: "page-write-note", textContent: "Emoji go into your text. Drag stickers to move them and pull the pink corner to resize. Use ＋ Photo for your own GIF (under 1 MB), then tap it to change size." }));
   const trayItems = el("div", { className: "sticker-tray" });
   trayItems.append(el("div", { className: "sticker-category", textContent: "Little couple stickers" }));
   for (const item of STICKER_ITEMS) {
@@ -783,7 +783,7 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.classList?.contains("deletable-inline-photo")) {
         const mediaId = node.dataset.photoId || "";
-        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += "[[photo:" + mediaId + "]]";
+        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += "[[photo:" + mediaId + (node.dataset.width ? "@0,0," + node.dataset.width : "") + "]]";
         return;
       }
       if (node.classList?.contains("placed-object")) {
@@ -802,7 +802,7 @@
         return;
       }
       if (node.tagName === "IMG" && node.dataset.photoId && /^[0-9a-f-]{36}$/i.test(node.dataset.photoId)) {
-        value += "[[photo:" + node.dataset.photoId + "]]";
+        value += "[[photo:" + node.dataset.photoId + (node.dataset.width ? "@0,0," + node.dataset.width : "") + "]]";
         return;
       }
       if (node.tagName === "BR") {
@@ -978,11 +978,18 @@
 
   function insertEmoji(face) {
     if (!EMOJI.includes(face)) return;
-    const emoji = createPlacementObject("emoji", face, placementAtCaret());
-    if (emoji) insertNode(emoji);
+    insertNode(document.createTextNode(face));
   }
 
-  function createEditablePhoto(mediaId) {
+  function sizePhoto(node, image, width) {
+    const allowedWidths = [150, 220, 300];
+    const selectedWidth = Number(width);
+    if (!allowedWidths.includes(selectedWidth)) return;
+    node.dataset.width = String(selectedWidth);
+    Object.assign(image.style, { width: selectedWidth + "px", maxWidth: "100%", maxHeight: "none", height: "auto" });
+  }
+
+  function createEditablePhoto(mediaId, width) {
     if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
     const wrapper = el("span", { className: "deletable-inline-photo" });
     wrapper.dataset.photoId = mediaId;
@@ -992,6 +999,12 @@
     const image = el("img", { alt: "Private photo", className: "inline-photo" });
     image.draggable = false;
     wrapper.append(image);
+    sizePhoto(wrapper, image, width);
+    image.addEventListener("click", () => {
+      const next = { 150: 220, 220: 300 }[wrapper.dataset.width || 150] || 150;
+      sizePhoto(wrapper, image, next);
+      syncEditor();
+    });
     attachDeleteControl(wrapper, "photo");
     return { wrapper, image, mediaId };
   }
@@ -1033,7 +1046,7 @@
           if (object) fragment.append(object);
         }
       } else if (match[3]) {
-        const photo = createEditablePhoto(match[3]);
+        const photo = createEditablePhoto(match[3], match[6]);
         if (photo) {
           fragment.append(photo.wrapper);
           photosToLoad.push(photo);
@@ -1193,6 +1206,7 @@
         } else if (match[3]) {
           const image = el("img", { alt: "Private photo", className: "inline-photo" });
           image.dataset.photoId = match[3];
+          sizePhoto(image, image, match[6]);
           fragment.append(image);
           document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[3] } }));
         } else {
@@ -1202,7 +1216,7 @@
       }
       if (maxPlacementBottom) {
         paragraph.style.position = "relative";
-        paragraph.style.minHeight = Math.max(220, maxPlacementBottom) + "px";
+        paragraph.style.minHeight = maxPlacementBottom + "px";
       }
       if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
       if (fragment.childNodes.length) paragraph.replaceChildren(fragment);
