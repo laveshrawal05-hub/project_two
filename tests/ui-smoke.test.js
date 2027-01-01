@@ -42,11 +42,11 @@ test("pairing, recovery, export and deletion controls are present", () => {
 
 test("both members can see and edit their encrypted shared display names", () => {
   for (const id of ["yourDisplayName", "partnerDisplayName", "pairDisplayName", "savePairDisplayName", "pairProfileStatus"]) {
-    assert.match(html, new RegExp('\\bid="' + id + '"'));
+    assert.ok(html.includes('id="' + id + '"'));
   }
-  assert.match(html, /How should your partner see you\\?/);
-  assert.match(html, /savePrivateSpaceProfile\\(currentUser, activePair\\.pair_id, name\\)/);
-  assert.match(html, /refreshPairProfiles\\(items\\)/);
+  assert.ok(html.includes("How should your partner see you?"));
+  assert.ok(html.includes("savePrivateSpaceProfile(currentUser, activePair.pair_id, name)"));
+  assert.ok(html.includes("refreshPairProfiles(items)"));
 });
 
 test("invitation URL fragment reads both independent one-time values", () => {
