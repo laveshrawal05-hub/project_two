@@ -26,14 +26,7 @@ async function apiRequest(user, path, options = {}) {
   return result;
 }
 
-export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, recipientEmail, backupPassphrase = null) {
-  const normalizedRecipient = String(recipientEmail || "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedRecipient)) {
-    throw new Error("Enter the Google email address of the person you want to invite.");
-  }
-  if (user?.email && normalizedRecipient === user.email.trim().toLowerCase()) {
-    throw new Error("Choose the other person's Google account, not your own.");
-  }
+export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, backupPassphrase = null) {
   const pairId = crypto.randomUUID();
   const pairSecret = generatePairSecret();
   const inviteToken = generateInviteToken();
@@ -45,7 +38,7 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
   try {
     const result = await apiRequest(user, "/v1/invitations", {
       method: "POST",
-      body: { pairId, inviteId, inviteProofHash, keyEnvelope, recipientEmail: normalizedRecipient }
+      body: { pairId, inviteId, inviteProofHash, keyEnvelope }
     });
     const inviteUrl = new URL(pageUrl);
     inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
