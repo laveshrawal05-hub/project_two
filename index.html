@@ -231,12 +231,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Our shared diary</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
-            <section class="space-panel" id="inviteAnotherSpace">
-              <h3 class="guide-heading">Start another shared diary ♡</h3>
-              <p>This diary is already shared by its two members. To invite someone else, create a separate diary. Your existing memories and partner will not be changed or copied.</p>
-              <button class="secondary" id="createAnotherSpace" type="button">Create a new invite link</button>
-              <div class="guide-status" id="inviteAnotherStatus" role="status" aria-live="polite"></div>
-            </section>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -1440,10 +1434,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("createSpace").addEventListener("click", () => {
     createInvitationFromScreen("createSpace", "createSpaceStatus", true);
-  });
-
-  $("createAnotherSpace").addEventListener("click", () => {
-    createInvitationFromScreen("createAnotherSpace", "inviteAnotherStatus", false);
   });
 
   function selectInvitationLink() {
