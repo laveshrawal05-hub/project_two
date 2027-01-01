@@ -1,7 +1,7 @@
 import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
 import { preparePhoto } from "./media.js";
 import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
-import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret } from "./key-store.js";
+import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret, getOrCreateDeviceId } from "./key-store.js";
 import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
 import { validatePrivatePayload } from "./record-validation.js";
 
@@ -10,10 +10,12 @@ export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
 async function apiRequest(user, path, options = {}) {
   if (!user || typeof user.getIdToken !== "function") throw new Error("Sign in is required.");
   const idToken = await user.getIdToken();
+  const deviceId = await getOrCreateDeviceId().catch(() => null);
   const response = await fetch(API_BASE_URL + path, {
     method: options.method || "GET",
     headers: {
       authorization: "Bearer " + idToken,
+      ...(deviceId ? { "x-tw-device-id": deviceId } : {}),
       ...(options.body ? { "content-type": "application/json" } : {})
     },
     body: options.body ? JSON.stringify(options.body) : undefined,

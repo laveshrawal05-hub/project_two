@@ -49,6 +49,21 @@ test("both members can see and edit their encrypted shared display names", () =>
   assert.ok(html.includes("refreshPairProfiles(items)"));
 });
 
+
+test("shared diary cards identify the author and flag same-browser pairings", async () => {
+  assert.ok(html.includes('class="record-author"'));
+  assert.ok(html.includes("By ' + escapeHtml(authorName)"));
+  assert.ok(html.includes("displayNamesByUid.get(item.authorUid)"));
+  assert.ok(html.includes("pair.same_browser"));
+  assert.ok(html.includes("both accounts first joined from this same browser profile"));
+  const apiSource = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const keyStoreSource = await readFile(new URL("../src/key-store.js", import.meta.url), "utf8");
+  assert.ok(apiSource.includes('"x-tw-device-id": deviceId'));
+  assert.ok(keyStoreSource.includes("export async function getOrCreateDeviceId()"));
+  assert.ok(keyStoreSource.includes('indexedDB.open(DB_NAME, 2)'));
+  assert.ok(!keyStoreSource.includes("localStorage"));
+});
+
 test("invitation URL fragment reads both independent one-time values", () => {
   const inviteId = "A".repeat(43);
   const inviteToken = "B".repeat(43);
