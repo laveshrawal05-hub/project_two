@@ -621,11 +621,11 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("signed-in dashboard card avoids notebook binding stripes and keeps a clean background", () => {
-  assert.doesNotMatch(html, /body\\{background:#fdf6f3 radial-gradient/);
-  assert.doesNotMatch(html, /\\.card\\{position:relative;overflow:visible;background:repeating-linear-gradient/);
-  assert.doesNotMatch(html, /\\.card::before\\{content:"";position:absolute;inset:24px auto 24px -7px/);
-  assert.doesNotMatch(html, /\\.card::after\\{content:"";position:absolute;inset:-6px 28px auto auto/);
-  assert.match(html, /\\.card\\{background:#ffffffd9;border:1px solid #fff;box-shadow:var\\(--shadow\\);border-radius:26px/);
+  assert.equal(html.includes("body{background:#fdf6f3 radial-gradient"), false);
+  assert.equal(html.includes(".card{position:relative;overflow:visible;background:repeating-linear-gradient"), false);
+  assert.equal(html.includes(".card::before{content:\"\";position:absolute;inset:24px auto 24px -7px"), false);
+  assert.equal(html.includes(".card::after{content:\"\";position:absolute;inset:-6px 28px auto auto"), false);
+  assert.ok(html.includes(".card{background:#ffffffd9;border:1px solid #fff;box-shadow:var(--shadow);border-radius:26px"));
 });
 
 test("diary writing inspirations include all six categories and 36 tappable prompts", async () => {
