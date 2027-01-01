@@ -25,6 +25,15 @@
 
     .space-box{margin:18px 0 12px;text-align:left}
     .space-panel{padding:16px;border:1px solid var(--line);border-radius:16px;background:#fffdfd;margin-top:12px}
+    .pair-identity{padding:13px;margin:12px 0 15px;border:1px solid var(--line);border-radius:13px;background:#fff8fa}
+    .pair-people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .pair-person{min-width:0;padding:10px;border-radius:10px;background:#fff}
+    .pair-person span{display:block;margin-bottom:5px;color:#a0808f;font-size:9px;font-weight:700;letter-spacing:1px}
+    .pair-person strong{display:block;overflow-wrap:anywhere;font:16px Georgia,serif;color:#765365}
+    .pair-identity .field{margin:12px 0 8px}
+    .pair-identity .action-row{margin-top:6px}
+    .pair-identity .secondary{width:100%}
+    .pair-profile-note{margin:8px 0 0!important;font-size:10px!important;line-height:1.5!important}
     .space-panel p{font-size:12px;line-height:1.65;color:var(--muted)}
     .action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
     .secondary{border:1px solid var(--line);background:#fff;color:var(--rose);border-radius:11px;padding:11px 14px;font-weight:700;font-size:12px}
@@ -231,6 +240,18 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="activePair" class="space-panel hidden"><img class="stk" src="assets/stickers/together.svg" alt="">
             <div class="space-topline"><strong>Our shared diary</strong><span>♡</span></div>
             <p id="pairSummary">Connected for two.</p>
+            <section class="pair-identity" aria-label="Shared names">
+              <div class="pair-people">
+                <div class="pair-person"><span>YOU</span><strong id="yourDisplayName">Loading your name…</strong></div>
+                <div class="pair-person"><span>YOUR PARTNER</span><strong id="partnerDisplayName">Waiting for your partner…</strong></div>
+              </div>
+              <label class="field" for="pairDisplayName">
+                <span>How should your partner see you?</span>
+                <input id="pairDisplayName" maxlength="40" placeholder="Choose your shared name" autocomplete="nickname">
+              </label>
+              <div class="action-row"><button class="secondary" id="savePairDisplayName" type="button">Save my name</button></div>
+              <p class="pair-profile-note" id="pairProfileStatus" role="status" aria-live="polite">Your Google profile name will be shared privately. You can change it anytime.</p>
+            </section>
             <details class="help-details">
               <summary>New here? How to use your private space</summary>
               <ol class="guide-steps">
@@ -312,6 +333,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     revokePrivateSpaceInvite,
     addPrivateSpaceRecord,
     listPrivateSpaceRecords,
+    listPrivateSpaceProfiles,
+    savePrivateSpaceProfile,
     uploadPrivateSpacePhoto,
     listPrivateSpacePhotos,
     downloadPrivateSpacePhoto,
@@ -391,6 +414,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
   let privacyLocked = false;
+  let pairProfileRefreshInFlight = false;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -566,6 +590,49 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       ["copyInvite", "shareInvite", "selectInvite", "emailInvite", "whatsappInvite"].forEach(id => $(id).disabled = true);
       setText("revokeInvite", "Cancel & start over");
       setStatus("This unused invitation is still pending, but its one-time link is missing from this device. Cancel it and create a fresh invitation.");
+    }
+  }
+
+  async function refreshPairProfiles(knownRecords = null) {
+    if (!activePair || !currentUser || privacyLocked || pairProfileRefreshInFlight) return;
+    pairProfileRefreshInFlight = true;
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    try {
+      let records = Array.isArray(knownRecords)
+        ? knownRecords
+        : await listPrivateSpaceRecords(currentUser, pairId);
+      if (!activePair || activePair.pair_id !== pairId || currentUser?.uid !== userId || privacyLocked) return;
+
+      let own = records.find(record => record.type === "profile" && record.authorUid === userId);
+      if (!own) {
+        const googleName = String(currentUser.displayName || "").trim().replace(/\\s+/g, " ").slice(0, 40);
+        if (googleName) {
+          const saved = await savePrivateSpaceProfile(currentUser, pairId, googleName);
+          own = { id: saved.id, authorUid: userId, type: "profile", displayName: saved.displayName };
+          records = [...records, own];
+          cachedRecords = records;
+          cachedRecordsPairId = pairId;
+        }
+      }
+
+      if (!activePair || activePair.pair_id !== pairId || currentUser?.uid !== userId || privacyLocked) return;
+      const partner = records.find(record => record.type === "profile" && record.authorUid !== userId);
+      setText("yourDisplayName", own?.displayName || "Choose your name");
+      setText("partnerDisplayName", partner?.displayName || "Not shared yet");
+      const input = $("pairDisplayName");
+      if (input && input.dataset.editing !== "true") {
+        input.value = own?.displayName || String(currentUser.displayName || "").slice(0, 40);
+      }
+      setText("pairProfileStatus", partner
+        ? "Your names are shared only inside this encrypted diary. You can update yours anytime."
+        : "Your name is shared privately. Your partner’s name will appear when they open the diary.");
+      return records;
+    } catch {
+      setText("pairProfileStatus", "Names could not be refreshed. Your diary is still available.");
+      return records;
+    } finally {
+      pairProfileRefreshInFlight = false;
     }
   }
 
@@ -957,6 +1024,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         cachedRecords = items;
         cachedRecordsPairId = pairId;
       }
+      if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
+      items = await refreshPairProfiles(items) || items;
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
       const query = $("recordSearch")?.value.trim().toLocaleLowerCase() || "";
       const filtered = items.filter(item => {
@@ -1665,6 +1734,34 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   $("refreshRecords").addEventListener("click", renderRecords);
+  $("pairDisplayName").addEventListener("input", () => {
+    $("pairDisplayName").dataset.editing = "true";
+  });
+  $("savePairDisplayName").addEventListener("click", async () => {
+    if (!currentUser || !activePair || privacyLocked) return;
+    const button = $("savePairDisplayName");
+    const input = $("pairDisplayName");
+    const name = input.value.trim().replace(/\\s+/g, " ");
+    if (!name || name.length > 40) {
+      setText("pairProfileStatus", "Choose a name between 1 and 40 characters.");
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    setText("pairProfileStatus", "Saving your shared name…");
+    try {
+      await savePrivateSpaceProfile(currentUser, activePair.pair_id, name);
+      input.dataset.editing = "false";
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      await refreshPairProfiles();
+      setText("pairProfileStatus", "Your name is saved and visible to your partner.");
+    } catch (error) {
+      setText("pairProfileStatus", error.message || "Could not save your name.");
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   $("exportSpace").addEventListener("click", async () => {
     if (!currentUser || !activePair) return;
@@ -1829,6 +1926,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (document.visibilityState !== "visible" || !currentUser) return;
     if (activePair) {
       if (activeTab !== "photos") renderRecords();
+      else refreshPairProfiles();
     } else {
       refreshSpaces();
     }
@@ -1837,6 +1935,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (document.visibilityState !== "visible" || !currentUser) return;
     if (activePair) {
       if (activeTab !== "photos") renderRecords();
+      else refreshPairProfiles();
     } else {
       refreshSpaces();
     }
@@ -1853,6 +1952,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (document.visibilityState === "visible" && activePair) {
       refreshPairDeletionState();
       if (activeTab !== "photos") renderRecords();
+      else refreshPairProfiles();
     }
   }, 7000);
 </script>
