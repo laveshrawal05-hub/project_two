@@ -620,16 +620,37 @@ test("private diary auto-locks when hidden and after two minutes without activit
   assert.match(html, /\["pointerdown", "keydown", "touchstart", "scroll"\]/);
 });
 
-test("diary entries show a spaced author badge and the writing page has tappable prompts", async () => {
+test("diary writing inspirations include all six categories and 36 tappable prompts", async () => {
   assert.match(html, /record-author-avatar/);
   assert.match(html, /record-author-meta/);
   assert.match(html, /record-author-name/);
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /record-author-line/);
   assert.match(book, /writing-prompt-block/);
-  assert.match(book, /A tiny happy moment/);
-  assert.match(book, /tw:writing-prompt/);
-  assert.match(book, /nextRange\.setStartAfter\(textNode\)/);
+  assert.match(book, /writing-prompt-categories/);
+  assert.match(book, /writing-prompt-surprise/);
+  assert.ok(book.includes("function renderPromptCategory(index)"));
+  assert.ok(book.includes("promptCategories.flatMap"));
+  assert.ok(book.includes('new CustomEvent("tw:writing-prompt"'));
+  assert.ok(book.includes("nextRange.setStartAfter(textNode)"));
+  const categories = ["Little Moments", "For You ♡", "Our Memories", "Dreams & Tomorrow", "Just for Fun", "Secret Notes"];
+  const prompts = [
+    "A moment that made me smile", "The best part of today", "Something funny happened today",
+    "A little thing I noticed", "Today felt different because...", "A moment I wish could last forever",
+    "One thing I adore about you", "Just a little reminder...", "Something I want you to know",
+    "Today, I missed you when...", "You make ordinary days special", "A thank-you from my heart",
+    "Let's remember this day", "A memory that makes me smile", "Our little adventure",
+    "My favourite moment with you", "A story worth keeping", "One day we'll laugh about this",
+    "Something I want us to do", "Our next little adventure", "A place I'd love to visit with you",
+    "One dream for our future", "Imagine us doing this...", "A promise for tomorrow",
+    "Guess what happened today!", "Something silly to make you laugh", "If we could go anywhere...",
+    "One question for you", "Let's make a little challenge", "A random thought about us",
+    "Read this when you miss me", "A little note for later", "Something I've never told you",
+    "Open this on a difficult day", "A tiny piece of my heart", "A message from another day"
+  ];
+  for (const category of categories) assert.ok(book.includes(JSON.stringify(category)), "Missing category: " + category);
+  for (const prompt of prompts) assert.ok(book.includes(JSON.stringify(prompt)), "Missing prompt: " + prompt);
+  assert.equal(prompts.length, 36);
 });
 
 
