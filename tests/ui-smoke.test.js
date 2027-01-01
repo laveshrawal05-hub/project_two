@@ -632,7 +632,11 @@ test("diary writing inspirations include all six categories and 36 tappable prom
   assert.ok(book.includes("function renderPromptCategory(index)"));
   assert.ok(book.includes("promptCategories.flatMap"));
   assert.ok(book.includes('new CustomEvent("tw:writing-prompt"'));
-  assert.ok(book.includes("nextRange.setStartAfter(textNode)"));
+  assert.match(book, /detail: \{ text: prompt \}/);
+  assert.match(book, /titleInput\.value = text/);
+  assert.match(book, /titleInput\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(book, /titleInput\.setSelectionRange\(text\.length, text\.length\)/);
+  assert.doesNotMatch(book, /editor\.append\(textNode\)/);
   const categories = ["Little Moments", "For You ♡", "Our Memories", "Dreams & Tomorrow", "Just for Fun", "Secret Notes"];
   const prompts = [
     "A moment that made me smile", "The best part of today", "Something funny happened today",
