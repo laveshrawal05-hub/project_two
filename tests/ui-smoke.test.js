@@ -24,8 +24,8 @@ test("pairing, recovery, export and deletion controls are present", () => {
     "acceptInvite", "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
     "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
     "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
-    "exportSpace", "deleteSpaceStatus", "refreshDeleteState",
-    "requestDeleteSpace", "cancelDeleteSpace", "declineDeleteSpace", "confirmDeleteSpace"
+    "exportSpace", "deleteSpaceStatus", "deleteSpaceNow",
+    "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus"
   ]) {
     assert.match(html, new RegExp('\\bid="' + id + '"'));
   }
@@ -503,7 +503,7 @@ test("diary and chat controls stay inside the connected two-person space", () =>
   assert.match(noPair, /hideSpacePanels\(\);[\s\S]*?\$\("noPair"\)\.classList.remove\("hidden"\)/);
   const pending = html.slice(html.indexOf("async function showPendingPair("), html.indexOf("async function showActivePair("));
   assert.match(pending, /hideSpacePanels\(\);[\s\S]*?\$\("pendingPair"\)\.classList.remove\("hidden"\)/);
-  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function deleteCurrentSpace("));
   assert.match(active, /\$\("activePair"\)\.classList.remove\("hidden"\)/);
   assert.match(active, /tw:privacy-lock-state/);
   assert.match(html, /id="diaryTab"/);
@@ -511,25 +511,23 @@ test("diary and chat controls stay inside the connected two-person space", () =>
 });
 
 
-test("deletion status polling does not hide and re-show the action buttons", () => {
-  const start = html.indexOf("async function refreshPairDeletionState()");
-  const end = html.indexOf("async function completePairDeletion(", start);
-  const flow = html.slice(start, end);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  assert.match(flow, /if \(deletionStatusInFlight\) return/);
-  assert.doesNotMatch(flow.slice(0, flow.indexOf("try {")), /classList\.add\(["']hidden["']\)/);
-  assert.match(flow, /classList\.toggle\(["']hidden["'], Boolean\(deletion\)\)/);
-  assert.match(flow, /Your current action remains available/);
-  assert.match(html, /class="secondary hidden" id="cancelDeleteSpace" type="button"/);
-  assert.match(html, /class="primary hidden" id="confirmDeleteSpace" type="button"/);
-  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
-  assert.doesNotMatch(active, /await refreshPairDeletionState\(\)/);
+test("either participant can delete one shared space after a clear confirmation", async () => {
+  const apiClient = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../workers/api/worker.js", import.meta.url), "utf8");
+  assert.match(html, /id="deleteSpaceNow"/);
+  assert.match(html, /Either you or your partner can delete this space/);
+  assert.match(html, /window\.confirm\([\s\S]*?Delete this shared space for both people/);
+  assert.match(apiClient, /export async function deletePrivateSpace/);
+  assert.match(worker, /action === "delete" && request\.method === "POST"/);
+  assert.match(worker, /DELETE FROM entries WHERE pair_id = \?/);
+  assert.match(worker, /DELETE FROM media WHERE pair_id = \?/);
+  assert.match(worker, /DELETE FROM pairs WHERE pair_id = \?/);
+  assert.match(html, /verifyActiveSpaceMembership\(\)/);
 });
 
 test("the diary book reconciles login state even when the privacy event fires before its script loads", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function refreshPairDeletionState("));
+  const active = html.slice(html.indexOf("async function showActivePair("), html.indexOf("async function deleteCurrentSpace("));
   assert.match(active, /dataPrivacyLocked|dataset\.privacyLocked = "pending"/);
   assert.match(active, /dataset\.privacyLocked = privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(book, /pair\.dataset\.privacyLocked === "true"/);
@@ -541,12 +539,13 @@ test("the diary book reconciles login state even when the privacy event fires be
 });
 
 
-test("status updates are safe when optional book controls are absent", () => {
+test("status updates remain safe and deletion reports completion or failure", () => {
   assert.match(html, /function setText\(id, value\)/);
   assert.match(html, /if \(node\) node\.textContent/);
   assert.match(html, /function setStatus\(message\) \{ setText\("appStatus"/);
-  const deletion = html.slice(html.indexOf("async function refreshPairDeletionState()"), html.indexOf("async function completePairDeletion("));
-  assert.match(deletion, /!requestButton \|\| !cancelButton \|\| !declineButton \|\| !confirmButton \|\| !statusNode/);
+  const deletion = html.slice(html.indexOf("async function deleteCurrentSpace()"), html.indexOf("async function verifyActiveSpaceMembership()"));
+  assert.match(deletion, /setText\("deleteSpaceStatus"/);
+  assert.match(deletion, /Could not delete this shared space/);
 });
 
 test("the shared diary opens as one simple writing-first page and chat stays hidden", async () => {
@@ -566,21 +565,20 @@ test("the shared diary opens as one simple writing-first page and chat stays hid
 });
 
 
-test("an active diary remains between its same two accounts and cannot start a second pair", () => {
-  assert.match(html, /id="signedInInviteEntry"/);
-  assert.match(html, /id="signedInInviteUrl"/);
-  assert.doesNotMatch(html, /id="createAnotherSpace"/);
-  assert.doesNotMatch(html, /id="inviteAnotherSpace"/);
-  assert.doesNotMatch(html, /Start another shared diary/);
-  assert.doesNotMatch(html, /createInvitationFromScreen\("createAnotherSpace"/);
-  assert.equal(html.includes(".space-box:has(#activePair:not(.hidden)) #signedInInviteEntry{display:none}"), false);
+test("an active diary can create another independent two-person space", () => {
+  assert.match(html, /id="createAdditionalSpace"/);
+  assert.match(html, /createInvitationFromScreen\("createAdditionalSpace", "createAdditionalSpaceStatus", false\)/);
+  assert.match(html, /Each space is still strictly for two people/);
+  assert.doesNotMatch(html, /id="startPrivateChat"/);
+  assert.doesNotMatch(html, /Start a group diary/);
 });
 
-test("the private-space switcher stays hidden unless a legacy account has multiple spaces", () => {
+test("space management is available after the first space and switching appears for multiple spaces", () => {
   assert.match(html, /id="spaceSwitcherWrap"/);
   assert.match(html, /id="spaceSwitcher"/);
-  assert.match(html, /function setPreferredPairId\(pairId\)/);
-  assert.match(html, /const preferred = spaces\.find\(pair => pair\.pair_id === preferredPairId\)/);
+  assert.match(html, /id="createAdditionalSpace"/);
+  assert.match(html, /wrap\.classList\.toggle\("hidden", available\.length === 0\)/);
+  assert.match(html, /select\.classList\.toggle\("hidden", !canSwitch\)/);
   assert.match(html, /setPreferredPairId\(joined\.pairId\)/);
   assert.match(html, /sessionStorage\.setItem\("tw_preferred_space"/);
 });
@@ -596,7 +594,7 @@ test("invite creation errors stay visible instead of clearing the main status", 
 
 test("first use requires a local privacy PIN before diary records can open", async () => {
   const start = html.indexOf("async function showActivePair(pair)");
-  const end = html.indexOf("async function refreshPairDeletionState()", start);
+  const end = html.indexOf("async function deleteCurrentSpace()", start);
   const flow = html.slice(start, end);
   assert.match(flow, /privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(flow, /if \(!privacyPinConfigured\)[\s\S]*?tw:privacy-pin-required[\s\S]*?return;/);

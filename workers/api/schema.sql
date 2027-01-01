@@ -94,99 +94,15 @@ CREATE INDEX IF NOT EXISTS idx_pairs_owner
 CREATE INDEX IF NOT EXISTS idx_pairs_partner
   ON pairs(partner_uid, created_at DESC);
 
--- A Google account may participate in only one live private pairing at a time.
--- Expired, unconsumed pending invitations do not permanently reserve an account.
-CREATE TRIGGER IF NOT EXISTS pairs_one_live_membership_on_insert
-BEFORE INSERT ON pairs
-WHEN EXISTS (
-  SELECT 1
-  FROM pairs existing
-  LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-  WHERE (existing.owner_uid = NEW.owner_uid OR existing.partner_uid = NEW.owner_uid)
-    AND (
-      existing.status = 'active'
-      OR (existing.status = 'pending'
-        AND existing_invitation.consumed_at IS NULL
-        AND existing_invitation.expires_at > CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-    )
-)
-BEGIN
-  SELECT RAISE(ABORT, 'This Google account already has a private pairing');
-END;
-
-CREATE TRIGGER IF NOT EXISTS pairs_one_live_membership_on_activation
-BEFORE UPDATE OF partner_uid, status ON pairs
-WHEN NEW.status = 'active'
-  AND NEW.partner_uid IS NOT NULL
-  AND EXISTS (
-    SELECT 1
-    FROM pairs existing
-    LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-    WHERE existing.pair_id <> NEW.pair_id
-      AND (
-        existing.owner_uid IN (NEW.owner_uid, NEW.partner_uid)
-        OR existing.partner_uid IN (NEW.owner_uid, NEW.partner_uid)
-      )
-      AND (
-        existing.status = 'active'
-        OR (existing.status = 'pending'
-          AND existing_invitation.consumed_at IS NULL
-          AND existing_invitation.expires_at > CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-      )
-  )
-BEGIN
-  SELECT RAISE(ABORT, 'One Google account can only belong to one private pairing');
-END;
-
--- A verified Google email may belong to one live private pairing only.
--- Email values are keyed HMACs; D1 never stores the email address itself.
-CREATE TRIGGER IF NOT EXISTS pairs_one_live_email_on_insert
-BEFORE INSERT ON pairs
-WHEN NEW.owner_email_hash IS NOT NULL
-  AND EXISTS (
-    SELECT 1
-    FROM pairs existing
-    LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-    WHERE NEW.owner_email_hash IN (existing.owner_email_hash, existing.partner_email_hash)
-      AND (
-        existing.status = 'active'
-        OR (existing.status = 'pending'
-          AND existing_invitation.consumed_at IS NULL
-          AND existing_invitation.expires_at > CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-      )
-  )
-BEGIN
-  SELECT RAISE(ABORT, 'This verified Google email already belongs to a live private pairing');
-END;
-
-CREATE TRIGGER IF NOT EXISTS pairs_one_live_email_on_update
+-- Accounts may own or join multiple independent two-person spaces.
+-- A single space still requires two distinct verified Google identities.
+CREATE TRIGGER IF NOT EXISTS pairs_distinct_email_per_space_on_update
 BEFORE UPDATE OF owner_email_hash, partner_email_hash, partner_uid, status ON pairs
-WHEN (
-    NEW.owner_email_hash IS NOT NULL
-    AND NEW.partner_email_hash IS NOT NULL
-    AND NEW.owner_email_hash = NEW.partner_email_hash
-  )
-  OR EXISTS (
-    SELECT 1
-    FROM pairs existing
-    LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-    WHERE existing.pair_id <> NEW.pair_id
-      AND (
-        (NEW.owner_email_hash IS NOT NULL
-          AND NEW.owner_email_hash IN (existing.owner_email_hash, existing.partner_email_hash))
-        OR
-        (NEW.partner_email_hash IS NOT NULL
-          AND NEW.partner_email_hash IN (existing.owner_email_hash, existing.partner_email_hash))
-      )
-      AND (
-        existing.status = 'active'
-        OR (existing.status = 'pending'
-          AND existing_invitation.consumed_at IS NULL
-          AND existing_invitation.expires_at > CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-      )
-  )
+WHEN NEW.owner_email_hash IS NOT NULL
+  AND NEW.partner_email_hash IS NOT NULL
+  AND NEW.owner_email_hash = NEW.partner_email_hash
 BEGIN
-  SELECT RAISE(ABORT, 'One verified Google email can only belong to one live private pairing');
+  SELECT RAISE(ABORT, 'The two participants in a private space must use different Google accounts');
 END;
 
 CREATE INDEX IF NOT EXISTS idx_pairs_owner_email_hash

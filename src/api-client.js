@@ -300,3 +300,10 @@ export async function declinePairDeletion(user, pairId) {
 export async function confirmPairDeletion(user, pairId) {
   return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/confirm", { method: "POST" });
 }
+
+
+export async function deletePrivateSpace(user, pairId) {
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/deletion/delete", {
+    method: "POST"
+  });
+}

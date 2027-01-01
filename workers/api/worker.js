@@ -228,26 +228,14 @@ async function createInvitation(request, env, identity) {
   const windowStart = Math.floor(now / 3_600_000) * 3_600_000;
   const expiresAt = now + 24 * 60 * 60 * 1000;
   const tokenHash = await sha256Hex(inviteId);
+  const rate = rateLimitStatement(uid, "invite_create", windowStart);
   const results = await env.DB.batch([
-    env.DB.prepare(rateLimitStatement(uid, "invite_create", windowStart).sql)
-      .bind(...rateLimitStatement(uid, "invite_create", windowStart).params),
+    env.DB.prepare(rate.sql).bind(...rate.params),
     env.DB.prepare(`INSERT INTO pairs
       (pair_id, owner_uid, partner_uid, owner_email_hash, owner_device_hash, status, created_at, activated_at)
       SELECT ?, ?, NULL, ?, ?, 'pending', ?, NULL
-      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5
-      AND NOT EXISTS (
-        SELECT 1 FROM pairs existing
-        LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-        WHERE (existing.owner_uid = ? OR existing.partner_uid = ?
-          OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
-          AND (
-            existing.status = 'active'
-            OR (existing.status = 'pending'
-              AND existing_invitation.consumed_at IS NULL
-              AND existing_invitation.expires_at > ?)
-          )
-      )`)
-      .bind(pairId, uid, emailHash, deviceHash, now, uid, uid, uid, emailHash, emailHash, now),
+      WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_create') <= 5`)
+      .bind(pairId, uid, emailHash, deviceHash, now, uid),
     env.DB.prepare(`INSERT INTO invitations (token_hash, pair_id, owner_uid, expires_at, created_at, key_envelope, invite_proof_hash)
       SELECT ?, ?, ?, ?, ?, ?, ?
       WHERE EXISTS (SELECT 1 FROM pairs WHERE pair_id = ? AND owner_uid = ? AND status = 'pending')`)
@@ -257,24 +245,6 @@ async function createInvitation(request, env, identity) {
     const count = results[0]?.results?.[0]?.count || 0;
     if (count > 5) {
       return json({ error: "Invitation limit reached. Try again later." }, 429, request.headers.get("origin") || "");
-    }
-    const existing = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
-      LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-      WHERE (existing.owner_uid = ? OR existing.partner_uid = ?
-        OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
-        AND (
-          existing.status = 'active'
-          OR (existing.status = 'pending'
-            AND existing_invitation.consumed_at IS NULL
-            AND existing_invitation.expires_at > ?)
-        )
-      LIMIT 1`).bind(uid, uid, emailHash, emailHash, now).first();
-    if (existing) {
-      const sameUid = existing.owner_uid === uid || existing.partner_uid === uid;
-      const message = sameUid
-        ? "This Google account already has a private pairing. Open that space, or end it together before starting another."
-        : "This verified Google email is already linked to a private space under another account. Sign in with that original Google account, or end the existing space together.";
-      return json({ error: message }, 409, request.headers.get("origin") || "");
     }
     return json({ error: "The invitation could not be created. Please try again." },
       409, request.headers.get("origin") || "");
@@ -341,24 +311,6 @@ async function checkInvitation(request, env, identity) {
     return json({ valid: false, reason: "wrong_recipient" }, 200, request.headers.get("origin") || "");
   }
 
-  const existingPair = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
-    LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-    WHERE existing.pair_id <> ?
-      AND (existing.owner_uid = ? OR existing.partner_uid = ?
-        OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
-      AND (
-        existing.status = 'active'
-        OR (existing.status = 'pending'
-          AND existing_invitation.consumed_at IS NULL
-          AND existing_invitation.expires_at > ?)
-      )
-    LIMIT 1`).bind(invitation.pair_id, uid, uid, emailHash, emailHash, Date.now()).first();
-  if (existingPair) {
-    const sameUid = existingPair.owner_uid === uid || existingPair.partner_uid === uid;
-    return json({ valid: false, reason: sameUid ? "already_paired" : "email_already_paired" },
-      200, request.headers.get("origin") || "");
-  }
-
   let keyEnvelope;
   try { keyEnvelope = JSON.parse(invitation.key_envelope); }
   catch { throw new Error("Stored invitation is malformed"); }
@@ -402,22 +354,9 @@ async function redeemInvitation(request, env, identity) {
           AND (owner_email_hash IS NULL OR owner_email_hash <> ?)
       )
       AND owner_uid <> ? AND status = 'pending' AND partner_uid IS NULL
-      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20
-      AND NOT EXISTS (
-        SELECT 1 FROM pairs existing
-        LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-        WHERE existing.pair_id <> pairs.pair_id
-          AND (existing.owner_uid = ? OR existing.partner_uid = ?
-            OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
-          AND (
-            existing.status = 'active'
-            OR (existing.status = 'pending'
-              AND existing_invitation.consumed_at IS NULL
-              AND existing_invitation.expires_at > ?)
-          )
-      )`)
-      .bind(uid, emailHash, deviceHash, now, tokenHash, inviteProofHash, now, uid, recipientEmailHash, emailHash,
-        uid, uid, uid, uid, emailHash, emailHash, now),
+      AND (SELECT count FROM rate_limits WHERE uid = ? AND action = 'invite_redeem') <= 20`)
+      .bind(uid, emailHash, deviceHash, now, tokenHash, inviteProofHash, now, uid,
+        recipientEmailHash, emailHash, uid, uid),
     env.DB.prepare(`UPDATE invitations
       SET consumed_at = ?, consumed_by_uid = ?
       WHERE token_hash = ? AND invite_proof_hash = ? AND consumed_at IS NULL AND expires_at > ?
@@ -433,28 +372,6 @@ async function redeemInvitation(request, env, identity) {
     const count = results[0]?.results?.[0]?.count || 0;
     if (count > 20) {
       return json({ error: "Invitation attempts are temporarily limited." }, 429, request.headers.get("origin") || "");
-    }
-    const occupied = await env.DB.prepare(`SELECT existing.pair_id, existing.owner_uid, existing.partner_uid FROM pairs existing
-      LEFT JOIN invitations existing_invitation ON existing_invitation.pair_id = existing.pair_id
-      WHERE existing.pair_id <> (
-        SELECT pair_id FROM invitations
-        WHERE token_hash = ? AND invite_proof_hash = ?
-      )
-        AND (existing.owner_uid = ? OR existing.partner_uid = ?
-          OR existing.owner_email_hash = ? OR existing.partner_email_hash = ?)
-        AND (
-          existing.status = 'active'
-          OR (existing.status = 'pending'
-            AND existing_invitation.consumed_at IS NULL
-            AND existing_invitation.expires_at > ?)
-        )
-      LIMIT 1`).bind(tokenHash, inviteProofHash, uid, uid, emailHash, emailHash, now).first();
-    if (occupied) {
-      const sameUid = occupied.owner_uid === uid || occupied.partner_uid === uid;
-      const message = sameUid
-        ? "This Google account already belongs to another private pairing. Both people must agree to end that space before joining another."
-        : "This verified Google email is already linked to another account in a private space. Sign in with that original Google account, or end the existing space together.";
-      return json({ error: message }, 409, request.headers.get("origin") || "");
     }
     return json({ error: "Invitation is invalid, expired, already used, or belongs to this account." },
       400, request.headers.get("origin") || "");
@@ -734,6 +651,34 @@ async function pairDeletion(request, env, uid, pairId, action) {
   if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
 
   const origin = request.headers.get("origin") || "";
+  if (action === "delete" && request.method === "POST") {
+    // Either member can end this one space. Every delete is scoped to its pair ID
+    // and verified active membership; other spaces belonging to either account survive.
+    const memberScope = `EXISTS (
+      SELECT 1 FROM pairs
+      WHERE pair_id = ? AND status = 'active' AND (owner_uid = ? OR partner_uid = ?)
+    )`;
+    const results = await env.DB.batch([
+      env.DB.prepare("DELETE FROM pair_deletion_confirmations WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM entries WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM media WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM invitations WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM pair_deletions WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
+      env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
+        AND (owner_uid = ? OR partner_uid = ?)`)
+        .bind(pairId, uid, uid)
+    ]);
+    if ((results[5]?.meta?.changes || 0) !== 1) {
+      return json({ error: "This private space has already ended or is no longer available." }, 409, origin);
+    }
+    return json({ deleted: true }, 200, origin);
+  }
+
   if (action === "get" && request.method === "GET") {
     const deletion = await env.DB.prepare(
       "SELECT requester_uid, requested_at FROM pair_deletions WHERE pair_id = ? LIMIT 1"
@@ -849,7 +794,7 @@ export default {
       if (invitationRevokeMatch && request.method === "DELETE") {
         return await revokePendingInvitation(request, env, uid, invitationRevokeMatch[1]);
       }
-      const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm))?$/.exec(url.pathname);
+      const deletionMatch = /^\/v1\/pairs\/([^/]+)\/deletion(?:\/(request|cancel|decline|confirm|delete))?$/.exec(url.pathname);
       if (deletionMatch) {
         const action = deletionMatch[2] || "get";
         return await pairDeletion(request, env, uid, deletionMatch[1], action);
