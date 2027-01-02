@@ -3,6 +3,14 @@
 (() => {
   const $ = id => document.getElementById(id);
   const STICKER_ITEMS = [
+    { name: "us-miss", label: "Miss you" },
+    { name: "us-love", label: "Love you" },
+    { name: "us-hug", label: "Big hug" },
+    { name: "us-sorry", label: "Sorry" },
+    { name: "us-night", label: "Good night" },
+    { name: "us-morning", label: "Good morning" },
+    { name: "us-proud", label: "Proud of you" },
+    { name: "us-kiss", label: "Kissie" },
     { name: "duo", label: "Our little duo" },
     { name: "together", label: "Together" },
     { name: "waiting", label: "Waiting for you" },
@@ -36,7 +44,8 @@
     "🐼", "🦋", "🍓", "🍒", "🍑", "🍰", "🧋", "☕", "✨", "⭐", "🌙", "🌈",
     "🥹", "🥺", "😂", "😚", "😴", "🤗", "🙈", "💐", "🎀", "💫",
     "🤍", "🩵", "💜", "🧡", "💛", "💚", "💙", "🖤", "💟", "💌", "🫠",
-    "🫧", "🪻", "🌺", "🐣", "🍀", "🪄", "🎂", "🎁", "🎈", "🎊", "🥳", "🫂"
+    "🫧", "🪻", "🌺", "🐣", "🍀", "🪄", "🎂", "🎁", "🎈", "🎊", "🥳", "🫂",
+    ...Array.from("😀😁😅🤣😊😇🙂😉😌😋😜🤪🤭🤫🤔😏🙄😔😢😤😠🤒🥵🥶😱😳🤩😎🤓🐶🐭🐹🦊🐨🐯🦁🐮🐷🐸🐵🐧🐤🦄🐝🐢🐙🐬🍎🍉🍇🍕🍔🍟🍜🍫🍭🍦🍩🍪🎵🎮🎬📚🚗🏠🌊🔥💯👀👏🙏🤝👑💍")
   ];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
   const findSticker = name => [...STICKER_ITEMS, ...ANIMATED_ITEMS].find(item => item.name === name);
@@ -708,15 +717,6 @@
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertSticker(item.name));
   }
-  trayItems.append(el("div", { className: "sticker-category", textContent: "Animated emoji GIFs · Noto" }));
-  for (const item of ANIMATED_ITEMS) {
-    const button = el("button", { type: "button", className: "sticker-choice animated-sticker-choice", title: item.label });
-    button.setAttribute("aria-label", "Insert animated " + item.label);
-    button.append(createStickerImage(item.name));
-    trayItems.append(button);
-    button.addEventListener("pointerdown", event => event.preventDefault());
-    button.addEventListener("click", () => insertSticker(item.name));
-  }
   trayItems.append(el("p", {
     className: "sticker-credit",
     textContent: "Animated Noto Emoji by Google · CC BY 4.0"
@@ -840,7 +840,7 @@
       }
     }
     const x = bounds.width > 0 ? Math.max(0, Math.min(950, Math.round((left / bounds.width) * 1000))) : 80;
-    return { x, y: Math.max(8, Math.round(top)), size: 58 };
+    return { x, y: Math.max(8, Math.round(top)), size: 48 };
   }
 
   function applyPlacementStyle(object) {
