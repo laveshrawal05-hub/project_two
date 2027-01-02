@@ -238,8 +238,26 @@ export async function uploadPrivateSpacePhoto(user, pairId, file, options = {}) 
   return result.mediaId;
 }
 
+export async function getPrivateSpacePhotoRevision(user, pairId) {
+  const result = await apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/media?summary=1");
+  if (typeof result.revision !== "string" || !/^\d+:\d+$/.test(result.revision)) {
+    throw new Error("The shared photo sync status is unavailable.");
+  }
+  return result.revision;
+}
+
 export async function listPrivateSpacePhotos(user, pairId) {
-  return (await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media")).photos;
+  const photos = [];
+  let cursor = null;
+  do {
+    const base = "/v1/pairs/" + encodeURIComponent(pairId) + "/media";
+    const path = cursor ? base + "?before=" + encodeURIComponent(cursor) : base;
+    const result = await apiRequest(user, path);
+    photos.push(...(result.photos || []));
+    cursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : null;
+  } while (cursor);
+  return photos;
 }
 
 export async function downloadPrivateSpacePhoto(user, pairId, mediaId) {
