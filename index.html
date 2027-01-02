@@ -1440,7 +1440,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           button.disabled = true;
           setText("photoStatus", "Deleting encrypted photo…");
           try {
-            await deletePrivateSpacePhoto(currentUser, pairId, button.dataset.deletePhoto);
+            await deletePrivateSpacePhoto(photoUser, pairId, button.dataset.deletePhoto);
             if (activeSpaceEpoch !== epoch || activePair?.pair_id !== pairId || currentUser?.uid !== userId) return;
             setText("photoStatus", "Photo deleted.");
             await renderPhotos();
@@ -1468,7 +1468,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const epoch = activeSpaceEpoch;
     photoRevisionRefreshInFlight = true;
     try {
-      const revision = await getPrivateSpacePhotoRevision(currentUser, pairId);
+      const revision = await getPrivateSpacePhotoRevision(photoUser, pairId);
       if (activeSpaceEpoch !== epoch || activePair?.pair_id !== pairId || currentUser?.uid !== userId) return;
       if (cachedPhotoRevisionPairId !== pairId || cachedPhotoRevision !== revision) {
         await renderPhotos();
@@ -2134,6 +2134,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       cachedRecords = null;
       cachedRecordsPairId = null;
       await refreshPairProfiles();
+      if (activeSpaceEpoch !== profileEpoch || currentUser?.uid !== profileUserId ||
+          activePair?.pair_id !== profilePairId) return;
       setText("pairProfileStatus", "Your name is saved for this private space. Your partner will see it here.");
     } catch (error) {
       if (activeSpaceEpoch === profileEpoch && currentUser?.uid === profileUserId &&
@@ -2237,7 +2239,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           pairId: uploadPairId,
           mediaId,
           width: isSticker ? 96 : undefined,
-          stickerStyle: event.detail?.stickerStyle
+          stickerStyle: event.detail?.stickerStyle,
+          stickerCaption: event.detail?.stickerCaption
         }
       }));
       setStatus("Your encrypted photo is ready on the diary page. ♡");
