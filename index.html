@@ -593,6 +593,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     lastKnownPendingPair = pair;
     if (!keepActiveSpace) {
       resetSpaceComposer();
+      clearRenderedPrivateMedia();
       activeSpaceEpoch += 1;
       delete $("activePair").dataset.pairId;
       document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
@@ -711,6 +712,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     $("signedInInviteEntry").classList.remove("hidden");
     activePair = pair;
+    const activationEpoch = activeSpaceEpoch;
+    const activationUserId = currentUser.uid;
     $("activePair").dataset.pairId = pair.pair_id;
     $("activePair").dataset.privacyLocked = "pending";
     $("deleteSpaceNow").disabled = false;
@@ -742,10 +745,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       }
     } catch (error) {
       // Fail closed if the local privacy setting cannot be read.
+      if (activeSpaceEpoch !== activationEpoch || activePair?.pair_id !== pair.pair_id ||
+          currentUser?.uid !== activationUserId) return;
       privacyPinConfigured = true;
       privacyLocked = true;
       setStatus("Your local privacy lock could not be checked. Reload this page and try again.");
     }
+    if (activeSpaceEpoch !== activationEpoch || activePair?.pair_id !== pair.pair_id ||
+        currentUser?.uid !== activationUserId) return;
     $("activePair").dataset.privacyLocked = privacyPinConfigured ? String(privacyLocked) : "pin-required";
     // Do not hold the diary-book transition on the independent deletion-status API.
     if (!privacyPinConfigured) {
@@ -768,6 +775,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   async function deleteCurrentSpace() {
     if (!activePair || !currentUser) return;
     const pairId = activePair.pair_id;
+    const deleteUser = currentUser;
+    const deleteUserId = currentUser.uid;
+    const deleteEpoch = activeSpaceEpoch;
     const confirmed = window.confirm(
       "Delete this shared space for both people? Its diary entries, messages and photos in the cloud will be permanently removed. Other spaces will not be affected."
     );
@@ -777,7 +787,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     button.disabled = true;
     setText("deleteSpaceStatus", "Deleting this shared space…");
     try {
-      await deletePrivateSpace(currentUser, pairId);
+      await deletePrivateSpace(deleteUser, pairId);
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       try {
@@ -786,6 +796,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       } catch {
         // Cloud deletion is complete; local cleanup is best-effort.
       }
+      if (activeSpaceEpoch !== deleteEpoch || currentUser?.uid !== deleteUserId ||
+          activePair?.pair_id !== pairId) return;
       activePair = null;
       activeSpaceEpoch += 1;
       delete $("activePair").dataset.pairId;
@@ -803,8 +815,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setText("deleteSpaceStatus", "This shared space and its cloud records were deleted.");
       await refreshSpaces();
     } catch (error) {
-      setText("deleteSpaceStatus", error.message || "Could not delete this shared space.");
-      button.disabled = false;
+      if (activeSpaceEpoch === deleteEpoch && currentUser?.uid === deleteUserId &&
+          activePair?.pair_id === pairId) {
+        setText("deleteSpaceStatus", error.message || "Could not delete this shared space.");
+        button.disabled = false;
+      }
     }
   }
 
@@ -907,6 +922,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function showNoPair() {
     clearPrivacyIdleLock();
     resetSpaceComposer();
+    clearRenderedPrivateMedia();
     activeSpaceEpoch += 1;
     delete $("activePair").dataset.pairId;
     document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
@@ -1230,7 +1246,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         button.addEventListener("click", async () => {
           if (!window.confirm("Delete this note for both of you? This cannot be undone.")) return;
           if (editingRecordId === button.dataset.deleteRecord) cancelRecordEdit();
+          if (!activePair || !currentUser) return;
           const pairId = activePair.pair_id;
+          const deleteUser = currentUser;
+          const deleteUserId = currentUser.uid;
+          const deleteEpoch = activeSpaceEpoch;
+          const deleteRecordId = button.dataset.deleteRecord;
           const baseRecords = cachedRecordsPairId === pairId && Array.isArray(cachedRecords)
             ? cachedRecords : null;
           const previousRevision = cachedRecordsRevisionPairId === pairId
@@ -1238,9 +1259,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           button.disabled = true;
           setStatus("Deleting your encrypted record…");
           try {
-            await deletePrivateSpaceRecord(currentUser, pairId, button.dataset.deleteRecord);
+            await deletePrivateSpaceRecord(deleteUser, pairId, deleteRecordId);
+            if (activeSpaceEpoch !== deleteEpoch || currentUser?.uid !== deleteUserId ||
+                activePair?.pair_id !== pairId) return;
             if (baseRecords && Number.isSafeInteger(previousRevision)) {
-              cachedRecords = baseRecords.filter(record => record.id !== button.dataset.deleteRecord);
+              cachedRecords = baseRecords.filter(record => record.id !== deleteRecordId);
               cachedRecordsPairId = pairId;
               cachedRecordsRevision = previousRevision + 1;
               cachedRecordsRevisionPairId = pairId;
@@ -1255,8 +1278,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
               await renderRecords();
             }
           } catch (error) {
-            setStatus(error.message || "Could not delete this record.");
-            button.disabled = false;
+            if (activeSpaceEpoch === deleteEpoch && currentUser?.uid === deleteUserId &&
+                activePair?.pair_id === pairId) {
+              setStatus(error.message || "Could not delete this record.");
+              button.disabled = false;
+            }
           }
         });
       });
@@ -1362,17 +1388,18 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !activePair || privacyLocked) return;
     clearPhotoObjectUrls();
     const pairId = activePair.pair_id;
-    const userId = currentUser.uid;
+    const photoUser = currentUser;
+    const userId = photoUser.uid;
     const epoch = activeSpaceEpoch;
     const renderUrls = [];
     $("photoGrid").innerHTML = '<div class="empty">Loading encrypted photos…</div>';
     try {
-      const revisionBefore = await getPrivateSpacePhotoRevision(currentUser, pairId).catch(() => null);
-      const photos = await listPrivateSpacePhotos(currentUser, pairId);
+      const revisionBefore = await getPrivateSpacePhotoRevision(photoUser, pairId).catch(() => null);
+      const photos = await listPrivateSpacePhotos(photoUser, pairId);
       if (privacyLocked || activeSpaceEpoch !== epoch || !activePair || activePair.pair_id !== pairId ||
           !currentUser || currentUser.uid !== userId) return;
       if (!photos.length) {
-        const revisionAfter = await getPrivateSpacePhotoRevision(currentUser, pairId).catch(() => revisionBefore);
+        const revisionAfter = await getPrivateSpacePhotoRevision(photoUser, pairId).catch(() => revisionBefore);
         if (activeSpaceEpoch !== epoch || activePair?.pair_id !== pairId || currentUser?.uid !== userId) return;
         cachedPhotoRevision = revisionAfter;
         cachedPhotoRevisionPairId = pairId;
@@ -1381,7 +1408,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         return;
       }
       const cards = await Promise.all(photos.map(async photo => {
-        const blob = await downloadPrivateSpacePhoto(currentUser, pairId, photo.media_id);
+        const blob = await downloadPrivateSpacePhoto(photoUser, pairId, photo.media_id);
         const url = URL.createObjectURL(blob);
         renderUrls.push(url);
         photoObjectUrls.push(url);
@@ -1399,7 +1426,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         return;
       }
       $("photoGrid").innerHTML = cards.join("");
-      const revisionAfter = await getPrivateSpacePhotoRevision(currentUser, pairId).catch(() => revisionBefore);
+      const revisionAfter = await getPrivateSpacePhotoRevision(photoUser, pairId).catch(() => revisionBefore);
       if (activeSpaceEpoch !== epoch || activePair?.pair_id !== pairId || currentUser?.uid !== userId) {
         renderUrls.forEach(url => URL.revokeObjectURL(url));
         photoObjectUrls = photoObjectUrls.filter(url => !renderUrls.includes(url));
@@ -2084,6 +2111,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       return;
     }
     const button = $("savePairDisplayName");
+    const profileUser = currentUser;
+    const profileUserId = currentUser.uid;
+    const profilePairId = activePair.pair_id;
+    const profileEpoch = activeSpaceEpoch;
     const input = $("pairDisplayName");
     const name = input.value.trim().replace(/\s+/g, " ");
     if (!name || name.length > 40) {
@@ -2094,7 +2125,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     button.disabled = true;
     setText("pairProfileStatus", "Saving your shared name…");
     try {
-      await savePrivateSpaceProfile(currentUser, activePair.pair_id, name);
+      await savePrivateSpaceProfile(profileUser, profilePairId, name);
+      if (activeSpaceEpoch !== profileEpoch || currentUser?.uid !== profileUserId ||
+          activePair?.pair_id !== profilePairId) return;
       input.value = name;
       input.dataset.editing = "false";
       setText("yourDisplayName", name);
@@ -2103,7 +2136,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await refreshPairProfiles();
       setText("pairProfileStatus", "Your name is saved for this private space. Your partner will see it here.");
     } catch (error) {
-      setText("pairProfileStatus", error.message || "Could not save your name.");
+      if (activeSpaceEpoch === profileEpoch && currentUser?.uid === profileUserId &&
+          activePair?.pair_id === profilePairId) {
+        setText("pairProfileStatus", error.message || "Could not save your name.");
+      }
     } finally {
       button.disabled = false;
     }
@@ -2154,15 +2190,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setText("photoStatus", "Choose a photo first.");
       return;
     }
+    const photoUser = currentUser;
+    const photoUserId = currentUser.uid;
+    const photoPairId = activePair.pair_id;
+    const photoEpoch = activeSpaceEpoch;
     $("uploadPhoto").disabled = true;
     setText("photoStatus", "Resizing and encrypting this photo on your device…");
     try {
-      await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file);
+      await uploadPrivateSpacePhoto(photoUser, photoPairId, file);
+      if (activeSpaceEpoch !== photoEpoch || currentUser?.uid !== photoUserId ||
+          activePair?.pair_id !== photoPairId) return;
       $("photoFile").value = "";
       setText("photoStatus", "Encrypted photo saved to your shared space. ♡");
       await renderPhotos();
     } catch (error) {
-      setText("photoStatus", error.message || "Could not save this photo.");
+      if (activeSpaceEpoch === photoEpoch && currentUser?.uid === photoUserId &&
+          activePair?.pair_id === photoPairId) {
+        setText("photoStatus", error.message || "Could not save this photo.");
+      }
     } finally {
       $("uploadPhoto").disabled = false;
     }
