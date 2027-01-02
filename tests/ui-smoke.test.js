@@ -464,11 +464,12 @@ test("clearing search restores the reading page that was active before the searc
   assert.match(html, /pendingRecordsRenderUseCache/);
 });
 
-test("the sticker shelf includes animated Noto GIFs with plain-text attribution", async () => {
+test("the sticker shelf offers our own stickers and still renders old Noto entries", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const ANIMATED_ITEMS = \[/);
   assert.match(book, /fonts\.gstatic\.com\/s\/e\/notoemoji\/latest\/1f970\/512\.gif/);
-  assert.match(book, /Animated emoji GIFs · Noto/);
+  assert.doesNotMatch(book, /Animated emoji GIFs · Noto/);
+  assert.match(book, /name: "us-miss"/);
   assert.match(book, /Animated Noto Emoji by Google · CC BY 4\.0/);
   assert.doesNotMatch(book, /googlefonts\.github\.io\/noto-emoji-animation/);
   assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
@@ -621,12 +622,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=writing-title-1'));
+  assert.ok(html.includes('src/diary-book.js?v=us-1'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=5/);
-  assert.match(html, /src\/social-ui\.js\?v=3/);
+  assert.match(html, /src\/social-ui\.css\?v=6/);
+  assert.match(html, /src\/social-ui\.js\?v=4/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
