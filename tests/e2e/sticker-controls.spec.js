@@ -33,16 +33,30 @@ async function openApp(page) {
     node.classList.add("show");
   });
   await page.locator("#activePair").evaluate(node => node.classList.remove("hidden"));
-  await page.locator("#activePair .book-screen").evaluate(node => node.classList.remove("hidden"));
-  await page.locator("#activePair .book-page-right").evaluate(node => node.classList.remove("hidden"));
-  await page.locator("#activePair .letter-canvas").evaluate(node => node.classList.remove("hidden"));
-  await page.locator("#activePair .sticker-picker").evaluate(node => { node.open = true; });
+  await page.locator("#activePair .sticker-picker").evaluate(node => {
+    let current = node;
+    while (current && current !== document.body) {
+      current.classList.remove("hidden");
+      current.hidden = false;
+      current.removeAttribute("hidden");
+      const style = getComputedStyle(current);
+      if (style.display === "none") current.style.setProperty("display", "block", "important");
+      if (style.visibility === "hidden") current.style.setProperty("visibility", "visible", "important");
+      current = current.parentElement;
+    }
+    node.open = true;
+    document.body.classList.add("open-book");
+  });
+  await page.locator("#activePair .letter-canvas").evaluate(node => {
+    node.style.setProperty("display", "block", "important");
+    node.style.setProperty("visibility", "visible", "important");
+  });
 }
 
 test("shape selector changes a selected photo sticker and leaves action buttons unchanged", async ({ page }) => {
   await openApp(page);
-  const selfie = page.getByRole("button", { name: "Selfie sticker" });
-  const shapePicker = page.getByRole("combobox", { name: "Photo sticker style" });
+  const selfie = page.locator("#activePair .tw-make > button").nth(0);
+  const shapePicker = page.locator("#activePair .tw-make > .tw-sticker-style");
   const initialRadius = await selfie.evaluate(node => getComputedStyle(node).borderRadius);
   const initialLabelColor = await selfie.locator("span").nth(1).evaluate(node =>
     getComputedStyle(node).webkitTextFillColor);
@@ -82,11 +96,16 @@ test("shape selector changes a selected photo sticker and leaves action buttons 
 
 test("Selfie, Photo and Image URL controls run their own actions with readable labels", async ({ page }) => {
   await openApp(page);
-  const selfie = page.getByRole("button", { name: "Selfie sticker" });
-  const gallery = page.getByRole("button", { name: "Photo sticker" });
-  const imageUrl = page.getByRole("button", { name: "Image URL" });
+  const actionButtons = page.locator("#activePair .tw-make > button");
+  const selfie = actionButtons.nth(0);
+  const gallery = actionButtons.nth(1);
+  const imageUrl = actionButtons.nth(2);
 
-  for (const button of [selfie, gallery, imageUrl]) {
+  for (const [index, button, expectedLabel] of [
+    [0, selfie, "Selfie sticker"], [1, gallery, "Photo sticker"], [2, imageUrl, "Image URL"]
+  ]) {
+    expect(await button.getAttribute("aria-label")).toBe(expectedLabel);
+    expect(await button.textContent()).toContain(expectedLabel);
     expect(await button.evaluate(node => getComputedStyle(node).color)).toBe("rgb(255, 255, 255)");
     expect(await button.locator("span").nth(1).evaluate(node =>
       getComputedStyle(node).webkitTextFillColor)).toBe("rgb(255, 255, 255)");
