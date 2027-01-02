@@ -804,7 +804,10 @@
       if (block && node.nextSibling && !value.endsWith("\n")) value += "\n";
     }
     visit(editor);
-    return value.replace(/\u200B/g, "").replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trimEnd();
+    // A leading zero-width space stops the save-time trim() from lifting text written lower on the page.
+    const lead = /^\u200B\n/.test(value) ? "\u200B" : "";
+    const text = value.replace(/\u200B/g, "").replace(/\u00a0/g, " ").trimEnd();
+    return text ? lead + text : "";
   }
 
   function syncEditor() {
