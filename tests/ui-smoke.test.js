@@ -828,6 +828,24 @@ test("GIF uploads are rejected with a clear message", async () => {
   await assert.rejects(preparePhoto(new Blob([new Uint8Array(10)], { type: "image/gif" })), /GIFs are not supported/);
 });
 
+test("direct image URLs become encrypted photo stickers instead of diary URL text", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+  assert.match(book, /tw:upload-inline-photo-url/);
+  assert.match(book, /jpe\?g\|png\|webp\|avif/);
+  assert.match(ui, /translations\.imageUrl = \["Image URL", "इमेज URL"\]/);
+  assert.match(ui, /Paste a direct image URL/);
+  assert.match(ui, /fetch\(url\.href/);
+  assert.match(ui, /mode: "cors"/);
+  assert.match(ui, /response\.blob\(\)/);
+  assert.match(ui, /tw:upload-inline-photo/);
+  assert.match(ui, /image host blocks direct access \(CORS\)/);
+  assert.match(book, /value \+= "\[\[photo:" \+ mediaId/);
+  assert.match(html, /uploadPrivateSpacePhoto\(currentUser, activePair\.pair_id, file\)/);
+});
+
 test("phone reading pages remain visible below the writing page", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.ok(book.includes('@media(max-width:760px){.book-page{display:block;min-height:0;height:auto;overflow:visible}'));
