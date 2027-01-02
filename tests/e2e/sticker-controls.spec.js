@@ -29,6 +29,12 @@ async function openApp(page) {
   await page.goto("/");
   await page.waitForFunction(() =>
     window.__testAuthListenerReady && Boolean(document.querySelector(".tw-make .tw-sticker-style")));
+  // Open the real diary cover first; it intentionally blocks dashboard clicks until opened.
+  const diaryCover = page.locator("#tw-cover .tw-front");
+  if (await diaryCover.count()) {
+    await diaryCover.click();
+    await expect(page.locator("#tw-cover")).toHaveCount(0, { timeout: 5000 });
+  }
   await page.locator("#diary").evaluate(node => {
     node.classList.remove("hidden");
     node.classList.add("show");
