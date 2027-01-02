@@ -1562,6 +1562,18 @@ import { ENTRY_STYLE_OPTIONS, encodeEntryDocument, decodeEntryDocument } from ".
     backButton.hidden = true;
     pinStatus.textContent = "Set your device PIN first. Your private memories will stay hidden until setup is complete.";
   });
+  document.addEventListener("tw:privacy-key-missing", () => {
+    heading.classList.add("hidden");
+    bookScreen.classList.add("hidden");
+    lockScreen.classList.add("hidden");
+    settingsScreen.classList.remove("hidden");
+    pinGuide.classList.add("hidden");
+    pinSetupForm.classList.add("hidden");
+    removePinForm.classList.add("hidden");
+    backButton.hidden = true;
+    pinStatus.textContent = "Restore the private key first. A device PIN can be set after recovery.";
+    $("recoveryDetails")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   document.addEventListener("tw:privacy-lock-show", () => {
     pair.dataset.privacyLocked = "true";
     heading.classList.add("hidden");
@@ -1631,6 +1643,10 @@ import { ENTRY_STYLE_OPTIONS, encodeEntryDocument, decodeEntryDocument } from ".
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
       return;
     }
+    if (pair.dataset.privacyLocked === "key-missing") {
+      document.dispatchEvent(new Event("tw:privacy-key-missing"));
+      return;
+    }
     // Do not reveal the book until the local privacy state has been checked.
     if (pair.dataset.privacyLocked !== "false") return;
     lockScreen.classList.add("hidden");
@@ -1662,6 +1678,8 @@ import { ENTRY_STYLE_OPTIONS, encodeEntryDocument, decodeEntryDocument } from ".
       showDiaryBook();
     } else if (pair.dataset.privacyLocked === "pin-required") {
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
+    } else if (pair.dataset.privacyLocked === "key-missing") {
+      document.dispatchEvent(new Event("tw:privacy-key-missing"));
     } else {
       heading.classList.add("hidden");
       bookScreen.classList.add("hidden");
