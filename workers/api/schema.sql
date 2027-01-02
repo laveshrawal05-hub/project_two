@@ -109,3 +109,17 @@ CREATE INDEX IF NOT EXISTS idx_pairs_owner_email_hash
   ON pairs(owner_email_hash);
 CREATE INDEX IF NOT EXISTS idx_pairs_partner_email_hash
   ON pairs(partner_email_hash);
+
+
+-- Each participant may keep their own passphrase-encrypted copy of the space key.
+-- The Worker stores ciphertext only; it never receives the recovery passphrase or plaintext key.
+CREATE TABLE IF NOT EXISTS pair_key_backups (
+  pair_id TEXT NOT NULL REFERENCES pairs(pair_id),
+  uid TEXT NOT NULL,
+  backup_json TEXT NOT NULL CHECK (length(backup_json) BETWEEN 2 AND 4096 AND json_valid(backup_json)),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (pair_id, uid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pair_key_backups_uid
+  ON pair_key_backups(uid, updated_at DESC);
