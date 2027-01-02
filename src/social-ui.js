@@ -149,15 +149,60 @@
     });
     pair.addEventListener("submit", dropFiller, true);
   }
-  const mood = document.createElement("div");
-  mood.className = "tw-mood";
-  for (const face of ["🥰", "😊", "🥺", "😴", "😤", "🤗"]) {
+  const faces = { "🥰": "Loved", "😊": "Happy", "🥺": "Missing you", "😴": "Sleepy", "😤": "Upset", "🤗": "Need a hug" };
+  const mood = document.createElement("div"); mood.className = "tw-mood";
+  const hint = document.createElement("p"); hint.className = "tw-mood-hint"; hint.setAttribute("aria-live", "polite");
+  const title = $("recordTitle");
+  const anyFace = Object.keys(faces).join("|");
+  const bare = () => title.value.replace(new RegExp(\`^(Mood (\${anyFace})$|(\${anyFace}) )\`, "u"), "");
+  let chosen = "";
+  const apply = (face, write = true) => {
+    const rest = bare(); chosen = face;
+    if (write) title.value = !face ? rest : rest ? \`\${face} \${rest}\` : \`Mood \${face}\`;
+    for (const b of mood.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.face === face));
+    hint.textContent = face ? \`\${faces[face]} \${face}: your person sees this after you tap Save.\` : "Pick a mood. It is shared only when you Save.";
+  };
+  for (const [face, name] of Object.entries(faces)) {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = face; b.setAttribute("aria-label", "Mood " + face);
-    b.addEventListener("click", () => { const t = $("recordTitle"); if (!t.value || t.value.startsWith("Mood ")) t.value = "Mood " + face; });
+    b.type = "button"; b.dataset.face = face; b.textContent = face; b.title = name; b.setAttribute("aria-label", "Mood: " + name);
+    b.addEventListener("click", () => apply(chosen === face ? "" : face));
     mood.append(b);
   }
-  $("recordForm")?.prepend(mood);
+  const guide = document.createElement("details"); guide.className = "tw-guide";
+  guide.innerHTML = "<summary>What does each button do?</summary><ul><li><b>Mood faces</b> add your mood to the title. Tap again to remove it.</li><li><b>Surprise me</b> puts a writing idea in the title.</li><li><b>Stickers and emoji</b> decorate your page. Drag to move stickers, pull the pink corner to resize.</li><li><b>Photo</b> adds a picture where your cursor is.</li><li><b>Save</b> is the only button that shares your writing with your person.</li></ul>";
+  $("recordForm")?.prepend(guide, mood, hint);
+  if (title) {
+    apply("", false);
+    $("recordForm").addEventListener("reset", () => setTimeout(() => apply("", false)));
+    document.addEventListener("tw:writing-prompt", () => apply(chosen));
+  }
+  const status = $("appStatus");
+  if (status) new MutationObserver(() => {
+    if (!/was encrypted and (saved|sent)|changes were saved/.test(status.textContent)) return;
+    document.querySelector(".tw-toast")?.remove();
+    const t = document.createElement("div"); t.className = "tw-toast"; t.setAttribute("role", "status");
+    t.textContent = "Saved. Your person can read it now 💌";
+    document.body.append(t); setTimeout(() => t.remove(), 3500);
+  }).observe(status, { childList: true, characterData: true, subtree: true });
+  if (editor && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+    const pen = document.createElement("div"); pen.className = "tw-kalam"; pen.setAttribute("aria-hidden", "true");
+    pen.innerHTML = '<svg class="pot" viewBox="0 0 30 26" width="30" height="26"><path d="M9 3h12v5c5 2 7 5 7 10 0 4-3 6-6 6H8c-3 0-6-2-6-6 0-5 2-8 7-10z" fill="#3b3560"/><path d="M8 3h14" stroke="#b98a4a" stroke-width="4"/></svg><svg class="quill" viewBox="0 0 32 32" width="32" height="32"><path d="M2 30l3-9L24 2l6 6-19 19z" fill="#b9804a" stroke="#6b4423"/><path d="M2 30l3-9 6 6z" fill="#241a3a"/></svg>';
+    document.body.append(pen);
+    let idle;
+    const place = () => {
+      const sel = getSelection(), box = editor.getBoundingClientRect();
+      let r = sel.rangeCount && editor.contains(sel.anchorNode) ? sel.getRangeAt(0).getClientRects()[0] : null;
+      const x = r ? r.right : box.left + 14, y = r ? r.bottom : box.top + 34;
+      pen.style.transform = \`translate(\${x}px,\${y}px)\`;
+      pen.hidden = y < box.top || y > box.bottom + 8;
+    };
+    pen.hidden = true;
+    editor.addEventListener("focus", () => { place(); pen.classList.remove("dip"); void pen.offsetWidth; pen.classList.add("dip"); });
+    editor.addEventListener("blur", () => { pen.hidden = true; });
+    editor.addEventListener("input", () => { place(); pen.classList.remove("dip"); pen.classList.add("writing"); clearTimeout(idle); idle = setTimeout(() => pen.classList.remove("writing"), 450); });
+    for (const ev of ["keyup", "pointerup", "scroll"]) editor.addEventListener(ev, () => document.activeElement === editor && place());
+    addEventListener("scroll", () => document.activeElement === editor && place(), true);
+  }
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   document.addEventListener("click", e => {
     if (still || !e.target.closest?.(".tw-mood button,.sticker-choice,.emoji-choice,#saveRecord")) return;
