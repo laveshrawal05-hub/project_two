@@ -216,6 +216,10 @@ test("invitation entry verifies account eligibility before presenting the join a
 
 test("recipient prepares the encrypted key and backup before one-time redemption", async () => {
   const source = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  assert.match(source, /function requireRecoveryPassphrase\(passphrase\)/);
+  assert.equal((source.match(/requireRecoveryPassphrase\(backupPassphrase\)/g) || []).length, 2);
+  assert.match(source, /const keyBackup = await createEncryptedKeyBackup\(pairId, pairSecret, backupPassphrase\)/);
+  assert.match(source, /const keyBackup = await createEncryptedKeyBackup\(prepared\.pairId, pairSecret, backupPassphrase\)/);
   const start = source.indexOf("export async function redeemPrivateSpaceInvite(");
   const end = source.indexOf("\nexport async function listPrivateSpaces(", start);
   assert.notEqual(start, -1);
