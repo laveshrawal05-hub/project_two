@@ -983,7 +983,7 @@ test("photo shape picker changes the selected sticker, never the action buttons"
   assert.match(ui, /button\("selfie",[\s\S]*?"tw-photo-action"/);
   assert.match(ui, /button\("gallery",[\s\S]*?"tw-photo-action"/);
   assert.match(ui, /button\("imageUrl",[\s\S]*?"tw-photo-action"/);
-  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?border-radius:999px/);
+  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?border-radius:99px/);
   assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?font:700 16px/);
   assert.match(css, /#activePair \.tw-sticker-controls>\.tw-sticker-style/);
   assert.match(css, /data-sticker-style="heart"/);
