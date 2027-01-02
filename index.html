@@ -171,12 +171,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="additionalSpaceSetup" class="guide-note hidden">
             <strong>Create a separate invitation</strong>
             <p>This will not close or replace your current diary. You can cancel here, or return to your current space after the invitation is created.</p>
-            <details class="fold">
-              <summary>Optional: set up encrypted account recovery</summary>
-              <p class="field-hint">A recovery passphrase lets this new space restore on another device without a JSON file. It encrypts the key backup before it is saved to your account. Keep the phrase private.</p>
-              <div class="field"><label for="additionalRecoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="additionalRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
-              <div class="field"><label for="additionalRecoveryConfirm"><span>Confirm recovery passphrase</span></label><div class="password-control"><input id="additionalRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryConfirm" data-password-label="recovery passphrase confirmation" aria-label="Show recovery passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            </details>
+            <div class="recovery-setup">
+              <strong>Set recovery for this diary (required)</strong>
+              <p class="field-hint">Use at least 12 characters. The key is encrypted in your browser before being saved to your account. Keep the phrase in a password manager; it is needed once when restoring this diary on a new device.</p>
+              <div class="field"><label for="additionalRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="additionalRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="additionalRecoveryConfirm"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="additionalRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryConfirm" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <div class="action-row">
               <button class="primary" id="confirmCreateAdditionalSpace" type="button">Create invitation link</button>
               <button class="secondary" id="cancelCreateAdditionalSpace" type="button">Cancel</button>
@@ -205,23 +205,23 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="acceptInvitePanel" class="space-panel hidden">
             <h3 class="guide-heading">You've been invited ♡</h3>
             <p class="guide-note">This invitation is for <strong id="inviteSignedInEmail"></strong>. Check that this is the Google account the sender selected, then join.</p>
-            <details class="fold">
-              <summary>Optional: set up encrypted account recovery</summary>
-              <p class="field-hint">When you set a recovery passphrase, the app encrypts your key backup and saves it to your account. On a new device, sign in and enter this phrase once. You can skip it, but then this browser remains the only copy of the key.</p>
-              <div class="field"><label for="inviteRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
-              <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            </details>
+            <div class="recovery-setup">
+              <strong>Secure your diary for a new device (required)</strong>
+              <p class="field-hint">Choose a recovery phrase of at least 12 characters. Your browser encrypts the key with it before saving the backup to your account. Later, sign in on a new device and enter this phrase once. We never receive the phrase or the unencrypted key. Keep it in a password manager; forgetting it means only devices that already have the key can open the diary.</p>
+              <div class="field"><label for="inviteRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <button class="primary" id="acceptInvite" type="button">Join our diary ♡</button>
           </div>
           <div id="noPair" class="space-panel hidden">
             <h3 class="guide-heading">Invite your person ♡</h3>
             <p>Create a private one-time link and share it with the person you want to connect. Your diary and private messages will open after they accept.</p>
-            <details class="fold">
-              <summary>Optional: set up encrypted account recovery</summary>
-              <p class="field-hint">When you set a recovery passphrase, the app encrypts your key backup and saves it to your account. On a new device, sign in and enter this phrase once. You can skip it, but then this browser remains the only copy of the key.</p>
-              <div class="field"><label for="createRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
-              <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            </details>
+            <div class="recovery-setup">
+              <strong>Secure your diary for a new device (required)</strong>
+              <p class="field-hint">Choose a recovery phrase of at least 12 characters. Your browser encrypts the key with it before saving the backup to your account. Later, sign in on a new device and enter this phrase once. We never receive the phrase or the unencrypted key. Keep it in a password manager; forgetting it means only devices that already have the key can open the diary.</p>
+              <div class="field"><label for="createRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <button class="primary" id="createSpace" type="button">Create private invite link ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
@@ -1811,8 +1811,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !pendingInvite) return;
     const passphrase = $("inviteRecoveryPassphrase").value;
     const confirmation = $("inviteRecoveryConfirm").value;
-    if ((passphrase || confirmation) && (passphrase.length < 12 || passphrase.length > 256)) {
-      setStatus("Use at least 12 characters for an optional backup passphrase.");
+    if (passphrase.length < 12 || passphrase.length > 256) {
+      setStatus("Set a recovery phrase of at least 12 characters before joining.");
+      $("inviteRecoveryPassphrase").focus();
       return;
     }
     if (passphrase !== confirmation) {
@@ -1859,9 +1860,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const recoveryConfirmInput = $(isAdditionalSpace ? "additionalRecoveryConfirm" : "confirmCreateRecoveryPassphrase");
     const recoveryPassphrase = (allowBackup || isAdditionalSpace) ? recoveryInput.value : "";
     const confirmation = (allowBackup || isAdditionalSpace) ? recoveryConfirmInput.value : "";
-    if ((recoveryPassphrase || confirmation) &&
+    if ((allowBackup || isAdditionalSpace) &&
         (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
-      const message = "Use at least 12 characters for the recovery passphrase.";
+      const message = "Set a recovery phrase of at least 12 characters.";
       setText(statusId, message);
       setStatus(message);
       if (allowBackup || isAdditionalSpace) recoveryInput.focus();
