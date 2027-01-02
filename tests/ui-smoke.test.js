@@ -37,6 +37,11 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
   assert.match(html, /createPrivateSpaceInvite\(\s*currentUser,\s*globalThis\.location\.href,\s*recoveryPassphrase \|\| null/);
+  const exportButtonPosition = html.indexOf('id="exportSpace"');
+  const exportDownloadPosition = html.indexOf('id="exportNotice"');
+  assert.ok(exportButtonPosition >= 0 && exportDownloadPosition > exportButtonPosition,
+    "the generated export download option must appear directly below the export control");
+  assert.match(html, /id="exportNotice"[^>]*aria-live="polite"/);
 });
 
 
