@@ -154,13 +154,13 @@
   const hint = document.createElement("p"); hint.className = "tw-mood-hint"; hint.setAttribute("aria-live", "polite");
   const title = $("recordTitle");
   const anyFace = Object.keys(faces).join("|");
-  const bare = () => title.value.replace(new RegExp(\`^(Mood (\${anyFace})$|(\${anyFace}) )\`, "u"), "");
+  const bare = () => title.value.replace(new RegExp(`^(Mood (${anyFace})$|(${anyFace}) )`, "u"), "");
   let chosen = "";
   const apply = (face, write = true) => {
     const rest = bare(); chosen = face;
-    if (write) title.value = !face ? rest : rest ? \`\${face} \${rest}\` : \`Mood \${face}\`;
+    if (write) title.value = !face ? rest : rest ? `${face} ${rest}` : `Mood ${face}`;
     for (const b of mood.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.face === face));
-    hint.textContent = face ? \`\${faces[face]} \${face}: your person sees this after you tap Save.\` : "Pick a mood. It is shared only when you Save.";
+    hint.textContent = face ? `${faces[face]} ${face}: your person sees this after you tap Save.` : "Pick a mood. It is shared only when you Save.";
   };
   for (const [face, name] of Object.entries(faces)) {
     const b = document.createElement("button");
@@ -193,7 +193,7 @@
       const sel = getSelection(), box = editor.getBoundingClientRect();
       let r = sel.rangeCount && editor.contains(sel.anchorNode) ? sel.getRangeAt(0).getClientRects()[0] : null;
       const x = r ? r.right : box.left + 14, y = r ? r.bottom : box.top + 34;
-      pen.style.transform = \`translate(\${x}px,\${y}px)\`;
+      pen.style.transform = `translate(${x}px,${y}px)`;
       pen.hidden = y < box.top || y > box.bottom + 8;
     };
     pen.hidden = true;
