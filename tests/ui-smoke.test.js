@@ -1032,14 +1032,14 @@ test("uploaded photo stickers preserve the full photo and flow side by side", as
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
-  assert.match(ui, /ctx\.filter = "blur\\(24px\\)"/);
+  assert.match(ui, /ctx\.filter = "blur\(24px\)"/);
   assert.match(ui, /const scale = Math\.min\(size \/ bitmap\.width, size \/ bitmap\.height\)/);
   assert.match(ui, /ctx\.drawImage\(bitmap, \(size - w\) \/ 2, \(size - h\) \/ 2, w, h\)/);
-  assert.match(book, /circle: \\[\.13,\.13,\.13,\.13\\]/);
+  assert.match(book, /circle: \[\.13,\.13,\.13,\.13\]/);
   assert.match(book, /image\.style\.padding = inset/);
-  assert.match(css, /\.letter-canvas \.deletable-inline-photo[\\s\\S]*?display:inline-block!important/);
+  assert.match(css, /\.letter-canvas \.deletable-inline-photo[\s\S]*?display:inline-block!important/);
   assert.match(css, /\.record-card \.deletable-inline-photo/);
-  assert.match(css, /max-width:100%!important;[\\s\\S]*?vertical-align:middle/);
+  assert.match(css, /max-width:100%!important;[\s\S]*?vertical-align:middle/);
 });
 
 test("selfie camera is mounted as a centred page-level modal", async () => {
@@ -1048,6 +1048,6 @@ test("selfie camera is mounted as a centred page-level modal", async () => {
   assert.match(ui, /document\.body\.append\(cameraPanel\)/);
   assert.match(ui, /cameraPanel\.focus\(\{ preventScroll: true \}\)/);
   assert.match(ui, /event\.key === "Escape" && !cameraPanel\.hidden/);
-  assert.match(css, /body>\.tw-camera\\{[\\s\\S]*?position:fixed;z-index:10000/);
-  assert.match(css, /translate\\(-50%,-50%\\)/);
+  assert.match(css, /body>\.tw-camera\{[\s\S]*?position:fixed;z-index:10000/);
+  assert.match(css, /translate\(-50%,-50%\)/);
 });
