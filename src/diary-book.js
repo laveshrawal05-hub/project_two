@@ -773,7 +773,8 @@
       const style = PHOTO_STICKER_STYLES.has(node.dataset.stickerStyle) ? node.dataset.stickerStyle : "";
       const width = node.dataset.width || (style ? "96" : "");
       const caption = style === "polaroid" && node.dataset.stickerCaption
-        ? encodeURIComponent(node.dataset.stickerCaption.slice(0, 42)) : "";
+        ? encodeURIComponent(node.dataset.stickerCaption.slice(0, 42))
+          .replace(/[!'()*]/g, char => "%" + char.charCodeAt(0).toString(16).toUpperCase()) : "";
       return "[[photo:" + mediaId + (width
         ? "@0,0," + width + (style ? "," + style : "") + (caption ? "," + caption : "")
         : "") + "]]";
