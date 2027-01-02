@@ -27,15 +27,15 @@
     { name: "sparkle-heart", label: "Sparkly heart" }
   ];
   const ANIMATED_ITEMS = [
-    { name: "noto-smiling-hearts", label: "Smiling face with hearts", emoji: "🥰", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f970/512.gif" },
-    { name: "noto-kiss", label: "Face blowing a kiss", emoji: "😘", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f618/512.gif" },
-    { name: "noto-heart-eyes", label: "Heart eyes", emoji: "😍", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f60d/512.gif" },
-    { name: "noto-party", label: "Party face", emoji: "🥳", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f973/512.gif" },
-    { name: "noto-joy", label: "Face with tears of joy", emoji: "😂", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f602/512.gif" },
-    { name: "noto-sobbing", label: "Loudly crying face", emoji: "😭", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.gif" },
-    { name: "noto-mind-blown", label: "Mind blown", emoji: "🤯", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f92f/512.gif" },
-    { name: "noto-thumbs-up", label: "Thumbs up", emoji: "👍", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44d/512.gif" },
-    { name: "noto-party-popper", label: "Party popper", emoji: "🎉", src: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.gif" }
+    { name: "noto-smiling-hearts", label: "Smiling face with hearts", emoji: "🥰" },
+    { name: "noto-kiss", label: "Face blowing a kiss", emoji: "😘" },
+    { name: "noto-heart-eyes", label: "Heart eyes", emoji: "😍" },
+    { name: "noto-party", label: "Party face", emoji: "🥳" },
+    { name: "noto-joy", label: "Face with tears of joy", emoji: "😂" },
+    { name: "noto-sobbing", label: "Loudly crying face", emoji: "😭" },
+    { name: "noto-mind-blown", label: "Mind blown", emoji: "🤯" },
+    { name: "noto-thumbs-up", label: "Thumbs up", emoji: "👍" },
+    { name: "noto-party-popper", label: "Party popper", emoji: "🎉" }
   ];
   const PICS = [...STICKER_ITEMS, ...ANIMATED_ITEMS].map(item => item.name);
   const EMOJI = [
@@ -51,14 +51,13 @@
   const findSticker = name => [...STICKER_ITEMS, ...ANIMATED_ITEMS].find(item => item.name === name);
   const stickerSource = name => findSticker(name)?.src || "assets/stickers/" + name + ".svg";
   function createStickerImage(name, className = "", alt = "") {
+    const old = findSticker(name);
+    // Old GIF entries now show as plain emoji; nothing loads from outside.
+    if (old?.emoji) return el("span", { className: "placed-emoji", textContent: old.emoji });
     const image = el("img", { src: stickerSource(name), alt, draggable: false });
     if (className) image.className = className;
     image.loading = "lazy";
     image.decoding = "async";
-    const item = findSticker(name);
-    if (item?.emoji) image.addEventListener("error", () => {
-      image.replaceWith(el("span", { className: "placed-emoji", textContent: item.emoji }));
-    }, { once: true });
     return image;
   }
 
@@ -717,10 +716,6 @@
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertSticker(item.name));
   }
-  trayItems.append(el("p", {
-    className: "sticker-credit",
-    textContent: "Animated Noto Emoji by Google · CC BY 4.0"
-  }));
   trayItems.append(el("div", { className: "sticker-category", textContent: "Emoji shelf" }));
   for (const face of EMOJI) {
     const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
@@ -746,7 +741,7 @@
   });
   document.addEventListener("tw:inline-photo-uploaded", event => {
     const mediaId = event.detail?.mediaId;
-    if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) insertPhoto(mediaId);
+    if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) insertPhoto(mediaId, event.detail.width);
   });
 
   const editor = el("div", { className: "letter-canvas" });
@@ -963,7 +958,7 @@
   }
 
   function sizePhoto(node, image, width) {
-    const allowedWidths = [150, 220, 300];
+    const allowedWidths = [96, 150, 220, 300];
     const selectedWidth = Number(width);
     if (!allowedWidths.includes(selectedWidth)) return;
     node.dataset.width = String(selectedWidth);
@@ -996,8 +991,8 @@
     }));
   }
 
-  function insertPhoto(mediaId) {
-    const photo = createEditablePhoto(mediaId);
+  function insertPhoto(mediaId, width) {
+    const photo = createEditablePhoto(mediaId, width);
     if (!photo) return;
     insertNode(photo.wrapper);
     loadEditablePhoto(photo);
@@ -1120,8 +1115,15 @@
   editor.addEventListener("focus", rememberCaret);
   editor.addEventListener("blur", rememberCaret);
   editor.addEventListener("paste", event => {
-    event.preventDefault();
     const plain = event.clipboardData?.getData("text/plain") || "";
+    const pastedUrl = plain.trim();
+    if (/^https?:\/\/[^\s]+\.(?:jpe?g|png|webp|avif)(?:[?#][^\s]*)?$/i.test(pastedUrl)) {
+      event.preventDefault();
+      rememberCaret();
+      document.dispatchEvent(new CustomEvent("tw:upload-inline-photo-url", { detail: { url: pastedUrl } }));
+      return;
+    }
+    event.preventDefault();
     if (plain) insertNode(document.createTextNode(plain));
   });
   form.addEventListener("submit", syncEditor, true);

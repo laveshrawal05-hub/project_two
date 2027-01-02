@@ -65,7 +65,7 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 #activePair #recordForm{display:flex;flex-direction:column}
 #activePair #titleField{order:1}
 #activePair #saveRecord{order:2}
-@media(pointer:coarse){body:has(:is(textarea,input,[contenteditable="true"]):focus) .tw-nav{display:none!important}}
+@media(pointer:coarse){.tw-nav{transition:visibility 0s .4s}body:has(:is(textarea,input,[contenteditable="true"]):focus) .tw-nav{visibility:hidden;transition-delay:0s}}
 #activePair .emoji-choice{min-width:44px;min-height:44px}
 #activePair :is(.sticker-category,.page-number,.help-details li,.help-details strong){font-size:12px}
 
@@ -78,3 +78,13 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 @keyframes twUp{10%,80%{opacity:.5}to{transform:translateY(-110vh) rotate(25deg)}}
 .intro h1 em{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 #auth .card,#googleLogin{box-shadow:0 10px 34px #d6336c24}
+
+/* v7: photo stickers */
+.tw-make,.tw-mine{display:flex;gap:8px;width:100%}
+.tw-mine{overflow-x:auto}.tw-mine:empty{display:none}
+.tw-make button{flex:1;min-height:44px;border:0;border-radius:99px;background:var(--grad);color:#fff;font-weight:700}
+.tw-make button span+span{margin-left:6px}
+.tw-mine button{flex:none;width:52px;height:52px;padding:0;border:0;background:none}
+.tw-mine button:has(img:not([src])){display:none}
+.tw-mine img{width:52px;height:52px;border-radius:50%;object-fit:cover}
+#activePair .deletable-inline-photo[data-width="96"] .inline-photo,#activePair img.inline-photo[data-width="96"]{width:96px!important;height:96px!important;max-height:none;object-fit:cover;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40}
