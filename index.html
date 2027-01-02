@@ -113,7 +113,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 #activePair li:nth-child(1){--s:url(assets/stickers/duo.svg)} #activePair li:nth-child(2){--s:url(assets/stickers/inbox.svg)} #activePair li:nth-child(3){--s:url(assets/stickers/phone.svg)} #activePair li:nth-child(4){--s:url(assets/stickers/backup.svg)}
   </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Mukta:wght@400;700&display=swap">
-  <link rel="stylesheet" href="src/social-ui.css?v=12">
+  <link rel="stylesheet" href="src/social-ui.css?v=14">
   <link rel="stylesheet" href="src/diary-cover.css?v=1">
 </head>
 <body>
@@ -345,6 +345,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     revokePrivateSpaceInvite,
     addPrivateSpaceRecord,
     getPrivateSpaceRecordRevision,
+    getPrivateSpacePhotoRevision,
     listPrivateSpaceRecords,
     savePrivateSpaceProfile,
     uploadPrivateSpacePhoto,
@@ -420,6 +421,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   let cachedRecordsRevision = null;
   let cachedRecordsRevisionPairId = null;
   let sharedRecordRefreshInFlight = false;
+  let cachedPhotoRevision = null;
+  let cachedPhotoRevisionPairId = null;
+  let photoRevisionRefreshInFlight = false;
+  let activeSpaceEpoch = 0;
   let editingRecordId = null;
   let ownedPendingPairId = null;
   let privacyPinConfigured = false;
@@ -504,11 +509,22 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function hideSpacePanels() {
     ["noPair", "acceptInvitePanel", "pendingPair", "activePair", "pairIdentityPanel"].forEach(id => $(id).classList.add("hidden"));
   }
+  function resetSpaceComposer() {
+    editingRecordId = null;
+    pendingRestoreRecordPageIndex = null;
+    if ($("recordSearch")) $("recordSearch").value = "";
+    document.dispatchEvent(new Event("tw:records-reset-page"));
+    cancelRecordEdit();
+    document.dispatchEvent(new Event("tw:clear-record-editor"));
+  }
   function showSignedOut() {
     document.dispatchEvent(new Event("tw:auth-signed-out"));
     clearPrivacyIdleLock();
     currentUser = null;
     activePair = null;
+    activeSpaceEpoch += 1;
+    delete $("activePair").dataset.pairId;
+    document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
     lastKnownPendingPair = null;
     $("activePair").removeAttribute("data-privacy-locked");
     privacyPinConfigured = false;
@@ -526,6 +542,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     cachedRecordsPairId = null;
     cachedRecordsRevision = null;
     cachedRecordsRevisionPairId = null;
+    cachedPhotoRevision = null;
+    cachedPhotoRevisionPairId = null;
     editingRecordId = null;
     if ($("recordSearch")) $("recordSearch").value = "";
     document.dispatchEvent(new Event("tw:clear-record-editor"));
@@ -574,6 +592,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     clearPrivacyIdleLock();
     lastKnownPendingPair = pair;
     if (!keepActiveSpace) {
+      resetSpaceComposer();
+      activeSpaceEpoch += 1;
+      delete $("activePair").dataset.pairId;
+      document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
       setPreferredPairId(pair.pair_id);
       $("activePair").removeAttribute("data-privacy-locked");
       activePair = null;
@@ -674,7 +696,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     clearPrivacyIdleLock();
     lastKnownPendingPair = null;
     setPreferredPairId(pair.pair_id);
-    if (activePair?.pair_id !== pair.pair_id) {
+    const changedSpace = activePair?.pair_id !== pair.pair_id;
+    if (changedSpace) {
+      resetSpaceComposer();
+      activeSpaceEpoch += 1;
+      clearRenderedPrivateMedia();
+      cachedPhotoRevision = null;
+      cachedPhotoRevisionPairId = null;
+      document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: pair.pair_id } }));
       cachedRecords = null;
       cachedRecordsPairId = null;
       cachedRecordsRevision = null;
@@ -682,6 +711,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     $("signedInInviteEntry").classList.remove("hidden");
     activePair = pair;
+    $("activePair").dataset.pairId = pair.pair_id;
     $("activePair").dataset.privacyLocked = "pending";
     $("deleteSpaceNow").disabled = false;
     setText("deleteSpaceStatus", "Either member can delete this space. Other spaces remain separate.");
@@ -731,7 +761,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
     resetPrivacyIdleLock();
-    if (activeTab === "photos") await refreshPairProfiles();
+    if (activeTab === "photos") await renderPhotos();
     else await renderRecords();
   }
 
@@ -757,6 +787,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         // Cloud deletion is complete; local cleanup is best-effort.
       }
       activePair = null;
+      activeSpaceEpoch += 1;
+      delete $("activePair").dataset.pairId;
+      document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
       cachedRecords = null;
       cachedRecordsPairId = null;
       cachedRecordsRevision = null;
@@ -873,6 +906,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function showNoPair() {
     clearPrivacyIdleLock();
+    resetSpaceComposer();
+    activeSpaceEpoch += 1;
+    delete $("activePair").dataset.pairId;
+    document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
     lastKnownPendingPair = null;
     $("activePair").removeAttribute("data-privacy-locked");
     activePair = null;
@@ -885,6 +922,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   async function showInviteAcceptance() {
     if (!pendingInvite || !currentUser) return false;
+    if (activePair) {
+      resetSpaceComposer();
+      activeSpaceEpoch += 1;
+      clearRenderedPrivateMedia();
+    }
+    activePair = null;
+    delete $("activePair").dataset.pairId;
+    document.dispatchEvent(new CustomEvent("tw:active-pair-changed", { detail: { pairId: null } }));
     const notice = $("inviteValidationNotice");
     const actions = ["openExistingSpace", "switchInviteAccount", "retryInviteCheck"];
     notice.classList.add("hidden");
@@ -1368,10 +1413,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
 
   function clearRenderedPrivateMedia() {
+    document.dispatchEvent(new Event("tw:clear-record-editor"));
     photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     photoObjectUrls = [];
     inlinePhotoObjectUrls.forEach(url => URL.revokeObjectURL(url));
     inlinePhotoObjectUrls.clear();
+    cachedPhotoRevision = null;
+    cachedPhotoRevisionPairId = null;
     $("photoGrid").replaceChildren();
     $("records").replaceChildren();
     $("recordTitle").value = "";
@@ -2263,14 +2311,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (activePair) {
       verifyActiveSpaceMembership();
       if (activeTab !== "photos") refreshSharedRecordsIfChanged();
-      else refreshPairProfiles();
+      else refreshSharedPhotosIfChanged();
     } else {
       refreshSpaces();
     }
   }, 4_000);
 </script>
-<script src="src/diary-book.js?v=pic-2" defer></script>
-<script src="src/social-ui.js?v=8" defer></script>
+<script src="src/diary-book.js?v=pic-3" defer></script>
+<script src="src/social-ui.js?v=9" defer></script>
 <script src="src/diary-cover.js?v=1" defer></script>
 </body>
 </html>
