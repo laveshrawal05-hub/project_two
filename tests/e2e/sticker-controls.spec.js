@@ -115,6 +115,8 @@ test("shape selector changes a selected photo sticker and leaves action buttons 
   expect(initialButtonMetrics.every(metrics => metrics.fontSize === "16px")).toBe(true);
   expect(initialButtonMetrics.every(metrics => metrics.color === "rgb(255, 255, 255)")).toBe(true);
   expect(initialButtonMetrics.every(metrics => metrics.labelColor === "rgb(255, 255, 255)")).toBe(true);
+  await shapePicker.selectOption("polaroid");
+  await expect(sticker).toHaveAttribute("data-sticker-style", "polaroid");
   const caption = page.getByRole("textbox", { name: "Polaroid caption" });
   await caption.fill("Our first photo");
   await expect(sticker).toHaveAttribute("data-sticker-caption", "Our first photo");
