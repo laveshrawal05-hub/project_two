@@ -631,8 +631,8 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=11/);
-  assert.match(html, /src\/social-ui\.js\?v=7/);
+  assert.match(html, /src\/social-ui\.css\?v=12/);
+  assert.match(html, /src\/social-ui\.js\?v=8/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -822,22 +822,22 @@ test("nickname editor remains outside the diary container replaced by the diary-
 
 
 
-test("inline emoji, GIF uploads, and photo resizing keep their source media", async () => {
+test("inline emoji, GIF uploads, and photo sticker styling keep their encrypted source media", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
   const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
 
   assert.ok(book.includes("insertNode(document.createTextNode(face))"));
   assert.ok(book.includes("width:28px;height:28px"));
-  assert.ok(book.includes("function sizePhoto(node, image, width)"));
+  assert.ok(book.includes("function sizePhoto(node, image, width, stickerStyle)"));
   assert.ok(book.includes("const allowedWidths = [96, 150, 220, 300]"));
-  assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
-  assert.ok(book.includes('node.dataset.width ? "@0,0," + node.dataset.width : ""'));
-  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
-  assert.ok(book.includes("sizePhoto(image, image, match[6])"));
+  assert.ok(book.includes("sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle)"));
+  assert.ok(book.includes("photoMarker(mediaId, node)"));
+  assert.ok(book.includes("createEditablePhoto(match[3], match[6], match[7])"));
+  assert.ok(book.includes("sizePhoto(image, image, match[6], match[7])"));
 
   assert.match(media, /GIFs are not supported/);
-  assert.ok(api.includes('type: gif ? "image/gif" : "image/jpeg"'));
+  assert.ok(api.includes('const type = gif ? "image/gif" : png ? "image/png" : webp ? "image/webp" : "image/jpeg"'));
 });
 
 test("GIF uploads are rejected with a clear message", async () => {
@@ -872,3 +872,72 @@ test("phone reading pages remain visible below the writing page", async () => {
 test("deleting a shared note asks for confirmation first", async () => {
   assert.ok(html.includes('if (!window.confirm("Delete this note for both of you? This cannot be undone.")) return;'));
 });
+
+test("button labels stay readable in interactive states and in-form actions are non-submit", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const tags = [...html.matchAll(/<button\b[^>]*>/gs)].map(match => match[0]);
+  assert.ok(tags.length > 0);
+  assert.ok(tags.every(tag => /\btype\s*=/.test(tag)), "static buttons should declare button or submit explicitly");
+  assert.match(ui, /b\.type = "button"/);
+  assert.match(css, /button:is\(:hover,:focus,:active\).*?-webkit-text-fill-color:currentColor/s);
+  assert.match(css, /\.tw-make button:is\(:hover,:focus,:active\).*?color:#fff!important/s);
+  assert.match(css, /sticker-picker>summary:is\(:hover,:focus,:active\).*?color:#fff!important/s);
+  assert.match(css, /button:focus-visible.*?outline:3px solid/s);
+});
+
+test("photo sticker shape metadata survives resize, save and record reload", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  assert.match(book, /PHOTO_STICKER_STYLES = new Set\(\["circle", "heart", "star", "polaroid", "washi"\]\)/);
+  assert.match(book, /sizePhoto\(wrapper, image, next, wrapper\.dataset\.stickerStyle\)/);
+  assert.ok(book.includes('const width = node.dataset.width || (style ? "96" : "")'));
+  assert.match(book, /createEditablePhoto\(match\[3\], match\[6\], match\[7\]\)/);
+  assert.match(ui, /function shapePath\(ctx, shape, c, r\)/);
+  assert.match(ui, /"heart"/);
+  assert.match(ui, /"star"/);
+  assert.match(ui, /"polaroid"/);
+  assert.match(ui, /"washi"/);
+  assert.match(ui, /new File\(\[blob\], "tw-sticker\.png"/);
+  assert.match(ui, /preserveAlpha: true/);
+  assert.match(ui, /stickerStyle: selectedStyle/);
+  assert.match(css, /photo-sticker\[data-sticker-style="circle"\]/);
+  assert.match(css, /tw-polaroid-caption/);
+  assert.match(media, /preserveAlpha = false/);
+  assert.match(media, /image\/webp/);
+  assert.match(api, /bytes\[8\] === 0x57[\s\S]*?bytes\[11\] === 0x50/);
+});
+
+test("selfie sticker opens a live front camera, supports photo fallback and stops tracks", async () => {
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(ui, /navigator\.mediaDevices\?\.getUserMedia/);
+  assert.match(ui, /facingMode: \{ ideal: "user" \}/);
+  assert.match(ui, /video\.srcObject = nextStream/);
+  assert.match(ui, /await video\.play\(\)/);
+  assert.match(ui, /video\.videoWidth/);
+  assert.match(ui, /createImageBitmap\(video\)/);
+  assert.match(ui, /nextStream\.getTracks\(\)\.forEach\(track => track\.stop\(\)\)/);
+  assert.match(ui, /cameraStream\?\.getTracks\(\)\.forEach\(track => track\.stop\(\)/);
+  assert.match(ui, /tw:auth-signed-out/);
+  assert.match(ui, /fallbackInput\.type = "file"/);
+  assert.match(ui, /photoFallbackButton\.addEventListener/);
+  assert.match(html, /document\.dispatchEvent\(new Event\("tw:auth-signed-out"\)\)/);
+  assert.match(html, /await signOut\(auth\);\s*showSignedOut\(\)/);
+  assert.match(html, /window\.addEventListener\("pageshow"/);
+});
+
+test("transparent sticker bytes retain their image format in encrypted media downloads", async () => {
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
+  assert.match(api, /preparePhoto\(file, options\)/);
+  assert.match(api, /image\/png/);
+  assert.match(api, /image\/webp/);
+  assert.match(media, /canvasBlob\(canvas, quality, outputType\)/);
+  assert.match(media, /canvasBlob\(canvas, quality, "image\/png"\)/);
+});
+
