@@ -835,7 +835,7 @@ test("inline emoji decorations and natural-ratio photos retain their encrypted s
   assert.ok(book.includes("photoMarker(mediaId, node)"));
   assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
   assert.match(book, /objectFit: "contain"/);
-  assert.match(ui, /ctx\.drawImage\(source, 0, 0, width, height\)/);
+  assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
   assert.doesNotMatch(ui, /drawCover\(|ctx\.filter = "blur/);
   assert.match(media, /GIFs are not supported/);
   assert.ok(api.includes('const type = gif ? "image/gif" : png ? "image/png" : webp ? "image/webp" : "image/jpeg"'));
@@ -1014,7 +1014,7 @@ test("uploaded photos stay rectangular, full-ratio and inline", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
   assert.match(ui, /send\("tw:upload-inline-photo", \{ file, sticker: true \}\)/);
-  assert.match(ui, /ctx\.drawImage\(source, 0, 0, width, height\)/);
+  assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
   assert.match(book, /objectFit: "contain"/);
   assert.match(book, /maxHeight: "none"/);
   assert.match(css, /\.letter-canvas \.deletable-inline-photo[\s\S]*?display:inline-block!important/);
