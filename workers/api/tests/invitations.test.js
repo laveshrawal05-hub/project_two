@@ -661,13 +661,15 @@ test("photo and diary write endpoints enforce per-user hourly limits", async () 
   ]) {
     const DB = {
       prepare(sql) {
-        assert.match(sql, /FROM pairs/);
-        return { bind: (...values) => ({
-          first: async () => {
-            assert.deepEqual(values, [pairId, "sender-uid", "sender-uid"]);
-            return { pair_id: pairId };
-          }
-        }) };
+        if (sql.includes("FROM pairs")) {
+          return { bind: (...values) => ({
+            first: async () => {
+              assert.deepEqual(values, [pairId, "sender-uid", "sender-uid"]);
+              return { pair_id: pairId };
+            }
+          }) };
+        }
+        return { bind: (...values) => ({ sql, values }) };
       },
       async batch(statements) {
         assert.ok(statements.length >= 2);
