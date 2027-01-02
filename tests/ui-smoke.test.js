@@ -902,8 +902,9 @@ test("photo sticker shape metadata survives resize, save and record reload", asy
   assert.match(ui, /"star"/);
   assert.match(ui, /"polaroid"/);
   assert.match(ui, /"washi"/);
-  assert.match(ui, /new File\(\[blob\], "tw-sticker\.png"/);
-  assert.match(ui, /preserveAlpha: true/);
+  assert.match(ui, /new File\(\[blob\], "tw-sticker\\.jpg"/);
+  assert.match(ui, /sticker: true/);
+  assert.doesNotMatch(ui, /preserveAlpha: true/);
   assert.match(ui, /stickerStyle: selectedStyle/);
   assert.match(css, /photo-sticker\[data-sticker-style="circle"\]/);
   assert.match(css, /tw-polaroid-caption/);
@@ -960,4 +961,58 @@ test("explicit sign-out clears the opened-cover flag and rebuilds the closed dia
     assert.match(handler, /showSignedOut\(\)/);
     assert.match(handler, /reopenDiaryCoverAfterSignOut\(\)/);
   }
+});
+
+
+test("photo shape picker changes the selected sticker, never the action buttons", async () => {
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  assert.match(ui, /stylePicker\.addEventListener\("change"/);
+  assert.match(ui, /tw:photo-sticker-style-change/);
+  assert.match(ui, /tw:photo-sticker-selected/);
+  assert.match(book, /function selectPhotoSticker\(wrapper\)/);
+  assert.match(book, /document\.addEventListener\("tw:photo-sticker-style-change"/);
+  assert.match(book, /sizePhoto\(selectedPhotoSticker, image/);
+  assert.match(css, /#activePair \.tw-make>button[\s\S]*?border-radius:99px/);
+  assert.match(css, /#activePair \.tw-make>button span[\s\S]*?-webkit-text-fill-color:#fff!important/);
+  assert.match(css, /data-sticker-style="heart"/);
+  assert.match(css, /data-sticker-style="star"/);
+});
+
+test("photo action buttons keep separate handlers and pair-scoped sticker shelves", async () => {
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(ui, /button\("selfie", "📸", openCamera\)/);
+  assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\)\)/);
+  assert.match(ui, /button\("imageUrl", "🔗", \(\) =>/);
+  assert.match(ui, /activePairId = event\.detail\?\.pairId/);
+  assert.match(ui, /entry\.pairId !== activePairId/);
+  assert.match(ui, /pairId: activePairId/);
+  assert.match(html, /tw:active-pair-changed/);
+});
+
+test("space changes clear the composer and guard late saves, photo loads and uploads", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(html, /function resetSpaceComposer\(\)/);
+  assert.match(html, /tw:clear-record-editor/);
+  assert.match(html, /activeSpaceEpoch \+= 1/);
+  assert.match(html, /activeSpaceEpoch !== saveEpoch/);
+  assert.match(html, /activeSpaceEpoch !== uploadEpoch/);
+  assert.match(html, /activeSpaceEpoch !== loadEpoch/);
+  assert.match(book, /event\.detail\?\.pairId !== pair\.dataset\.pairId/);
+});
+
+test("photo gallery uses cursor pagination and its own revision polling", async () => {
+  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../workers/api/worker.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(api, /getPrivateSpacePhotoRevision/);
+  assert.match(api, /nextCursor/);
+  assert.match(api, /before=/);
+  assert.match(worker, /LIMIT 41/);
+  assert.match(worker, /Invalid photo cursor/);
+  assert.match(html, /function refreshSharedPhotosIfChanged\(\)/);
+  assert.match(html, /else refreshSharedPhotosIfChanged\(\)/);
 });
