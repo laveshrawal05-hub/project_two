@@ -2,7 +2,6 @@
 // The original encrypted form, API and key handling remain the source of truth.
 (() => {
   const $ = id => document.getElementById(id);
-  const PHOTO_STICKER_STYLES = new Set(["circle", "heart", "star", "polaroid", "washi"]);
   const STICKER_ITEMS = [
     { name: "us-miss", label: "Miss you" },
     { name: "us-love", label: "Love you" },
@@ -39,15 +38,19 @@
     { name: "noto-party-popper", label: "Party popper", emoji: "🎉" }
   ];
   const PICS = [...STICKER_ITEMS, ...ANIMATED_ITEMS].map(item => item.name);
-  const EMOJI = [
-    "💗", "💖", "💘", "💝", "💕", "💞", "💓", "❤️", "🩷", "😘", "🥰", "😍",
-    "🫶", "💌", "🌸", "🌷", "🌹", "🌻", "🌼", "🪷", "🧸", "🐻", "🐰", "🐱",
-    "🐼", "🦋", "🍓", "🍒", "🍑", "🍰", "🧋", "☕", "✨", "⭐", "🌙", "🌈",
-    "🥹", "🥺", "😂", "😚", "😴", "🤗", "🙈", "💐", "🎀", "💫",
-    "🤍", "🩵", "💜", "🧡", "💛", "💚", "💙", "🖤", "💟", "💌", "🫠",
-    "🫧", "🪻", "🌺", "🐣", "🍀", "🪄", "🎂", "🎁", "🎈", "🎊", "🥳", "🫂",
-    ...Array.from("😀😁😅🤣😊😇🙂😉😌😋😜🤪🤭🤫🤔😏🙄😔😢😤😠🤒🥵🥶😱😳🤩😎🤓🐶🐭🐹🦊🐨🐯🦁🐮🐷🐸🐵🐧🐤🦄🐝🐢🐙🐬🍎🍉🍇🍕🍔🍟🍜🍫🍭🍦🍩🍪🎵🎮🎬📚🚗🏠🌊🔥💯👀👏🙏🤝👑💍")
+  const allowedPhotoWidths = new Set([96, 150, 220, 300]);
+  const EMOJI_CATEGORIES = [
+    { name: "Love & Kisses", emojis: ["💗","💖","💘","💝","💕","💞","💓","❤️","🩷","🤍","🩵","💜","🧡","💛","💚","💙","🖤","💟","❤️‍🔥","💋","😘","🥰","😍","😚","🫶","💌","🫂"] },
+    { name: "Faces & Feelings", emojis: ["😀","😁","😅","🤣","😂","😊","😇","🙂","😉","😌","😋","😜","🤪","🤭","🤫","🤔","😏","🙄","🥹","🥺","🥲","😔","😢","😭","😤","😠","🤒","🥵","🥶","😱","😳","🤩","😎","🤓","🫠","😴","🤗","🙈","👀","👍","👏","🙏"] },
+    { name: "Flowers & Nature", emojis: ["🌸","🌷","🌹","🌻","🌼","🪷","🪻","🌺","💐","🍀","🌿","🪴","🌱","🌳","🌲","🍁","🍂","🦋","🫧","🌈","☀️","🌤️","🌅","🌙","⭐","🌟","✨","💫","🌊","🔥","☁️","⚡","🪐"] },
+    { name: "Cute Animals", emojis: ["🧸","🐻","🐰","🐱","🐼","🐶","🐭","🐹","🦊","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🐧","🐤","🐣","🦄","🐝","🐢","🐙","🐬","🦌"] },
+    { name: "Celebrations & Christmas", emojis: ["🎉","🎊","🎈","🎁","🥳","🎂","🧁","🎀","🎄","🎅","🤶","🧑‍🎄","❄️","☃️","⛄","🛷","🔔","🕯️","🪅","🎇","🎆","🏆","🥇","💍"] },
+    { name: "Food & Dates", emojis: ["🍓","🍒","🍑","🍎","🍉","🍇","🍍","🍰","🧋","☕","🥐","🥞","🍕","🍔","🍟","🍜","🍫","🍭","🍦","🍩","🍪","🍵"] },
+    { name: "Travel & Adventures", emojis: ["✈️","🚗","🚲","🚆","🚀","🏠","🏡","🏖️","🏝️","⛰️","🏕️","🌍","🌎","🗺️","🧭","📍","🧳","🎡"] },
+    { name: "Music & Hobbies", emojis: ["🎵","🎶","🎧","🎤","🎸","🎹","🥁","🎮","🎬","📚","🎨","📷","⚽","🏀","🧩","✏️"] },
+    { name: "Little Symbols", emojis: ["🪄","💯","🤝","👑","💎","🔑","🗝️","💭","📝","📅","🛸"] }
   ];
+  const EMOJI = [...new Set(EMOJI_CATEGORIES.flatMap(category => category.emojis))];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
   const findSticker = name => [...STICKER_ITEMS, ...ANIMATED_ITEMS].find(item => item.name === name);
   const stickerSource = name => findSticker(name)?.src || "assets/stickers/" + name + ".svg";
@@ -132,7 +135,11 @@
     ".deletable-inline-photo .object-delete-handle{top:-10px;right:-10px}",
     ".saved-placement{pointer-events:none;cursor:default}.saved-placement .object-resize-handle{display:none}",
     ".sticker-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:7px;margin-top:10px}",
-    ".sticker-category{grid-column:1/-1;margin:7px 0 0;color:#987181;font:600 11px Georgia,serif}",
+    ".sticker-category{grid-column:1/-1;flex:0 0 100%;width:100%;margin:7px 0 0;color:#987181;font:600 11px Georgia,serif}",
+    ".emoji-category-tabs{display:flex;flex:0 0 100%;width:100%;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding:4px 0 7px;scrollbar-width:thin}",
+    ".emoji-category-tab{flex:0 0 auto;min-height:34px;padding:7px 10px;border:1px solid #ead3dc;border-radius:999px;background:#fffaf7;color:#927181;font:11px Georgia,serif;white-space:nowrap;cursor:pointer}",
+    ".emoji-category-tab.active,.emoji-category-tab[aria-pressed='true']{border-color:#d89ab0;background:#fcebf1;color:#914b69;box-shadow:0 2px 7px #a04d6f16}",
+    ".emoji-choices{display:flex;flex:0 0 100%;flex-wrap:wrap;gap:7px;width:100%}",
     ".sticker-choice,.emoji-choice{width:100%;height:43px;display:grid;place-items:center;padding:4px;border:1px solid #ecd8df;border-radius:10px;background:#fff;cursor:pointer}",
     ".sticker-choice img{width:100%;height:100%;object-fit:contain}.emoji-choice{font-size:22px}",
     ".sticker-choice.animated-sticker-choice img{object-fit:contain}",
@@ -151,8 +158,8 @@
     "@media(max-width:540px){.privacy-pin-form{grid-template-columns:1fr}.privacy-lock-screen{margin:50px 10px;padding:24px 18px}.sticker-choice,.emoji-choice{height:38px}}",
     ".letter-canvas:empty:before{content:attr(data-placeholder);color:#b8a2ab;pointer-events:none}",
     ".letter-canvas img.inline-sticker{width:45px;height:45px;object-fit:contain;vertical-align:middle;margin:0 3px;user-select:none}",
-    ".letter-canvas img.inline-photo{display:inline-block;max-width:150px;max-height:125px;object-fit:cover;vertical-align:middle;margin:4px;border:3px solid #fff;box-shadow:0 2px 7px #57364a25}",
-    ".book-page .record-card .inline-photo{display:inline-block;max-width:180px;max-height:150px;object-fit:cover;vertical-align:middle;margin:4px;border:3px solid #fff;box-shadow:0 2px 7px #57364a25}",
+    ".letter-canvas img.inline-photo{display:inline-block;max-width:min(220px,100%);max-height:none;height:auto;object-fit:contain;vertical-align:middle;margin:4px;border:3px solid #fff;border-radius:10px;box-shadow:0 2px 7px #57364a25}",
+    ".book-page .record-card .inline-photo{display:inline-block;max-width:min(220px,100%);max-height:none;height:auto;object-fit:contain;vertical-align:middle;margin:4px;border:3px solid #fff;border-radius:10px;box-shadow:0 2px 7px #57364a25}",
     ".sticker-picker{margin:12px 0 6px;padding:9px 10px;border:1px dashed #dfc1cc;border-radius:11px;background:#fffaf5}",
     ".sticker-picker summary{cursor:pointer;color:#a14d70;font:600 12px Georgia,serif}",
     ".sticker-tray{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}",
@@ -705,8 +712,8 @@
   settingsScreen.append(settingsHead, settingsContent);
 
   const tray = el("details", { className: "sticker-picker" });
-  tray.append(el("summary", { textContent: "Add a little magic — stickers & emoji" }));
-  tray.append(el("p", { className: "page-write-note", textContent: "Emoji go into your text. Drag stickers to move them and pull the pink corner to resize. Use ＋ Photo for your own GIF (under 1 MB), then tap it to change size." }));
+  tray.append(el("summary", { textContent: "Decorate your page — stickers & emoji" }));
+  tray.append(el("p", { className: "page-write-note", textContent: "Choose a category, tap an emoji to add it, or drag a little sticker onto your page. Add photos separately so every face stays clear." }));
   const trayItems = el("div", { className: "sticker-tray" });
   trayItems.append(el("div", { className: "sticker-category", textContent: "Little couple stickers" }));
   for (const item of STICKER_ITEMS) {
@@ -717,14 +724,43 @@
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => insertSticker(item.name));
   }
-  trayItems.append(el("div", { className: "sticker-category", textContent: "Emoji shelf" }));
-  for (const face of EMOJI) {
-    const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
-    button.setAttribute("aria-label", "Insert " + face + " emoji");
-    trayItems.append(button);
-    button.addEventListener("pointerdown", event => event.preventDefault());
-    button.addEventListener("click", () => insertEmoji(face));
+  trayItems.append(el("div", { className: "sticker-category", textContent: "Diary decorations" }));
+  const emojiCategoryTabs = el("div", {
+    className: "emoji-category-tabs",
+    role: "group",
+    "aria-label": "Choose a diary decoration category"
+  });
+  const emojiChoices = el("div", {
+    className: "emoji-choices",
+    role: "group",
+    "aria-label": "Diary emoji decorations"
+  });
+  function renderEmojiCategory(index) {
+    const category = EMOJI_CATEGORIES[index];
+    if (!category) return;
+    emojiCategoryTabs.querySelectorAll("button").forEach((button, buttonIndex) => {
+      const selected = buttonIndex === index;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    emojiChoices.replaceChildren();
+    category.emojis.forEach(face => {
+      const button = el("button", { type: "button", className: "emoji-choice", textContent: face });
+      button.setAttribute("aria-label", "Insert " + face + " emoji");
+      button.title = "Insert " + face;
+      button.addEventListener("pointerdown", event => event.preventDefault());
+      button.addEventListener("click", () => insertEmoji(face));
+      emojiChoices.append(button);
+    });
   }
+  EMOJI_CATEGORIES.forEach((category, index) => {
+    const button = el("button", { type: "button", className: "emoji-category-tab", textContent: category.name });
+    button.setAttribute("aria-pressed", String(index === 0));
+    button.addEventListener("click", () => renderEmojiCategory(index));
+    emojiCategoryTabs.append(button);
+  });
+  trayItems.append(emojiCategoryTabs, emojiChoices);
+  renderEmojiCategory(0);
   const photoButton = el("button", { type: "button", className: "emoji-choice", textContent: "＋ Photo" });
   photoButton.style.width = "auto";
   photoButton.style.padding = "0 12px";
@@ -744,7 +780,7 @@
     const mediaId = event.detail?.mediaId;
     if (event.detail?.pairId && event.detail.pairId !== pair.dataset.pairId) return;
     if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) {
-      insertPhoto(mediaId, event.detail.width, event.detail.stickerStyle, event.detail.stickerCaption);
+      insertPhoto(mediaId, event.detail.width);
     }
   });
 
@@ -770,14 +806,8 @@
   function serializeEditor() {
     let value = "";
     const photoMarker = (mediaId, node) => {
-      const style = PHOTO_STICKER_STYLES.has(node.dataset.stickerStyle) ? node.dataset.stickerStyle : "";
-      const width = node.dataset.width || (style ? "96" : "");
-      const caption = style === "polaroid" && node.dataset.stickerCaption
-        ? encodeURIComponent(node.dataset.stickerCaption.slice(0, 42))
-          .replace(/[!'()*]/g, char => "%" + char.charCodeAt(0).toString(16).toUpperCase()) : "";
-      return "[[photo:" + mediaId + (width
-        ? "@0,0," + width + (style ? "," + style : "") + (caption ? "," + caption : "")
-        : "") + "]]";
+      const width = Number(node.dataset.width);
+      return "[[photo:" + mediaId + (allowedPhotoWidths.has(width) ? "@0,0," + width : "") + "]]";
     };
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -975,42 +1005,29 @@
     insertNode(document.createTextNode(face));
   }
 
-  function sizePhoto(node, image, width, stickerStyle) {
-    const allowedWidths = [96, 150, 220, 300];
+  function sizePhoto(node, image, width) {
     const selectedWidth = Number(width);
-    if (!allowedWidths.includes(selectedWidth)) return;
-    const style = PHOTO_STICKER_STYLES.has(stickerStyle)
-      ? stickerStyle
-      : PHOTO_STICKER_STYLES.has(node.dataset.stickerStyle)
-        ? node.dataset.stickerStyle
-        : selectedWidth === 96 ? "circle" : "";
-    node.dataset.width = String(selectedWidth);
-    if (style) {
-      node.dataset.stickerStyle = style;
-      image.dataset.stickerStyle = style;
-    } else {
-      delete node.dataset.stickerStyle;
-      delete image.dataset.stickerStyle;
-    }
-    node.classList?.toggle("is-photo-sticker", Boolean(style));
-    image.classList?.toggle("photo-sticker", Boolean(style));
-    // Inset the full photo into the safe interior of each silhouette before clipping.
-    const inset = {
-      circle: [.13,.13,.13,.13],
-      heart: [.16,.20,.22,.20],
-      star: [.20,.20,.20,.20]
-    }[style];
-    image.style.padding = inset
-      ? inset.map(value => Math.round(value * selectedWidth) + "px").join(" ")
-      : "";
-    image.style.boxSizing = "border-box";
-    image.style.background = inset ? "#fbd3e4" : "";
+    const hasWidth = allowedPhotoWidths.has(selectedWidth);
+    if (hasWidth) node.dataset.width = String(selectedWidth);
+    else delete node.dataset.width;
+
+    // Old entries may contain a shape token. Ignore it and preserve the entire photo.
+    delete node.dataset.stickerStyle;
+    delete node.dataset.stickerCaption;
+    delete image.dataset.stickerStyle;
+    node.classList?.remove("is-photo-sticker");
+    image.classList?.remove("photo-sticker");
     Object.assign(image.style, {
-      width: selectedWidth + "px",
-      maxWidth: "100%",
+      width: hasWidth ? selectedWidth + "px" : "",
+      maxWidth: "",
       maxHeight: "none",
       height: "auto",
-      objectFit: ["circle", "heart", "star"].includes(style) ? "cover" : "contain"
+      objectFit: "contain",
+      padding: "",
+      boxSizing: "",
+      background: "",
+      clipPath: "none",
+      borderRadius: "10px"
     });
   }
 
@@ -1020,55 +1037,26 @@
     });
     selectedPhotoSticker = wrapper && editor.contains(wrapper) ? wrapper : null;
     selectedPhotoSticker?.classList.add("is-selected");
-    if (selectedPhotoSticker) {
-      document.dispatchEvent(new CustomEvent("tw:photo-sticker-selected", {
-        detail: {
-          style: selectedPhotoSticker.dataset.stickerStyle || "circle",
-          caption: selectedPhotoSticker.dataset.stickerCaption || ""
-        }
-      }));
-    }
   }
 
-  document.addEventListener("tw:photo-sticker-style-change", event => {
-    if (!selectedPhotoSticker || !editor.contains(selectedPhotoSticker)) return;
-    const style = event.detail?.style;
-    if (!PHOTO_STICKER_STYLES.has(style)) return;
-    const image = selectedPhotoSticker.querySelector(".inline-photo");
-    if (!image) return;
-    sizePhoto(selectedPhotoSticker, image, selectedPhotoSticker.dataset.width || 96, style);
-    selectedPhotoSticker.dataset.stickerCaption = style === "polaroid"
-      ? String(event.detail?.caption || "").trim().slice(0, 42) : "";
-    syncEditor();
-  });
-
-  document.addEventListener("tw:photo-sticker-caption-change", event => {
-    if (!selectedPhotoSticker || !editor.contains(selectedPhotoSticker) ||
-        selectedPhotoSticker.dataset.stickerStyle !== "polaroid") return;
-    selectedPhotoSticker.dataset.stickerCaption = String(event.detail?.caption || "").trim().slice(0, 42);
-    syncEditor();
-  });
-
-  function createEditablePhoto(mediaId, width, stickerStyle, stickerCaption = "") {
+  function createEditablePhoto(mediaId, width) {
     if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
     const wrapper = el("span", { className: "deletable-inline-photo" });
     wrapper.dataset.photoId = mediaId;
-    if (stickerStyle === "polaroid" && stickerCaption) {
-      wrapper.dataset.stickerCaption = String(stickerCaption).slice(0, 42);
-    }
     wrapper.setAttribute("contenteditable", "false");
     wrapper.setAttribute("role", "group");
     wrapper.setAttribute("aria-label", "Inserted private photo");
     const image = el("img", { alt: "Private photo", className: "inline-photo" });
     image.draggable = false;
     wrapper.append(image);
-    sizePhoto(wrapper, image, width, stickerStyle);
+    sizePhoto(wrapper, image, width);
     image.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
       selectPhotoSticker(wrapper);
-      const next = { 96: 150, 150: 220, 220: 300, 300: 150 }[wrapper.dataset.width || 150] || 150;
-      sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle);
+      const currentWidth = Number(wrapper.dataset.width) || 150;
+      const next = { 96: 150, 150: 220, 220: 300, 300: 150 }[currentWidth] || 150;
+      sizePhoto(wrapper, image, next);
       syncEditor();
     });
     attachDeleteControl(wrapper, "photo");
@@ -1081,8 +1069,8 @@
     }));
   }
 
-  function insertPhoto(mediaId, width, stickerStyle, stickerCaption = "") {
-    const photo = createEditablePhoto(mediaId, width, stickerStyle, stickerCaption);
+  function insertPhoto(mediaId, width) {
+    const photo = createEditablePhoto(mediaId, width);
     if (!photo) return;
     insertNode(photo.wrapper);
     loadEditablePhoto(photo);
@@ -1115,7 +1103,7 @@
       } else if (match[3]) {
         let caption = "";
         try { caption = match[8] ? decodeURIComponent(match[8]) : ""; } catch {}
-        const photo = createEditablePhoto(match[3], match[6], match[7], caption);
+        const photo = createEditablePhoto(match[3], match[6]);
         if (photo) {
           fragment.append(photo.wrapper);
           photosToLoad.push(photo);
@@ -1285,10 +1273,9 @@
           wrapper.dataset.photoId = match[3];
           let caption = "";
           try { caption = match[8] ? decodeURIComponent(match[8]) : ""; } catch {}
-          if (caption) wrapper.dataset.stickerCaption = caption.slice(0, 42);
           wrapper.setAttribute("contenteditable", "false");
           const image = el("img", { alt: "Private photo", className: "inline-photo" });
-          sizePhoto(wrapper, image, match[6], match[7]);
+          sizePhoto(wrapper, image, match[6]);
           wrapper.append(image);
           fragment.append(wrapper);
           document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[3] } }));
