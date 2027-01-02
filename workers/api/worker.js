@@ -492,7 +492,7 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
       FROM media WHERE pair_id = ?`;
     const bindings = [pairId];
     if (cursorValue) {
-      const cursor = /^(\\d{1,16}):([0-9a-f-]{36})$/i.exec(cursorValue);
+      const cursor = /^(\d{1,16}):([0-9a-f-]{36})$/i.exec(cursorValue);
       if (!cursor) return json({ error: "Invalid photo cursor" }, 400, request.headers.get("origin") || "");
       sql += " AND (created_at < ? OR (created_at = ? AND media_id < ?))";
       bindings.push(Number(cursor[1]), Number(cursor[1]), cursor[2]);
