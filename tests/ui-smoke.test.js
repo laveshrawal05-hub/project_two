@@ -442,7 +442,7 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
-  assert.match(book, /function createEditablePhoto\(mediaId, width\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId, width, stickerStyle\)/);
   assert.match(book, /node\.classList\?\.toggle\("is-photo-sticker", isPhotoSticker\)/);
   assert.match(book, /image\.classList\?\.toggle\("photo-sticker", isPhotoSticker\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
@@ -859,7 +859,7 @@ test("direct image URLs become encrypted photo stickers instead of diary URL tex
   assert.match(ui, /response\.blob\(\)/);
   assert.match(ui, /tw:upload-inline-photo/);
   assert.match(ui, /image host blocks direct access \(CORS\)/);
-  assert.match(book, /value \+= "\[\[photo:" \+ mediaId/);
+  assert.match(book, /photoMarker\(mediaId, node\)/);
   assert.match(html, /uploadPrivateSpacePhoto\(currentUser, activePair\.pair_id, file\)/);
 });
 
