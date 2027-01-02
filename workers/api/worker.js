@@ -478,9 +478,33 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
   if (!member) return json({ error: "Private space not found" }, 404, request.headers.get("origin") || "");
 
   if (!mediaId && request.method === "GET") {
-    const result = await env.DB.prepare(`SELECT media_id, author_uid, created_at, byte_length
-      FROM media WHERE pair_id = ? ORDER BY created_at DESC, media_id DESC LIMIT 40`).bind(pairId).all();
-    return json({ photos: result.results || [] }, 200, request.headers.get("origin") || "");
+    const search = new URL(request.url).searchParams;
+    if (search.get("summary") === "1") {
+      const summary = await env.DB.prepare(
+        "SELECT COUNT(*) AS count, COALESCE(MAX(created_at), 0) AS latest FROM media WHERE pair_id = ?"
+      ).bind(pairId).first();
+      return json({
+        revision: String(Number(summary?.count || 0)) + ":" + String(Number(summary?.latest || 0))
+      }, 200, request.headers.get("origin") || "");
+    }
+    const cursorValue = search.get("before");
+    let sql = `SELECT media_id, author_uid, created_at, byte_length
+      FROM media WHERE pair_id = ?`;
+    const bindings = [pairId];
+    if (cursorValue) {
+      const cursor = /^(\\d{1,16}):([0-9a-f-]{36})$/i.exec(cursorValue);
+      if (!cursor) return json({ error: "Invalid photo cursor" }, 400, request.headers.get("origin") || "");
+      sql += " AND (created_at < ? OR (created_at = ? AND media_id < ?))";
+      bindings.push(Number(cursor[1]), Number(cursor[1]), cursor[2]);
+    }
+    sql += " ORDER BY created_at DESC, media_id DESC LIMIT 41";
+    const result = await env.DB.prepare(sql).bind(...bindings).all();
+    const descending = result.results || [];
+    const hasMore = descending.length > 40;
+    const photos = descending.slice(0, 40);
+    const last = photos[photos.length - 1];
+    const nextCursor = hasMore && last ? String(last.created_at) + ":" + last.media_id : null;
+    return json({ photos, nextCursor }, 200, request.headers.get("origin") || "");
   }
 
   if (!mediaId && request.method === "POST") {
@@ -491,9 +515,20 @@ async function pairMedia(request, env, uid, pairId, mediaId = null) {
     const mediaIdNew = crypto.randomUUID();
     const createdAt = Date.now();
     const byteLength = Math.floor(body.ciphertext.length * 3 / 4);
-    await env.DB.prepare(`INSERT INTO media (media_id, pair_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at)
-      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`)
-      .bind(mediaIdNew, pairId, uid, body.salt, body.iv, body.ciphertext, byteLength, createdAt).run();
+    const windowStart = Math.floor(createdAt / 3_600_000) * 3_600_000;
+    const rate = rateLimitStatement(uid, "media_upload", windowStart);
+    const results = await env.DB.batch([
+      env.DB.prepare(rate.sql).bind(...rate.params),
+      env.DB.prepare(`INSERT INTO media (media_id, pair_id, author_uid, version, salt, iv, ciphertext, byte_length, created_at)
+        SELECT ?, ?, ?, 1, ?, ?, ?, ?, ?
+        WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'media_upload') <= 40`)
+        .bind(mediaIdNew, pairId, uid, body.salt, body.iv, body.ciphertext, byteLength, createdAt, uid)
+    ]);
+    if ((results[1]?.meta?.changes || 0) !== 1) {
+      const count = Number(results[0]?.results?.[0]?.count || 0);
+      if (count > 40) return json({ error: "Photo upload limit reached. Try again later." }, 429, request.headers.get("origin") || "");
+      throw new Error("The encrypted photo could not be saved.");
+    }
     return json({ mediaId: mediaIdNew, authorUid: uid, byteLength, createdAt }, 201, request.headers.get("origin") || "");
   }
 
@@ -630,14 +665,23 @@ async function pairEntries(request, env, uid, pairId, entryId = null) {
     }
     const newEntryId = crypto.randomUUID();
     const createdAt = Date.now();
+    const windowStart = Math.floor(createdAt / 3_600_000) * 3_600_000;
+    const rate = rateLimitStatement(uid, "entry_create", windowStart);
     const results = await env.DB.batch([
+      env.DB.prepare(rate.sql).bind(...rate.params),
       env.DB.prepare(`INSERT INTO entries (entry_id, pair_id, author_uid, version, salt, iv, ciphertext, created_at)
-        VALUES (?, ?, ?, 1, ?, ?, ?, ?)`)
-        .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt),
-      env.DB.prepare(`UPDATE pairs SET record_revision = record_revision + 1 WHERE pair_id = ?`)
-        .bind(pairId)
+        SELECT ?, ?, ?, 1, ?, ?, ?, ?
+        WHERE (SELECT count FROM rate_limits WHERE uid = ? AND action = 'entry_create') <= 120`)
+        .bind(newEntryId, pairId, uid, body.salt, body.iv, body.ciphertext, createdAt, uid),
+      env.DB.prepare(`UPDATE pairs SET record_revision = record_revision + 1
+        WHERE pair_id = ? AND EXISTS (SELECT 1 FROM entries WHERE pair_id = ? AND entry_id = ?)`)
+        .bind(pairId, pairId, newEntryId)
     ]);
-    if ((results[0]?.meta?.changes || 0) !== 1) throw new Error("Encrypted record could not be saved");
+    if ((results[1]?.meta?.changes || 0) !== 1) {
+      const count = Number(results[0]?.results?.[0]?.count || 0);
+      if (count > 120) return json({ error: "Diary save limit reached. Try again later." }, 429, origin);
+      throw new Error("Encrypted record could not be saved");
+    }
     return json({ entryId: newEntryId, authorUid: uid, createdAt }, 201, origin);
   }
   return json({ error: "Method not allowed" }, 405, origin);
