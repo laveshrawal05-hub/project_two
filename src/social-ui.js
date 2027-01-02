@@ -250,6 +250,16 @@
     caption.hidden = true;
     stylePicker.addEventListener("change", () => {
       caption.hidden = stylePicker.value !== "polaroid";
+      send("tw:photo-sticker-style-change", {
+        style: stylePicker.value,
+        caption: caption.value.trim().slice(0, 42)
+      });
+    });
+    document.addEventListener("tw:photo-sticker-selected", event => {
+      const style = event.detail?.style;
+      if (!styles.some(([value]) => value === style)) return;
+      stylePicker.value = style;
+      caption.hidden = style !== "polaroid";
     });
 
     function roundedRect(ctx, x, y, width, height, radius) {
@@ -295,56 +305,23 @@
       ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(42, 0); ctx.stroke();
       ctx.restore();
     }
+    // Upload a square source photo. Its shape stays editable as metadata in the
+    // diary record, so changing the selector never changes the action buttons.
     async function makeSticker(source, selectedStyle = stylePicker.value) {
       let bitmap;
       try {
         bitmap = await createImageBitmap(source);
-        const size = 600, center = size / 2, canvas = document.createElement("canvas");
+        const size = 600;
+        const canvas = document.createElement("canvas");
         canvas.width = canvas.height = size;
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Could not prepare this sticker.");
-        const tilt = (Math.random() * 5 - 2.5) * Math.PI / 180;
-        ctx.save(); ctx.translate(center, center); ctx.rotate(tilt); ctx.translate(-center, -center);
-
-        if (["circle", "heart", "star"].includes(selectedStyle)) {
-          const radius = 205;
-          shapePath(ctx, selectedStyle, center, radius);
-          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.28)"; ctx.shadowBlur = 18;
-          ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-          shapePath(ctx, selectedStyle, center, radius);
-          ctx.save(); ctx.clip();
-          drawCover(ctx, bitmap, center - radius + 10, center - radius + 10, radius * 2 - 20, radius * 2 - 20);
-          ctx.restore();
-          shapePath(ctx, selectedStyle, center, radius);
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 20; ctx.lineJoin = "round";
-          ctx.shadowColor = "rgba(48,24,42,.25)"; ctx.shadowBlur = 12; ctx.stroke();
-        } else if (selectedStyle === "polaroid") {
-          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.28)"; ctx.shadowBlur = 18;
-          roundedRect(ctx, 82, 42, 436, 516, 9); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-          roundedRect(ctx, 112, 72, 376, 370, 2); ctx.save(); ctx.clip();
-          drawCover(ctx, bitmap, 112, 72, 376, 370); ctx.restore();
-          ctx.fillStyle = "#69475b"; ctx.textAlign = "center";
-          ctx.font = "26px Kalam, cursive";
-          const label = caption.value.trim().slice(0, 42) || "a little moment ♡";
-          ctx.fillText(label, 300, 500, 390);
-          ctx.font = "18px Kalam, cursive"; ctx.fillText("Two Worlds", 300, 535);
-        } else {
-          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.25)"; ctx.shadowBlur = 16;
-          roundedRect(ctx, 82, 82, 436, 436, 22); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-          roundedRect(ctx, 98, 98, 404, 404, 14); ctx.save(); ctx.clip();
-          drawCover(ctx, bitmap, 98, 98, 404, 404); ctx.restore();
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 12; roundedRect(ctx, 98, 98, 404, 404, 14); ctx.stroke();
-          addTape(ctx, 135, 112, -.28, "rgba(246,190,211,.92)");
-          addTape(ctx, 465, 112, .25, "rgba(231,208,155,.94)");
-          addTape(ctx, 135, 488, .22, "rgba(210,198,237,.94)");
-          addTape(ctx, 465, 488, -.24, "rgba(246,190,211,.92)");
-        }
-        ctx.restore();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        drawCover(ctx, bitmap, 0, 0, size, size);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
         if (!blob) throw new Error("Could not prepare this sticker.");
         send("tw:upload-inline-photo", {
-          file: new File([blob], "tw-sticker.png", { type: "image/png" }),
-          preserveAlpha: true,
+          file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }),
+          sticker: true,
           stickerStyle: selectedStyle
         });
       } catch (error) {
@@ -504,33 +481,60 @@
     }));
 
     const storeKey = "tw_my_stickers";
+    const migrationKey = "tw_my_stickers_pair_scoped_v1";
+    let activePairId = pair.dataset.pairId || null;
     const saved = () => {
       try {
-        const value = JSON.parse(localStorage.getItem(storeKey)) || [];
+        let value = JSON.parse(localStorage.getItem(storeKey)) || [];
+        // Older versions stored a single-device sticker shelf. Associate those
+        // legacy media IDs with the first active space once, then scope all new
+        // stickers to the space that owns their encrypted media.
+        if (activePairId && localStorage.getItem(migrationKey) !== "1") {
+          value = value.map(item => typeof item === "string"
+            ? { mediaId: item, stickerStyle: "circle", pairId: activePairId }
+            : { ...item, pairId: item?.pairId || activePairId });
+          localStorage.setItem(storeKey, JSON.stringify(value));
+          localStorage.setItem(migrationKey, "1");
+        }
         return value.map(item => typeof item === "string"
-          ? { mediaId: item, stickerStyle: "circle" }
-          : item).filter(item => item && /^[0-9a-f-]{36}$/i.test(item.mediaId || ""));
+          ? { mediaId: item, stickerStyle: "circle", pairId: activePairId }
+          : item).filter(item => item && item.pairId === activePairId &&
+            /^[0-9a-f-]{36}$/i.test(item.mediaId || ""));
       } catch { return []; }
     };
     function paintMine() {
+      if (!activePairId) {
+        mine.replaceChildren();
+        return;
+      }
       mine.replaceChildren(...saved().map(item => {
         const b = document.createElement("button"), img = document.createElement("img");
         b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; img.dataset.stickerStyle = item.stickerStyle || "circle"; b.append(img);
         b.addEventListener("pointerdown", event => event.preventDefault());
         b.addEventListener("click", () => send("tw:inline-photo-uploaded", {
-          mediaId: item.mediaId, width: 96, stickerStyle: item.stickerStyle
+          pairId: activePairId, mediaId: item.mediaId, width: 96, stickerStyle: item.stickerStyle
         }));
         send("tw:load-inline-photo", { image: img, mediaId: item.mediaId });
         return b;
       }));
     }
     document.addEventListener("tw:inline-photo-uploaded", event => {
-      if (event.detail?.width !== 96) return;
-      const item = { mediaId: event.detail.mediaId, stickerStyle: event.detail.stickerStyle || "circle" };
+      if (event.detail?.width !== 96 || !activePairId ||
+          (event.detail?.pairId && event.detail.pairId !== activePairId)) return;
+      const item = {
+        pairId: activePairId,
+        mediaId: event.detail.mediaId,
+        stickerStyle: event.detail.stickerStyle || "circle"
+      };
+      if (!/^[0-9a-f-]{36}$/i.test(item.mediaId || "")) return;
       try {
         const next = [item, ...saved().filter(existing => existing.mediaId !== item.mediaId)].slice(0, 8);
         localStorage.setItem(storeKey, JSON.stringify(next));
       } catch {}
+      paintMine();
+    });
+    document.addEventListener("tw:active-pair-changed", event => {
+      activePairId = typeof event.detail?.pairId === "string" ? event.detail.pairId : null;
       paintMine();
     });
     document.addEventListener("tw:auth-signed-out", () => {
