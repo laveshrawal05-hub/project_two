@@ -358,7 +358,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     restorePrivateSpaceKey,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
-  } from "./src/api-client.js?v=nogif-1";
+  } from "./src/api-client.js?v=photo-alpha-2";
   import {
     storePendingInvite, getPendingInvite, getPrivacyPinConfig,
     setPrivacyPin, verifyPrivacyPin, clearPrivacyPin
@@ -505,6 +505,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     ["noPair", "acceptInvitePanel", "pendingPair", "activePair", "pairIdentityPanel"].forEach(id => $(id).classList.add("hidden"));
   }
   function showSignedOut() {
+    document.dispatchEvent(new Event("tw:auth-signed-out"));
     clearPrivacyIdleLock();
     currentUser = null;
     activePair = null;
@@ -2081,8 +2082,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     try {
       setStatus("Resizing and encrypting your photo on this device…");
-      const mediaId = await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file);
-      document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", { detail: { mediaId, width: file.name === "tw-sticker.jpg" ? 96 : undefined } }));
+      const preserveAlpha = event.detail?.preserveAlpha === true;
+      const mediaId = await uploadPrivateSpacePhoto(currentUser, activePair.pair_id, file, { preserveAlpha });
+      document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", {
+        detail: {
+          mediaId,
+          width: file.name === "tw-sticker.png" ? 96 : undefined,
+          stickerStyle: event.detail?.stickerStyle
+        }
+      }));
       setStatus("Your encrypted photo is ready on the diary page. ♡");
     } catch (error) {
       setStatus(error.message || "Could not add this photo to the page.");
@@ -2198,13 +2206,20 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   $("logout").addEventListener("click", async () => {
-    try { await signOut(auth); }
-    catch (error) { setStatus(error.message || "Could not sign out."); }
+    try {
+      await signOut(auth);
+      showSignedOut();
+    } catch (error) {
+      setStatus(error.message || "Could not sign out.");
+    }
   });
 
   getRedirectResult(auth).catch(error => {
     setText("authMessage", error.message || "Google redirect sign-in could not be completed.");
     $("googleLogin").disabled = false;
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && !auth.currentUser) showSignedOut();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
