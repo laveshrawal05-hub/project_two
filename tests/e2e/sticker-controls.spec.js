@@ -165,26 +165,26 @@ test("selfie camera opens in a centred page-level modal", async ({ page }) => {
 
 test("photos preserve rectangular contain framing without heart or star clipping", async ({ page }) => {
   await openApp(page);
-  const style = await page.locator(".letter-canvas").evaluate(canvas => {
-    const wrapper = document.createElement("span");
-    wrapper.className = "deletable-inline-photo";
-    const image = document.createElement("img");
-    image.className = "inline-photo";
-    image.style.width = "96px";
-    image.style.height = "auto";
-    image.style.objectFit = "contain";
-    wrapper.append(image);
-    canvas.append(wrapper);
-    const computed = getComputedStyle(image);
+  await page.evaluate(() => {
+    document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", {
+      detail: { mediaId: "123e4567-e89b-42d3-a456-426614174123", width: 96 }
+    }));
+  });
+  const image = page.locator(".letter-canvas .deletable-inline-photo .inline-photo").first();
+  await expect(image).toHaveCount(1);
+  const style = await image.evaluate(node => {
+    const computed = getComputedStyle(node);
     return {
       clipPath: computed.clipPath,
       objectFit: computed.objectFit,
       maxHeight: computed.maxHeight,
+      height: computed.height,
       width: computed.width
     };
   });
   expect(style.clipPath).toBe("none");
   expect(style.objectFit).toBe("contain");
   expect(style.maxHeight).toBe("none");
+  expect(style.height).not.toBe(style.width);
   expect(style.width).toBe("96px");
 });
