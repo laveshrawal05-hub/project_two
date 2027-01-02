@@ -2092,6 +2092,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
     const wasPrivacyLocked = privacyLocked;
+    const recoveryPairId = activePair.pair_id;
+    const recoveryUserId = currentUser.uid;
+    const recoveryEpoch = activeSpaceEpoch;
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
     if (!file || !passphrase) {
@@ -2102,7 +2105,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setText("recoveryStatus", "Checking and restoring your encrypted key…");
     try {
       const backupText = await file.text();
-      await restorePrivateSpaceKey(backupText, passphrase, activePair.pair_id);
+      await restorePrivateSpaceKey(backupText, passphrase, recoveryPairId);
+      if (activeSpaceEpoch !== recoveryEpoch || currentUser?.uid !== recoveryUserId ||
+          activePair?.pair_id !== recoveryPairId) return;
       $("recoveryPassphrase").value = "";
       $("recoveryFile").value = "";
       privacyPinConfigured = false;
@@ -2113,7 +2118,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setText("recoveryStatus", "Private key restored. Set a new device PIN below to open your diary.");
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
     } catch (error) {
-      setText("recoveryStatus", error.message || "Could not restore this private key.");
+      if (activeSpaceEpoch === recoveryEpoch && currentUser?.uid === recoveryUserId &&
+          activePair?.pair_id === recoveryPairId) {
+        setText("recoveryStatus", error.message || "Could not restore this private key.");
+      }
     } finally {
       $("restoreKey").disabled = false;
     }
@@ -2167,16 +2175,22 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   $("exportSpace").addEventListener("click", async () => {
     if (!currentUser || !activePair) return;
+    const exportUser = currentUser;
+    const exportUserId = currentUser.uid;
+    const exportPairId = activePair.pair_id;
+    const exportEpoch = activeSpaceEpoch;
     $("exportSpace").disabled = true;
     setStatus("Preparing encrypted data export…");
     try {
-      const archive = await exportPrivateSpaceArchive(currentUser, activePair.pair_id);
+      const archive = await exportPrivateSpaceArchive(exportUser, exportPairId);
+      if (activeSpaceEpoch !== exportEpoch || currentUser?.uid !== exportUserId ||
+          activePair?.pair_id !== exportPairId) return;
       const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       $("exportNotice").replaceChildren();
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = "project-two-" + activePair.pair_id + "-encrypted-export.json";
+      anchor.download = "project-two-" + exportPairId + "-encrypted-export.json";
       anchor.textContent = "Download encrypted data export";
       anchor.className = "secondary";
       anchor.style.display = "inline-block";
@@ -2196,7 +2210,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       $("exportNotice").append(note);
       setStatus("Encrypted export is ready. Use the download link above.");
     } catch (error) {
-      setStatus(error.message || "Could not create the encrypted export.");
+      if (activeSpaceEpoch === exportEpoch && currentUser?.uid === exportUserId &&
+          activePair?.pair_id === exportPairId) {
+        setStatus(error.message || "Could not create the encrypted export.");
+      }
     } finally {
       $("exportSpace").disabled = false;
     }
