@@ -442,7 +442,7 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
-  assert.match(book, /function createEditablePhoto\(mediaId, width, stickerStyle\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId, width, stickerStyle, stickerCaption = ""\)/);
   assert.match(book, /node\.classList\?\.toggle\("is-photo-sticker", Boolean\(style\)\)/);
   assert.match(book, /image\.classList\?\.toggle\("photo-sticker", Boolean\(style\)\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
@@ -833,7 +833,7 @@ test("inline emoji, GIF uploads, and photo sticker styling keep their encrypted 
   assert.ok(book.includes("const allowedWidths = [96, 150, 220, 300]"));
   assert.ok(book.includes("sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle)"));
   assert.ok(book.includes("photoMarker(mediaId, node)"));
-  assert.ok(book.includes("createEditablePhoto(match[3], match[6], match[7])"));
+  assert.ok(book.includes("createEditablePhoto(match[3], match[6], match[7], caption)"));
   assert.ok(book.includes("sizePhoto(image, image, match[6], match[7])"));
 
   assert.match(media, /GIFs are not supported/);
@@ -976,6 +976,7 @@ test("photo shape picker changes the selected sticker, never the action buttons"
   assert.match(book, /document\.addEventListener\("tw:photo-sticker-style-change"/);
   assert.match(book, /sizePhoto\(selectedPhotoSticker, image/);
   assert.match(book, /encodeURIComponent\(node\.dataset\.stickerCaption/);
+  assert.match(book, /document\.addEventListener\("tw:photo-sticker-caption-change"/);
   assert.match(book, /match\[8\] \? decodeURIComponent/);
   assert.match(css, /#activePair \.tw-make>button[\s\S]*?border-radius:99px/);
   assert.match(css, /#activePair \.tw-make>button span[\s\S]*?-webkit-text-fill-color:#fff!important/);
