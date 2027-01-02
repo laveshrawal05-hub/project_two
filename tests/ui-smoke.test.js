@@ -631,8 +631,8 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=14/);
-  assert.match(html, /src\/social-ui\.js\?v=9/);
+  assert.match(html, /src\/social-ui\.css\?v=15/);
+  assert.match(html, /src\/social-ui\.js\?v=10/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -882,7 +882,7 @@ test("button labels stay readable in interactive states and in-form actions are 
   assert.ok(tags.every(tag => /\btype\s*=/.test(tag)), "static buttons should declare button or submit explicitly");
   assert.match(ui, /b\.type = "button"/);
   assert.match(css, /button:is\(:hover,:focus,:active\).*?-webkit-text-fill-color:currentColor/s);
-  assert.match(css, /\.tw-make button:is\(:hover,:focus,:active\).*?color:#fff!important/s);
+  assert.match(css, /\.tw-make>\.tw-photo-action:is\(:hover,:focus,:active\).*?color:#fff!important/s);
   assert.match(css, /sticker-picker>summary:is\(:hover,:focus,:active\).*?color:#fff!important/s);
   assert.match(css, /button:focus-visible.*?outline:3px solid/s);
 });
@@ -978,8 +978,14 @@ test("photo shape picker changes the selected sticker, never the action buttons"
   assert.match(book, /encodeURIComponent\(node\.dataset\.stickerCaption/);
   assert.match(book, /document\.addEventListener\("tw:photo-sticker-caption-change"/);
   assert.match(book, /match\[8\] \? decodeURIComponent/);
-  assert.match(css, /#activePair \.tw-make>button[\s\S]*?border-radius:99px/);
-  assert.match(css, /#activePair \.tw-make>button span[\s\S]*?-webkit-text-fill-color:#fff!important/);
+  assert.match(ui, /styleControls\.className = "tw-sticker-controls"/);
+  assert.match(ui, /tray\.prepend\(row, styleControls, mine\)/);
+  assert.match(ui, /button\("selfie",[\s\S]*?"tw-photo-action"/);
+  assert.match(ui, /button\("gallery",[\s\S]*?"tw-photo-action"/);
+  assert.match(ui, /button\("imageUrl",[\s\S]*?"tw-photo-action"/);
+  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?border-radius:99px/);
+  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?font:700 16px/);
+  assert.match(css, /#activePair \.tw-sticker-controls>\.tw-sticker-style/);
   assert.match(css, /data-sticker-style="heart"/);
   assert.match(css, /data-sticker-style="star"/);
 });
@@ -987,8 +993,8 @@ test("photo shape picker changes the selected sticker, never the action buttons"
 test("photo action buttons keep separate handlers and pair-scoped sticker shelves", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(ui, /button\("selfie", "📸", openCamera\)/);
-  assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\)\)/);
+  assert.match(ui, /button\("selfie", "📸", openCamera, "tw-photo-action"\)/);
+  assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\), "tw-photo-action"\)/);
   assert.match(ui, /button\("imageUrl", "🔗", \(\) =>/);
   assert.match(ui, /activePairId = typeof event\.detail\?\.pairId === "string"/);
   assert.match(ui, /entry\.pairId !== activePairId/);
