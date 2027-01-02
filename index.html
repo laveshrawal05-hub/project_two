@@ -333,6 +333,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 <script src="src/i18n.js?v=writing-first-simple-form-1" defer></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { entryBodyPlainText, groupEntriesByLocalDate } from "./src/diary-entry.js";
   import {
     getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
     onAuthStateChanged, signOut
@@ -1105,41 +1106,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
-  function paginateRecordBody(value, maxLines = 11) {
-    // Keep the reading page visually predictable across phones and desktops.
-    // The stored, encrypted body remains untouched; this only divides its
-    // locally decrypted display into fixed-line pages.
-    const maxChars = globalThis.matchMedia?.("(max-width:760px)").matches ? 32 : 44;
-    const lines = [];
-    for (const paragraph of String(value || "").replace(/\r\n?/g, "\n").split("\n")) {
-      if (!paragraph) {
-        lines.push("");
-        continue;
-      }
-      let line = "";
-      for (const word of (paragraph.trim().match(/\[\[[^\]]+\]\]|\S+/g) || [])) {
-        const parts = /^\[\[[^\]]+\]\]$/.test(word)
-          ? [word]
-          : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
-        for (const part of parts) {
-          if (!line) line = part;
-          else if (line.length + 1 + part.length <= maxChars) line += " " + part;
-          else {
-            lines.push(line);
-            line = part;
-          }
-        }
-      }
-      lines.push(line);
-    }
-    const pages = [];
-    for (let index = 0; index < lines.length; index += maxLines) {
-      pages.push(lines.slice(index, index + maxLines).join("\n"));
-    }
-    return pages.length ? pages : [""];
-  }
-
-  async function renderRecords(useCache = false) {
+    async function renderRecords(useCache = false) {
     if (!currentUser || !activePair || activeTab === "photos" || privacyLocked) return;
     if (recordsLoading) {
       pendingRecordsRender = true;
@@ -1148,7 +1115,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     recordsLoading = true;
     if (!$("records").children.length) {
-      $("records").innerHTML = '<article class="record-card empty-record">Loading encrypted memories…</article>';
+      const loading = document.createElement("article");
+      loading.className = "record-card empty-record";
+      loading.textContent = "Loading encrypted memories…";
+      $("records").replaceChildren(loading);
     }
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
@@ -1160,8 +1130,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         // Older Worker versions remain usable: fall back to the full encrypted list.
       }
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
-      // The small server revision lets a post-save render reuse its local decrypted
-      // list, but only when no partner write happened alongside our own action.
       const canUseCache = useCache && serverRevision !== null &&
         cachedRecordsPairId === pairId && Array.isArray(cachedRecords) &&
         cachedRecordsRevisionPairId === pairId && cachedRecordsRevision === serverRevision;
@@ -1185,40 +1153,98 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         if (item.type !== activeTab) return false;
         if (!query) return true;
         const title = activeTab === "diary" ? item.title || "" : "";
-        return (title + "\n" + (item.body || "")).toLocaleLowerCase().includes(query);
+        return (title + "\n" + entryBodyPlainText(item.body || "")).toLocaleLowerCase().includes(query);
       });
-      const cards = filtered.flatMap(item => {
-        const title = activeTab === "diary" ? item.title : "A private message";
-        const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
-        const authorName = displayNamesByUid.get(item.authorUid) ||
-          (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
-        const authorInitials = authorName.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-          .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase() || "♡";
-        const pages = paginateRecordBody(item.body || "");
-        return pages.map((pageBody, pageIndex) => {
-          const actions = pageIndex === 0 && item.authorUid === currentUser.uid
-            ? '<div class="record-card-actions">' +
-              '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
-              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete your note" aria-label="Delete your note">🗑</button>' +
-              '</div>'
-            : "";
-          const pageTitle = pageIndex === 0 ? title : title + " · continued";
-          const pageDate = pageIndex === 0 ? date : "Continued on the next page";
-          return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
-            '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
-            '</strong><div class="record-author-line"><span class="record-author-avatar" aria-hidden="true">' + escapeHtml(authorInitials) +
-            '</span><span class="record-author-meta"><span class="record-author-prefix">By</span><span class="record-author-name">' + escapeHtml(authorName) +
-            '</span></span><time class="record-date">' + escapeHtml(pageDate) + '</time></div></div>' + actions + '</div>' +
-            '<p>' + escapeHtml(pageBody) + '</p></article>';
-        });
-      });
-      if (!cards.length) {
-        const emptyText = query
+      const dayGroups = groupEntriesByLocalDate(filtered);
+      const dayCards = [];
+      for (const group of dayGroups) {
+        const day = document.createElement("article");
+        day.className = "record-card record-day";
+        day.dataset.dayKey = group.key;
+        const heading = document.createElement("h4");
+        heading.className = "record-day-heading";
+        heading.textContent = group.label;
+        const messages = document.createElement("div");
+        messages.className = "record-day-messages";
+        for (const item of group.entries) {
+          const message = document.createElement("article");
+          message.className = "record-message";
+          message.dataset.recordId = String(item.id);
+          const title = activeTab === "diary" ? String(item.title || "").trim() : "";
+          if (title) {
+            const titleNode = document.createElement("strong");
+            titleNode.className = "record-message-title";
+            titleNode.textContent = title;
+            message.append(titleNode);
+          }
+          const authorName = displayNamesByUid.get(item.authorUid) ||
+            (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
+          const metadata = document.createElement("div");
+          metadata.className = "record-message-meta";
+          const author = document.createElement("span");
+          author.className = "record-message-author";
+          author.textContent = authorName;
+          metadata.append(author);
+          const separator = document.createElement("span");
+          separator.setAttribute("aria-hidden", "true");
+          separator.textContent = "·";
+          metadata.append(separator);
+          const time = document.createElement("time");
+          time.className = "record-message-time";
+          let createdDate = null;
+          try {
+            if (item.createdAt && typeof item.createdAt.toDate === "function") createdDate = item.createdAt.toDate();
+            else if (item.createdAt instanceof Date) createdDate = item.createdAt;
+            else if (typeof item.createdAt === "number" || /^\d{10,13}$/.test(String(item.createdAt || ""))) {
+              const numeric = Number(item.createdAt);
+              createdDate = new Date(numeric < 1e12 ? numeric * 1000 : numeric);
+            } else if (item.createdAt) createdDate = new Date(item.createdAt);
+          } catch {}
+          time.dateTime = createdDate && Number.isFinite(createdDate.getTime()) ? createdDate.toISOString() : "";
+          time.textContent = createdDate && Number.isFinite(createdDate.getTime())
+            ? createdDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+            : "Time unavailable";
+          metadata.append(time);
+          message.append(metadata);
+          const body = document.createElement("div");
+          body.className = "record-entry-body";
+          body.dataset.entryContent = String(item.id);
+          message.append(body);
+          if (item.authorUid === currentUser.uid) {
+            const actions = document.createElement("div");
+            actions.className = "record-card-actions";
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.dataset.editRecord = String(item.id);
+            edit.title = "Edit";
+            edit.setAttribute("aria-label", "Edit this record");
+            edit.textContent = "✎";
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.dataset.deleteRecord = String(item.id);
+            remove.title = "Delete your note";
+            remove.setAttribute("aria-label", "Delete your note");
+            remove.textContent = "🗑";
+            actions.append(edit, remove);
+            message.append(actions);
+          }
+          messages.append(message);
+        }
+        day.append(heading, messages);
+        dayCards.push(day);
+      }
+      if (!dayCards.length) {
+        const empty = document.createElement("article");
+        empty.className = "record-card empty-record current-page";
+        empty.textContent = query
           ? "No matching memories or messages."
           : (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡");
-        cards.push('<article class="record-card empty-record">' + escapeHtml(emptyText) + '</article>');
+        dayCards.push(empty);
       }
-      $("records").innerHTML = cards.join("");
+      $("records").replaceChildren(...dayCards);
+      document.dispatchEvent(new CustomEvent("tw:records-rendered", {
+        detail: { entries: filtered }
+      }));
       if (serverRevision !== null) {
         cachedRecordsRevision = serverRevision;
         cachedRecordsRevisionPairId = pairId;
@@ -1307,7 +1333,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("records").replaceChildren(notice);
         setStatus("This device does not have the private key for this diary. Restore it from your encrypted backup in Settings.");
       } else {
-        $("records").innerHTML = '<article class="record-card empty-record">' + escapeHtml(error.message || "Could not decrypt these records.") + '</article>';
+        const notice = document.createElement("article");
+        notice.className = "record-card empty-record";
+        notice.textContent = error.message || "Could not decrypt these records.";
+        $("records").replaceChildren(notice);
         setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
       }
     } finally {
@@ -2473,7 +2502,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 4_000);
 </script>
-<script src="src/diary-book.js?v=pic-5" defer></script>
+<script type="module" src="src/diary-book.js?v=pic-6"></script>
 <script src="src/social-ui.js?v=12" defer></script>
 <script src="src/diary-cover.js?v=1" defer></script>
 </body>

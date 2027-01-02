@@ -252,8 +252,9 @@ test("the signed-in space is a two-page diary with fixed-line memory pagination 
   assert.match(book, /record-pager/);
   assert.match(book, /function updateRecordPages\(reset = false\)/);
   assert.match(book, /recordPageLabel\.textContent/);
-  assert.match(html, /function paginateRecordBody\(value, maxLines = 11\)/);
-  assert.match(html, /const maxChars = globalThis\.matchMedia/);
+  assert.doesNotMatch(html, /function paginateRecordBody/);
+  assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
+  assert.match(book, /recordPageGroups = days\.map/);
   assert.match(book, /recordPageHead\.append\(recordPageHeadCopy, refreshButton\)/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
   assert.match(book, /function syncHideButtonPlacement\(\)/);
@@ -264,7 +265,8 @@ test("the signed-in space is a two-page diary with fixed-line memory pagination 
   assert.match(book, /\[\[sticker:/);
   assert.match(book, /\[\[photo:/);
   assert.match(book, /insertPhoto/);
-  assert.match(book, /EMOJI\.includes\(legacy\[1\]\)/);
+  assert.match(book, /function parseLegacyEntry\(rawValue\)/);
+  assert.match(book, /function renderEntry\(container, body, options = \{\}\)/);
   assert.match(book, /tw:upload-inline-photo/);
   assert.match(book, /tw:load-inline-photo/);
   assert.match(book, /form\.addEventListener\("submit", syncEditor, true\)/);
@@ -627,7 +629,7 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-5'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-6'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
@@ -720,18 +722,38 @@ test("diary writing inspirations include all six categories and 36 tappable prom
 });
 
 
-test("diary reading cards use a compact vertical rhythm without shrinking message text", async () => {
+test("daily story pages stack message blocks and size positioned decorations inside each message", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  assert.match(book, /\.book-page \.record-list\{gap:2px;margin-top:6px\}/);
-  assert.match(book, /\.book-page \.record-card\{padding:3px 3px 4px\}/);
-  assert.match(book, /\.book-page \.record-card-top\{padding-bottom:4px\}/);
-  assert.match(book, /\.book-page \.record-author-avatar\{flex-basis:19px;width:19px;height:19px/);
-  assert.match(book, /\.book-page \.record-date\{padding:2px 6px;font-size:8px\}/);
-  assert.match(book, /\.book-page \.record-card p\{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1\.38\}/);
-  assert.match(book, /const availableHeight = records\.clientHeight/);
-  assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(book, /\.record-day-messages\{display:flex;flex-direction:column;gap:12px\}/);
+  assert.match(book, /\.record-message\{position:relative/);
+  assert.match(book, /\.record-entry-body\{position:relative/);
+  assert.match(book, /const placementRoot = object\.closest\("\.letter-canvas,\.record-entry-body"\)/);
+  assert.match(book, /container\.style\.minHeight = maxPlacementBottom/);
+  assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
+  assert.match(html, /className = "record-card record-day"/);
+  assert.match(html, /body\.dataset\.entryContent = String\(item\.id\)/);
+  assert.doesNotMatch(html, /paginateRecordBody/);
 });
 
+
+
+test("rich diary entry styles are versioned, allowlisted and shared by editor and story renderer", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const helper = await readFile(new URL("../src/diary-entry.js", import.meta.url), "utf8");
+  assert.match(book, /entry-format-toolbar/);
+  assert.match(book, /function applyTextStyleToSpan/);
+  assert.match(book, /function applyBlockAlignment/);
+  assert.match(book, /function renderEntry\(container, body, options = \{\}\)/);
+  assert.match(book, /document\.addEventListener\("tw:records-rendered"/);
+  const renderer = book.slice(book.indexOf("function renderEntry("), book.indexOf("function loadEditorContent("));
+  assert.match(renderer, /span\.textContent = run\.v/);
+  assert.doesNotMatch(renderer, /innerHTML/);
+  assert.match(helper, /ENTRY_DOCUMENT_PREFIX/);
+  assert.match(helper, /normalizeEntryDocument/);
+  assert.match(html, /import \{ entryBodyPlainText, groupEntriesByLocalDate \}/);
+});
 
 test("shared diary saves optimistically and syncs using compact server revisions", async () => {
   const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
@@ -832,8 +854,8 @@ test("inline emoji decorations and natural-ratio photos retain their encrypted s
   assert.ok(book.includes("function sizePhoto(node, image, width)"));
   assert.ok(book.includes("const allowedPhotoWidths = new Set([96, 150, 220, 300])"));
   assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
-  assert.ok(book.includes("photoMarker(mediaId, node)"));
-  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
+  assert.ok(book.includes("{ t: \"photo\", id, w: width }"));
+  assert.ok(book.includes("createEditablePhoto(run.id, run.w)"));
   assert.match(book, /objectFit: "contain"/);
   assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
   assert.doesNotMatch(ui, /drawCover\(|ctx\.filter = "blur/);
