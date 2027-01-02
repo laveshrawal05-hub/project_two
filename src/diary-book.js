@@ -962,6 +962,9 @@
     const selectedWidth = Number(width);
     if (!allowedWidths.includes(selectedWidth)) return;
     node.dataset.width = String(selectedWidth);
+    const isPhotoSticker = selectedWidth === 96;
+    node.classList?.toggle("is-photo-sticker", isPhotoSticker);
+    image.classList?.toggle("photo-sticker", isPhotoSticker);
     Object.assign(image.style, { width: selectedWidth + "px", maxWidth: "100%", maxHeight: "none", height: "auto" });
   }
 
@@ -1260,8 +1263,6 @@
     event.preventDefault();
     const pin = setupPin.value;
     const confirmation = confirmPin.value;
-    setupPin.value = "";
-    confirmPin.value = "";
     document.dispatchEvent(new CustomEvent("tw:privacy-pin-set", { detail: { pin, confirmation } }));
   });
   removePinForm.addEventListener("submit", event => {

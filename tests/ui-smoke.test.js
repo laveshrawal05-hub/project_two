@@ -443,6 +443,8 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
   assert.match(book, /function createEditablePhoto\(mediaId, width\)/);
+  assert.match(book, /node\.classList\?\.toggle\("is-photo-sticker", isPhotoSticker\)/);
+  assert.match(book, /image\.classList\?\.toggle\("photo-sticker", isPhotoSticker\)/);
   assert.match(book, /className: "deletable-inline-photo"/);
   assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
   assert.match(book, /aria-label", "Inserted private photo"/);
@@ -603,8 +605,11 @@ test("first use requires a local privacy PIN before diary records can open", asy
   const flow = html.slice(start, end);
   assert.match(flow, /privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(flow, /if \(!privacyPinConfigured\)[\s\S]*?tw:privacy-pin-required[\s\S]*?return;/);
-  assert.match(html, /detail: \{ action: "set", ok: true, message: "Your device PIN is ready/);
+  assert.match(html, /detail: \{ action: "set", ok: true, message: "Your device PIN was created successfully/);
   assert.match(html, /tw:privacy-lock-state", \{ detail: \{ locked: false \} \}\)/);
+  assert.match(html, /new Event\("tw:open-diary-book"\)/);
+  assert.match(html, /Open or join a private space before setting its device PIN/);
+  assert.match(html, /Saving your device PIN securely on this browser/);
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /Before we open your memories/);
   assert.match(book, /Set PIN & open diary/);
@@ -626,7 +631,7 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=8/);
+  assert.match(html, /src\/social-ui\.css\?v=9/);
   assert.match(html, /src\/social-ui\.js\?v=5/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
@@ -648,6 +653,8 @@ test("social mobile UI loads after the diary book and preserves existing navigat
 test("social mobile styles provide a safe-area bottom bar and keep diary writing lines in the editor", async () => {
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
   assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /sticker-picker>summary[^}]*color:#fff!important/);
+  assert.match(css, /inline-photo\.photo-sticker[^}]*border-radius:50%!important/);
   assert.match(css, /\.tw-nav\{transition:visibility 0s \.4s\}/);
   assert.doesNotMatch(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{display:none!important\}/);
   assert.match(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{visibility:hidden;transition-delay:0s\}/);

@@ -113,7 +113,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 #activePair li:nth-child(1){--s:url(assets/stickers/duo.svg)} #activePair li:nth-child(2){--s:url(assets/stickers/inbox.svg)} #activePair li:nth-child(3){--s:url(assets/stickers/phone.svg)} #activePair li:nth-child(4){--s:url(assets/stickers/backup.svg)}
   </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Mukta:wght@400;700&display=swap">
-  <link rel="stylesheet" href="src/social-ui.css?v=8">
+  <link rel="stylesheet" href="src/social-ui.css?v=9">
 </head>
 <body>
 <div class="shell">
@@ -1430,41 +1430,62 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   document.addEventListener("tw:privacy-pin-set", async event => {
-    if (!currentUser || !activePair || privacyLocked) return;
+    const showPinResult = (ok, message) => {
+      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+        detail: { action: "set", ok, message }
+      }));
+      setStatus(message);
+    };
+    if (!currentUser) {
+      showPinResult(false, "Sign in again before setting your device PIN.");
+      return;
+    }
+    if (!activePair) {
+      showPinResult(false, "Open or join a private space before setting its device PIN.");
+      return;
+    }
+    if (privacyLocked) {
+      showPinResult(false, "Unlock your diary before changing its device PIN.");
+      return;
+    }
     const pin = event.detail?.pin;
     const confirmation = event.detail?.confirmation;
     if (typeof pin !== "string" || !/^\d{4,6}$/.test(pin)) {
-      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "set", ok: false, message: "Choose 4–6 numbers. A 6-digit PIN is recommended." }
-      }));
+      showPinResult(false, "Choose 4–6 numbers. A 6-digit PIN is recommended.");
       return;
     }
     if (pin !== confirmation) {
-      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "set", ok: false, message: "The two PIN entries do not match." }
-      }));
+      showPinResult(false, "The two PIN entries do not match.");
       return;
     }
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    setStatus("Saving your device PIN securely on this browser…");
     try {
-      await setPrivacyPin(activePair.pair_id, pin);
-      privacyPinConfigured = true;
-      privacyLocked = false;
-      $("activePair").dataset.privacyLocked = "false";
-      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "set", ok: true, message: "Your device PIN is ready. Your diary is opening now." }
-      }));
-      document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
-      setStatus("Your privacy PIN is ready. Tap Hide diary 🔒 whenever you want to tuck your memories away.");
-      resetPrivacyIdleLock();
+      await setPrivacyPin(pairId, pin);
+    } catch (error) {
+      showPinResult(false, error.message || "Could not save the local privacy PIN.");
+      return;
+    }
+    if (currentUser?.uid !== userId || activePair?.pair_id !== pairId) {
+      showPinResult(false, "Your private space changed. Open it again before setting its PIN.");
+      return;
+    }
+    privacyPinConfigured = true;
+    privacyLocked = false;
+    $("activePair").dataset.privacyLocked = "false";
+    showPinResult(true, "Your device PIN was created successfully. Your diary is opening now.");
+    document.dispatchEvent(new CustomEvent("tw:privacy-lock-state", { detail: { locked: false } }));
+    document.dispatchEvent(new Event("tw:open-diary-book"));
+    resetPrivacyIdleLock();
+    try {
       if (activeTab === "photos") await renderPhotos();
       else await renderRecords();
     } catch (error) {
-      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "set", ok: false, message: error.message || "Could not save the local privacy PIN." }
-      }));
+      setStatus("Your device PIN was created successfully, but diary content could not load: " +
+        (error.message || "Please refresh and try again."));
     }
   });
-
   document.addEventListener("tw:privacy-unlock-request", async event => {
     if (!currentUser || !activePair || !privacyPinConfigured) return;
     try {
