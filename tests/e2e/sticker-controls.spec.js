@@ -22,9 +22,9 @@ export function signOut(instance) {
 
 async function openApp(page) {
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js", route =>
-    route.fulfill({ status: 200, contentType: "text/javascript", body: firebaseAppStub }));
+    route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAppStub }));
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js", route =>
-    route.fulfill({ status: 200, contentType: "text/javascript", body: firebaseAuthStub }));
+    route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAuthStub }));
   await page.goto("/");
   await page.waitForFunction(() => Boolean(document.querySelector(".tw-make .tw-sticker-style")));
   await page.locator("#diary").evaluate(node => {
@@ -35,7 +35,6 @@ async function openApp(page) {
   await page.locator("#activePair .book-screen").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .book-page-right").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .letter-canvas").evaluate(node => node.classList.remove("hidden"));
-  await page.locator("#activePair .sticker-picker").evaluate(node => { node.open = true; });
   await page.locator("#activePair .sticker-picker").evaluate(node => { node.open = true; });
 }
 
