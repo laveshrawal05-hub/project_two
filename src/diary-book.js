@@ -1117,7 +1117,7 @@
   editor.addEventListener("paste", event => {
     const plain = event.clipboardData?.getData("text/plain") || "";
     const pastedUrl = plain.trim();
-    if (/^https?:\\/\\/[^\\s]+$/i.test(pastedUrl)) {
+    if (/^https?:\/\/[^\s]+\.(?:jpe?g|png|webp|avif)(?:[?#][^\s]*)?$/i.test(pastedUrl)) {
       event.preventDefault();
       rememberCaret();
       document.dispatchEvent(new CustomEvent("tw:upload-inline-photo-url", { detail: { url: pastedUrl } }));
