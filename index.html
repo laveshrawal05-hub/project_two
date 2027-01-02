@@ -484,7 +484,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (syncedToAccount && syncMarker) {
       try { sessionStorage.setItem(syncMarker, "yes"); } catch {}
     }
-    try { sessionStorage.setItem("tw_key_backup_" + pairId, backupText); } catch {
+    const backupStorageKey = currentUser ? "tw_key_backup_" + currentUser.uid + "_" + pairId : null;
+    try { if (backupStorageKey) sessionStorage.setItem(backupStorageKey, backupText); } catch {
       // The download link below still works when session storage is unavailable.
     }
     const blob = new Blob([backupText], { type: "application/json" });
@@ -520,8 +521,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function restoreKeyBackupLink(pairId) {
     const existing = $("backupNotice").querySelector("a[data-pair-id]");
     if (existing?.dataset.pairId === pairId) return;
+    if (!currentUser) return;
     let saved = null;
-    try { saved = sessionStorage.getItem("tw_key_backup_" + pairId); } catch {
+    const backupStorageKey = "tw_key_backup_" + currentUser.uid + "_" + pairId;
+    try { saved = sessionStorage.getItem(backupStorageKey); } catch {
       // The backup can be downloaded when first created even if session storage is blocked.
     }
     if (!saved) return;
@@ -843,7 +846,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       try {
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
         sessionStorage.removeItem("tw_invite_" + pairId);
       } catch {
         // Cloud deletion is complete; local cleanup is best-effort.
@@ -904,7 +908,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       try {
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
         sessionStorage.removeItem("tw_invite_" + pairId);
       } catch {
         // Local storage is optional.
@@ -2145,7 +2150,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await revokePrivateSpaceInvite(currentUser, pairId);
       try {
         sessionStorage.removeItem("tw_invite_" + pairId);
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
       } catch {
         // Revocation must not depend on browser session storage being available.
       }
