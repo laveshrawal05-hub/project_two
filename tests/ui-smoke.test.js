@@ -941,3 +941,23 @@ test("transparent sticker bytes retain their image format in encrypted media dow
   assert.match(media, /canvasBlob\(canvas, quality, "image\/png"\)/);
 });
 
+
+
+test("explicit sign-out clears the opened-cover flag and rebuilds the closed diary cover", () => {
+  const helperStart = html.indexOf("function reopenDiaryCoverAfterSignOut()");
+  assert.notEqual(helperStart, -1);
+  const helperEnd = html.indexOf("\n  function updateProfile", helperStart);
+  const helper = html.slice(helperStart, helperEnd);
+  assert.match(helper, /sessionStorage\.removeItem\(["']tw-opened["']\)/);
+  assert.match(helper, /window\.location\.reload\(\)/);
+
+  for (const id of ["logout", "switchInviteAccount"]) {
+    const start = html.indexOf('$("' + id + '").addEventListener("click"');
+    assert.notEqual(start, -1, id + " sign-out handler must exist");
+    const end = html.indexOf("\n  });", start);
+    const handler = html.slice(start, end);
+    assert.match(handler, /await signOut\(auth\)/);
+    assert.match(handler, /showSignedOut\(\)/);
+    assert.match(handler, /reopenDiaryCoverAfterSignOut\(\)/);
+  }
+});

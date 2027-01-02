@@ -548,6 +548,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       setText("authInviteMessage", "Sign in with Google to continue.");
     }
   }
+  function reopenDiaryCoverAfterSignOut() {
+    // The cover script runs once per page load. Clear its per-tab flag, then
+    // reload so the closed diary cover is rebuilt after an explicit sign-out.
+    try { sessionStorage.removeItem("tw-opened"); } catch {}
+    window.location.reload();
+  }
+
   function updateProfile(user) {
     $("auth").classList.add("hidden");
     $("diary").classList.add("show");
@@ -2196,8 +2203,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
 
   $("switchInviteAccount").addEventListener("click", async () => {
-    try { await signOut(auth); }
-    catch (error) { setStatus(error.message || "Could not switch Google accounts."); }
+    try {
+      await signOut(auth);
+      showSignedOut();
+      reopenDiaryCoverAfterSignOut();
+    } catch (error) {
+      setStatus(error.message || "Could not switch Google accounts.");
+    }
   });
 
   $("retryInviteCheck").addEventListener("click", async () => {
@@ -2209,6 +2221,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     try {
       await signOut(auth);
       showSignedOut();
+      reopenDiaryCoverAfterSignOut();
     } catch (error) {
       setStatus(error.message || "Could not sign out.");
     }
