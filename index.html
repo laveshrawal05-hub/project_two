@@ -196,7 +196,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="toast" id="signedInInviteEntryStatus" role="status" aria-live="polite"></div>
           </details>
           <div id="backupNotice" class="space-state" role="status"></div>
-          <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
             <h3 class="guide-heading">You've been invited ♡</h3>
             <p class="guide-note">This invitation is for <strong id="inviteSignedInEmail"></strong>. Check that this is the Google account the sender selected, then join.</p>
@@ -309,8 +308,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
                 <button class="secondary" id="restoreKey" type="button">Restore encrypted backup</button>
                 <div class="space-state" id="recoveryStatus" role="status"></div>
                 <div class="action-row">
-                  <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
+                  <button class="secondary" id="exportSpace" type="button">Prepare encrypted export</button>
                 </div>
+                <div id="exportNotice" class="space-state" role="status" aria-live="polite"></div>
               </details>
             </section>
             <section class="space-panel" aria-labelledby="deleteSpaceTitle">
