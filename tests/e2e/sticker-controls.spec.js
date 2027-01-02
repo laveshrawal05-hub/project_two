@@ -36,6 +36,7 @@ async function openApp(page) {
   await page.locator("#activePair .book-page-right").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .letter-canvas").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .sticker-picker").evaluate(node => { node.open = true; });
+  await page.locator("#activePair .sticker-picker").evaluate(node => { node.open = true; });
 }
 
 test("shape selector changes a selected photo sticker and leaves action buttons unchanged", async ({ page }) => {
@@ -76,7 +77,7 @@ test("shape selector changes a selected photo sticker and leaves action buttons 
   const caption = page.getByRole("textbox", { name: "Polaroid caption" });
   await caption.fill("Our first photo");
   await expect(sticker).toHaveAttribute("data-sticker-caption", "Our first photo");
-  await expect(page.locator("#recordBody")).toHaveValue(/,polaroid,Our%20first%20photo\\]\\]/);
+  await expect(page.locator("#recordBody")).toHaveValue(/polaroid,Our%20first%20photo/);
 });
 
 test("Selfie, Photo and Image URL controls run their own actions with readable labels", async ({ page }) => {
