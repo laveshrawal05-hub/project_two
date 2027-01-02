@@ -300,8 +300,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="key-note">Your diary and photos are encrypted on this device before upload. The optional PIN only hides the screen on this device.</div>
             <section class="space-panel" aria-labelledby="spaceToolsTitle">
               <div class="space-topline"><strong id="spaceToolsTitle">More options</strong><span>⌁</span></div>
-              <details class="fold">
-                <details class="fold" id="recoveryDetails">
+              <details class="fold" id="recoveryDetails">
                   <summary>Restore this diary on a new device</summary>
                   <p>After signing in, enter your recovery passphrase and tap “Restore from my account”. No JSON file is needed. Your account stores only an encrypted key backup; only your passphrase can unlock it.</p>
                   <div class="field"><label for="recoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
@@ -313,7 +312,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
                     <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
                     <button class="secondary" id="restoreKey" type="button">Restore from file</button>
                   </details>
-                </details>
                 <div class="action-row">
                   <button class="secondary" id="exportSpace" type="button">Prepare encrypted export</button>
                 </div>
