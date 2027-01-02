@@ -7,6 +7,12 @@ import { validatePrivatePayload } from "./record-validation.js";
 
 export const API_BASE_URL = "https://project-two-api.twoworlds.workers.dev";
 
+function requireRecoveryPassphrase(passphrase) {
+  if (typeof passphrase !== "string" || passphrase.length < 12 || passphrase.length > 256) {
+    throw new Error("Set a recovery phrase between 12 and 256 characters.");
+  }
+}
+
 async function apiRequest(user, path, options = {}) {
   if (!user || typeof user.getIdToken !== "function") throw new Error("Sign in is required.");
   const idToken = await user.getIdToken();
@@ -29,11 +35,12 @@ async function apiRequest(user, path, options = {}) {
 }
 
 export async function createPrivateSpaceInvite(user, pageUrl = globalThis.location?.href, backupPassphrase = null) {
+  requireRecoveryPassphrase(backupPassphrase);
   const pairId = crypto.randomUUID();
   const pairSecret = generatePairSecret();
   const inviteToken = generateInviteToken();
   const inviteId = generateInviteId();
-  const keyBackup = backupPassphrase ? await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase) : null;
+  const keyBackup = await createEncryptedKeyBackup(pairId, pairSecret, backupPassphrase);
   const keyEnvelope = await encryptPairSecretForInvite(pairSecret, inviteToken, pairId);
   const inviteProofHash = await deriveInviteProofHash(inviteToken);
   await storePairSecret(pairId, pairSecret);
@@ -73,6 +80,7 @@ export async function checkPrivateSpaceInvite(user, inviteId, inviteToken) {
 }
 
 export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, backupPassphrase = null) {
+  requireRecoveryPassphrase(backupPassphrase);
   // Finish all local cryptographic work before consuming the one-time link.
   // A bad passphrase, unsupported browser crypto, or damaged key envelope must
   // not burn an invitation that the recipient has not successfully joined with.
@@ -94,9 +102,7 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
   const pairSecret = await decryptPairSecretFromInvite(
     prepared.keyEnvelope, inviteToken, prepared.pairId
   );
-  const keyBackup = backupPassphrase
-    ? await createEncryptedKeyBackup(prepared.pairId, pairSecret, backupPassphrase)
-    : null;
+  const keyBackup = await createEncryptedKeyBackup(prepared.pairId, pairSecret, backupPassphrase);
 
   // Persist the already-prepared key before the irreversible server-side
   // redemption. If the response is lost after the server commits, the local key
