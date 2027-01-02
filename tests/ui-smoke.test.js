@@ -896,13 +896,14 @@ test("photo sticker shape metadata survives resize, save and record reload", asy
   assert.match(book, /PHOTO_STICKER_STYLES = new Set\(\["circle", "heart", "star", "polaroid", "washi"\]\)/);
   assert.match(book, /sizePhoto\(wrapper, image, next, wrapper\.dataset\.stickerStyle\)/);
   assert.ok(book.includes('const width = node.dataset.width || (style ? "96" : "")'));
-  assert.match(book, /createEditablePhoto\(match\[3\], match\[6\], match\[7\]\)/);
-  assert.match(ui, /function shapePath\(ctx, shape, c, r\)/);
+  assert.match(book, /createEditablePhoto\(match\[3\], match\[6\], match\[7\], caption\)/);
+  assert.match(ui, /stickerStyle: selectedStyle/);
+  assert.match(ui, /stickerCaption: selectedStyle === "polaroid"/);
   assert.match(ui, /"heart"/);
   assert.match(ui, /"star"/);
   assert.match(ui, /"polaroid"/);
   assert.match(ui, /"washi"/);
-  assert.match(ui, /new File\(\[blob\], "tw-sticker\\.jpg"/);
+  assert.match(ui, /new File\(\[blob\], "tw-sticker\.jpg"/);
   assert.match(ui, /sticker: true/);
   assert.doesNotMatch(ui, /preserveAlpha: true/);
   assert.match(ui, /stickerStyle: selectedStyle/);
@@ -974,6 +975,8 @@ test("photo shape picker changes the selected sticker, never the action buttons"
   assert.match(book, /function selectPhotoSticker\(wrapper\)/);
   assert.match(book, /document\.addEventListener\("tw:photo-sticker-style-change"/);
   assert.match(book, /sizePhoto\(selectedPhotoSticker, image/);
+  assert.match(book, /encodeURIComponent\(node\.dataset\.stickerCaption/);
+  assert.match(book, /match\[8\] \? decodeURIComponent/);
   assert.match(css, /#activePair \.tw-make>button[\s\S]*?border-radius:99px/);
   assert.match(css, /#activePair \.tw-make>button span[\s\S]*?-webkit-text-fill-color:#fff!important/);
   assert.match(css, /data-sticker-style="heart"/);
