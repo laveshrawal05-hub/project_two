@@ -742,6 +742,7 @@
   });
   document.addEventListener("tw:inline-photo-uploaded", event => {
     const mediaId = event.detail?.mediaId;
+    if (event.detail?.pairId && event.detail.pairId !== pair.dataset.pairId) return;
     if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) {
       insertPhoto(mediaId, event.detail.width, event.detail.stickerStyle);
     }
