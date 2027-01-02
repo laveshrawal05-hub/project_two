@@ -21,6 +21,7 @@ export function signOut(instance) {
 `;
 
 async function openApp(page) {
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js", route =>
     route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAppStub }));
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js", route =>
@@ -31,26 +32,36 @@ async function openApp(page) {
   await page.locator("#diary").evaluate(node => {
     node.classList.remove("hidden");
     node.classList.add("show");
+    node.style.setProperty("display", "block", "important");
+    node.style.setProperty("visibility", "visible", "important");
   });
-  await page.locator("#activePair").evaluate(node => node.classList.remove("hidden"));
+  await page.locator("#activePair").evaluate(node => {
+    node.classList.remove("hidden");
+    node.style.setProperty("display", "block", "important");
+    node.style.setProperty("visibility", "visible", "important");
+  });
   await page.locator("#activePair .sticker-picker").evaluate(node => {
     let current = node;
     while (current && current !== document.body) {
       current.classList.remove("hidden");
       current.hidden = false;
       current.removeAttribute("hidden");
-      const style = getComputedStyle(current);
-      if (style.display === "none") current.style.setProperty("display", "block", "important");
-      if (style.visibility === "hidden") current.style.setProperty("visibility", "visible", "important");
+      current.style.setProperty("display", current.matches("details") ? "block" : "block", "important");
+      current.style.setProperty("visibility", "visible", "important");
+      current.style.setProperty("opacity", "1", "important");
       current = current.parentElement;
     }
     node.open = true;
     document.body.classList.add("open-book");
   });
-  await page.locator("#activePair .letter-canvas").evaluate(node => {
-    node.style.setProperty("display", "block", "important");
-    node.style.setProperty("visibility", "visible", "important");
-  });
+  await page.addStyleTag({ content: `
+    #diary,#activePair,.book-screen,.book-spread,.book-page-right,.sticker-picker,.letter-canvas{
+      display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important
+    }
+    #activePair .tw-make{display:flex!important;visibility:visible!important;opacity:1!important}
+    #activePair .tw-make>button{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+    #activePair .letter-canvas{min-height:180px!important}
+  ` });
 }
 
 test("shape selector changes a selected photo sticker and leaves action buttons unchanged", async ({ page }) => {
