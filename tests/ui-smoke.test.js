@@ -631,8 +631,8 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=14/);
-  assert.match(html, /src\/social-ui\.js\?v=9/);
+  assert.match(html, /src\/social-ui\.css\?v=15/);
+  assert.match(html, /src\/social-ui\.js\?v=10/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -993,8 +993,8 @@ test("photo shape picker changes the selected sticker, never the action buttons"
 test("photo action buttons keep separate handlers and pair-scoped sticker shelves", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(ui, /button\("selfie", "📸", openCamera\)/);
-  assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\)\)/);
+  assert.match(ui, /button\("selfie", "📸", openCamera, "tw-photo-action"\)/);
+  assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\), "tw-photo-action"\)/);
   assert.match(ui, /button\("imageUrl", "🔗", \(\) =>/);
   assert.match(ui, /activePairId = typeof event\.detail\?\.pairId === "string"/);
   assert.match(ui, /entry\.pairId !== activePairId/);
