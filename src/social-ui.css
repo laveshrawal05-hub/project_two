@@ -147,3 +147,32 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 #activePair .inline-photo.photo-sticker[data-sticker-style="circle"]{border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40;object-fit:cover}
 #activePair .inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent;object-fit:contain!important}
 #activePair .letter-canvas img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]),#activePair .record-card img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){max-height:none!important}
+
+/* Sticker shelf: force readable label ink on its pink action buttons. */
+#activePair .sticker-picker .tw-make>button,
+#activePair .sticker-picker .tw-make>button span {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  opacity:1!important;
+  visibility:visible!important;
+}
+#activePair .sticker-picker .tw-make>button {
+  background:var(--grad)!important;
+  font:700 14px/1.2 Mukta,system-ui,sans-serif!important;
+  text-shadow:0 1px 2px rgba(55,22,43,.28);
+}
+#activePair .sticker-picker .tw-make>button:is(:hover,:focus,:active),
+#activePair .sticker-picker .tw-make>button:is(:hover,:focus,:active) span {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  background:var(--grad)!important;
+  opacity:1!important;
+  visibility:visible!important;
+}
+#activePair .sticker-picker>summary,
+#activePair .sticker-picker>summary:is(:hover,:focus,:active) {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  opacity:1!important;
+  visibility:visible!important;
+}
