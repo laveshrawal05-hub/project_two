@@ -87,14 +87,14 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 .tw-mine button{flex:none;width:52px;height:52px;padding:0;border:0;background:none}
 .tw-mine button:has(img:not([src])){display:none}
 .tw-mine img{width:52px;height:52px;border-radius:50%;object-fit:cover}
-#activePair .deletable-inline-photo[data-width="96"] .inline-photo,#activePair img.inline-photo[data-width="96"]{width:96px!important;height:96px!important;max-height:none;object-fit:cover;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40}
+#activePair .deletable-inline-photo[data-width="96"] .inline-photo,#activePair img.inline-photo[data-width="96"]{width:96px!important;height:96px!important;max-height:none;object-fit:cover}
 
 /* v8: visible sticker shelf label and persistent round photo stickers */
 #activePair .sticker-picker>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:9px 13px!important;border:0;border-radius:11px;background:var(--grad);color:#fff!important;font:700 13px/1.3 Mukta,system-ui,sans-serif;box-shadow:0 4px 12px #8b5cf633;list-style:none}
 #activePair .sticker-picker>summary::-webkit-details-marker{display:none}
 #activePair .sticker-picker>summary::after{content:"＋";margin-left:auto;font-size:17px;line-height:1}
 #activePair .sticker-picker[open]>summary::after{content:"−"}
-#activePair .deletable-inline-photo.is-photo-sticker .inline-photo,#activePair img.inline-photo.photo-sticker{width:96px!important;height:96px!important;max-width:96px!important;max-height:96px!important;object-fit:cover;border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40}
+#activePair .deletable-inline-photo.is-photo-sticker[data-sticker-style="circle"] .inline-photo,#activePair img.inline-photo.photo-sticker[data-sticker-style="circle"]{width:96px!important;height:96px!important;max-width:96px!important;max-height:96px!important;object-fit:cover;border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40}
 
 .tw-mood button[aria-pressed="true"]{outline:3px solid #c0567a;background:#fde6ee!important}
 .tw-mood-hint{margin:2px 0;font-size:12px}
@@ -147,3 +147,37 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 #activePair .inline-photo.photo-sticker[data-sticker-style="circle"]{border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40;object-fit:cover}
 #activePair .inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent;object-fit:contain!important}
 #activePair .letter-canvas img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]),#activePair .record-card img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){max-height:none!important}
+
+
+/* Sticker controls: the selector changes photo metadata only; action buttons keep
+   their own pill shape, white labels and independent click targets. */
+#activePair .tw-make>button{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;
+  visibility:visible!important;min-height:44px;border-radius:99px;background:var(--grad)!important;
+  font-weight:700;text-shadow:0 1px 1px #57243d55;
+}
+#activePair .tw-make>button span{color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;visibility:visible!important}
+#activePair .tw-make>button:is(:hover,:focus,:active),
+#activePair .tw-make>button:is(:hover,:focus,:active) span{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;background:var(--grad)!important;
+}
+#activePair .tw-make>button:disabled{opacity:.65!important;cursor:wait}
+#activePair .tw-make>.tw-sticker-style{
+  flex:1 1 115px;min-width:110px;border-radius:11px;background:#fff!important;
+  color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;
+  border:1px solid var(--line);font:600 13px Mukta,system-ui,sans-serif;
+}
+#activePair .tw-make>.tw-sticker-style:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+#activePair .deletable-inline-photo.is-selected{outline:2px dashed var(--rose);outline-offset:4px;border-radius:8px}
+#activePair .inline-photo[data-sticker-style="heart"]{clip-path:polygon(50% 96%,43% 91%,14% 64%,4% 49%,1% 36%,5% 22%,15% 11%,28% 8%,40% 13%,50% 25%,60% 13%,72% 8%,85% 11%,95% 22%,99% 36%,96% 49%,86% 64%,57% 91%)!important;border:0!important;border-radius:0!important;box-shadow:none!important;object-fit:cover!important}
+#activePair .inline-photo[data-sticker-style="star"]{clip-path:polygon(50% 0%,61% 34%,98% 36%,69% 58%,79% 95%,50% 73%,21% 95%,31% 58%,2% 36%,39% 34%)!important;border:0!important;border-radius:0!important;box-shadow:none!important;object-fit:cover!important}
+#activePair .deletable-inline-photo[data-sticker-style="polaroid"]{padding:7px 7px 23px;background:#fff;box-shadow:0 3px 12px #57364a35;transform:rotate(-1deg)}
+#activePair .deletable-inline-photo[data-sticker-style="washi"]{padding:8px;background:#fff;box-shadow:0 3px 12px #57364a22;position:relative}
+#activePair .deletable-inline-photo[data-sticker-style="washi"]::before,
+#activePair .deletable-inline-photo[data-sticker-style="washi"]::after{content:"";position:absolute;top:-7px;width:36px;height:13px;background:#f6bed3d9;z-index:2;transform:rotate(-12deg)}
+#activePair .deletable-inline-photo[data-sticker-style="washi"]::before{left:8px}
+#activePair .deletable-inline-photo[data-sticker-style="washi"]::after{right:8px;background:#e7d09be8;transform:rotate(12deg)}
+#activePair .tw-mine img[data-sticker-style="heart"]{clip-path:polygon(50% 96%,43% 91%,14% 64%,4% 49%,1% 36%,5% 22%,15% 11%,28% 8%,40% 13%,50% 25%,60% 13%,72% 8%,85% 11%,95% 22%,99% 36%,96% 49%,86% 64%,57% 91%);border-radius:0}
+#activePair .tw-mine img[data-sticker-style="star"]{clip-path:polygon(50% 0%,61% 34%,98% 36%,69% 58%,79% 95%,50% 73%,21% 95%,31% 58%,2% 36%,39% 34%);border-radius:0}
+#activePair .tw-mine img[data-sticker-style="polaroid"]{border-radius:0;border:5px solid #fff;border-bottom-width:14px;box-shadow:0 2px 8px #57364a35}
+#activePair .tw-mine img[data-sticker-style="washi"]{border-radius:0;border:5px solid #fff;box-shadow:0 2px 8px #57364a35}
