@@ -8,7 +8,7 @@ const auth = { currentUser: null };
 export function getAuth() { return auth; }
 export class GoogleAuthProvider { setCustomParameters() {} }
 export function onAuthStateChanged(instance, callback) {
-  queueMicrotask(() => callback(instance.currentUser));
+  globalThis.__testAuthListenerReady = true;
   return () => {};
 }
 export function signInWithPopup() { return Promise.resolve(null); }
@@ -26,7 +26,8 @@ async function openApp(page) {
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js", route =>
     route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAuthStub }));
   await page.goto("/");
-  await page.waitForFunction(() => Boolean(document.querySelector(".tw-make .tw-sticker-style")));
+  await page.waitForFunction(() =>
+    window.__testAuthListenerReady && Boolean(document.querySelector(".tw-make .tw-sticker-style")));
   await page.locator("#diary").evaluate(node => {
     node.classList.remove("hidden");
     node.classList.add("show");
