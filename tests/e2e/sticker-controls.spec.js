@@ -27,6 +27,10 @@ async function openApp(page) {
     route.fulfill({ status: 200, contentType: "text/javascript", body: firebaseAuthStub }));
   await page.goto("/");
   await page.waitForFunction(() => Boolean(document.querySelector(".tw-make .tw-sticker-style")));
+  await page.locator("#diary").evaluate(node => {
+    node.classList.remove("hidden");
+    node.classList.add("show");
+  });
   await page.locator("#activePair").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .book-screen").evaluate(node => node.classList.remove("hidden"));
   await page.locator("#activePair .book-page-right").evaluate(node => node.classList.remove("hidden"));
