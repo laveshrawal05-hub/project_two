@@ -186,7 +186,7 @@
   }).observe(status, { childList: true, characterData: true, subtree: true });
   if (editor && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
     const pen = document.createElement("div"); pen.className = "tw-kalam"; pen.setAttribute("aria-hidden", "true");
-    pen.innerHTML = '<svg class="pot" viewBox="0 0 30 26" width="30" height="26"><path d="M9 3h12v5c5 2 7 5 7 10 0 4-3 6-6 6H8c-3 0-6-2-6-6 0-5 2-8 7-10z" fill="#3b3560"/><path d="M8 3h14" stroke="#b98a4a" stroke-width="4"/></svg><svg class="quill" viewBox="0 0 32 32" width="32" height="32"><path d="M2 30l3-9L24 2l6 6-19 19z" fill="#b9804a" stroke="#6b4423"/><path d="M2 30l3-9 6 6z" fill="#241a3a"/></svg>';
+    pen.innerHTML = '<svg class="pot" viewBox="0 0 30 26" width="30" height="26"><path d="M9 3h12v5c5 2 7 5 7 10 0 4-3 6-6 6H8c-3 0-6-2-6-6 0-5 2-8 7-10z" fill="#3b3560"/><path d="M8 3h14" stroke="#b98a4a" stroke-width="4"/></svg><svg class="quill" viewBox="0 0 32 32" width="32" height="32"><path d="M4 25C0 14 10 1 28 2C27 15 17 25 4 25Z" fill="#e4c18a" stroke="#704625" stroke-width="1.2"/><path d="M3 30Q15 17 28 2" fill="none" stroke="#704625" stroke-width="1.3"/><path d="M7 23L4 16M10 20L6 12M14 16L11 8M18 12L17 5M9 21L16 23M13 17L21 20M17 12L24 15M22 7L27 9" fill="none" stroke="#a46b38" stroke-width="1"/><path d="M2 30L5 25L7 29Z" fill="#29213d" stroke="#6b4423"/></svg>';
     document.body.append(pen);
     let idle;
     const place = () => {
