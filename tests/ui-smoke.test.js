@@ -834,7 +834,7 @@ test("inline emoji, GIF uploads, and photo sticker styling keep their encrypted 
   assert.ok(book.includes("sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle)"));
   assert.ok(book.includes("photoMarker(mediaId, node)"));
   assert.ok(book.includes("createEditablePhoto(match[3], match[6], match[7], caption)"));
-  assert.ok(book.includes("sizePhoto(image, image, match[6], match[7])"));
+  assert.ok(book.includes("sizePhoto(wrapper, image, match[6], match[7])"));
 
   assert.match(media, /GIFs are not supported/);
   assert.ok(api.includes('const type = gif ? "image/gif" : png ? "image/png" : webp ? "image/webp" : "image/jpeg"'));
