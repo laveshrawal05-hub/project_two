@@ -261,6 +261,7 @@
       mine.replaceChildren(...saved().map(mediaId => {
         const b = document.createElement("button"), img = document.createElement("img");
         b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; b.append(img);
+        b.addEventListener("pointerdown", event => event.preventDefault());
         b.addEventListener("click", () => send("tw:inline-photo-uploaded", { mediaId, width: 96 }));
         send("tw:load-inline-photo", { image: img, mediaId });
         return b;

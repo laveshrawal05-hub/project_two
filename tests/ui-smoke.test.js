@@ -626,7 +626,7 @@ test("diary script cache key refreshes the writing-title prompt handler", () => 
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=7/);
+  assert.match(html, /src\/social-ui\.css\?v=8/);
   assert.match(html, /src\/social-ui\.js\?v=5/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
@@ -648,6 +648,10 @@ test("social mobile UI loads after the diary book and preserves existing navigat
 test("social mobile styles provide a safe-area bottom bar and keep diary writing lines in the editor", async () => {
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
   assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /\.tw-nav\{transition:visibility 0s \.4s\}/);
+  assert.match(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{visibility:hidden;transition-delay:0s\}/);
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  assert.match(ui, /b\.addEventListener\("pointerdown", event => event\.preventDefault\(\)\)/);
   assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css, /\.writing-prompt-block:not\(\.open\)\{display:none\}/);
   assert.match(css, /repeating-linear-gradient\(#fffafd 0 31px,#f5d9e8 31px 32px\)/);

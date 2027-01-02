@@ -65,7 +65,7 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 #activePair #recordForm{display:flex;flex-direction:column}
 #activePair #titleField{order:1}
 #activePair #saveRecord{order:2}
-@media(pointer:coarse){body:has(:is(textarea,input,[contenteditable="true"]):focus) .tw-nav{display:none!important}}
+@media(pointer:coarse){.tw-nav{transition:visibility 0s .4s}body:has(:is(textarea,input,[contenteditable="true"]):focus) .tw-nav{visibility:hidden;transition-delay:0s}}
 #activePair .emoji-choice{min-width:44px;min-height:44px}
 #activePair :is(.sticker-category,.page-number,.help-details li,.help-details strong){font-size:12px}
 
