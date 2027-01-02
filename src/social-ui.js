@@ -229,100 +229,26 @@
     const row = document.createElement("div"), mine = document.createElement("div");
     row.className = "tw-make"; mine.className = "tw-mine";
     const send = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
-    const styleControls = document.createElement("div");
-    styleControls.className = "tw-sticker-controls";
-    const styleLabel = document.createElement("label");
-    styleLabel.className = "tw-sticker-style-label";
-    const stylePicker = document.createElement("select");
-    stylePicker.id = "twStickerStyle";
-    stylePicker.className = "tw-sticker-style";
-    styleLabel.htmlFor = stylePicker.id;
-    styleLabel.textContent = "Photo sticker shape";
-    stylePicker.setAttribute("aria-label", "Photo sticker shape");
-    const styleHint = document.createElement("small");
-    styleHint.className = "tw-sticker-style-hint";
-    styleHint.textContent = "Select a photo in your diary to reshape it. New photos use this shape.";
-    const styles = [
-      ["circle", "Circle"],
-      ["heart", "Heart"],
-      ["star", "Star"],
-      ["polaroid", "Polaroid"],
-      ["washi", "Washi tape"]
-    ];
-    styles.forEach(([value, label]) => {
-      const option = document.createElement("option");
-      option.value = value; option.textContent = label; stylePicker.append(option);
-    });
-    const caption = document.createElement("input");
-    caption.type = "text"; caption.className = "tw-polaroid-caption";
-    caption.maxLength = 42; caption.placeholder = "Polaroid caption";
-    caption.setAttribute("aria-label", "Polaroid caption");
-    caption.hidden = true;
-    stylePicker.addEventListener("change", () => {
-      caption.hidden = stylePicker.value !== "polaroid";
-      send("tw:photo-sticker-style-change", {
-        style: stylePicker.value,
-        caption: caption.value.trim().slice(0, 42)
-      });
-    });
-    caption.addEventListener("input", () => {
-      if (stylePicker.value === "polaroid") {
-        send("tw:photo-sticker-caption-change", { caption: caption.value.trim().slice(0, 42) });
-      }
-    });
-    document.addEventListener("tw:photo-sticker-selected", event => {
-      const style = event.detail?.style;
-      if (!styles.some(([value]) => value === style)) return;
-      stylePicker.value = style;
-      caption.value = event.detail?.caption || "";
-      caption.hidden = style !== "polaroid";
-    });
 
-    function drawCover(ctx, bitmap, x, y, width, height) {
-      const scale = Math.max(width / bitmap.width, height / bitmap.height);
-      const sourceWidth = width / scale, sourceHeight = height / scale;
-      const sourceX = (bitmap.width - sourceWidth) / 2, sourceY = (bitmap.height - sourceHeight) / 2;
-      ctx.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
-    }
-    function addTape(ctx, x, y, angle, color) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-      ctx.fillStyle = color; ctx.fillRect(-48, -13, 96, 26);
-      ctx.strokeStyle = "rgba(255,255,255,.42)"; ctx.lineWidth = 2;
-      ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(42, 0); ctx.stroke();
-      ctx.restore();
-    }
-    // Upload a square source photo. Its shape stays editable as metadata in the
-    // diary record, so changing the selector never changes the action buttons.
-    async function makeSticker(source, selectedStyle = stylePicker.value) {
-      let bitmap;
+
+    // Keep each photo at its original aspect ratio; only camera ImageBitmaps need encoding.
+    async function makeSticker(source) {
       try {
-        bitmap = await createImageBitmap(source);
-        const size = 600;
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error("Could not prepare this sticker.");
-        // Use a blurred cover as the background, then fit the complete photo over it.
-        // This keeps portrait and landscape photos intact inside square sticker artwork.
-        ctx.filter = "blur(24px)";
-        drawCover(ctx, bitmap, 0, 0, size, size);
-        ctx.filter = "none";
-        const scale = Math.min(size / bitmap.width, size / bitmap.height);
-        const w = bitmap.width * scale, h = bitmap.height * scale;
-        ctx.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
-        if (!blob) throw new Error("Could not prepare this sticker.");
-        send("tw:upload-inline-photo", {
-          file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }),
-          sticker: true,
-          stickerStyle: selectedStyle,
-          stickerCaption: selectedStyle === "polaroid" ? caption.value.trim().slice(0, 42) : ""
-        });
-      } catch (error) {
-        $("appStatus").textContent = error.message || "Could not read this photo.";
-      } finally {
-        bitmap?.close?.();
-      }
+        let file = source;
+        if (!(source instanceof Blob)) {
+          const width = Number(source?.width), height = Number(source?.height);
+          if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) throw new Error("Could not read this photo.");
+          const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Could not prepare this selfie.");
+          context.drawImage(source, 0, 0, width, height);
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+          if (!blob) throw new Error("Could not prepare this selfie.");
+          file = new File([blob], "tw-selfie.jpg", { type: "image/jpeg" });
+        }
+        if (!(file instanceof Blob) || !file.type.toLowerCase().startsWith("image/")) throw new Error("Choose a valid photo.");
+        send("tw:upload-inline-photo", { file, sticker: true });
+      } catch (error) { $("appStatus").textContent = error.message || "Could not read this photo."; }
     }
 
     async function makeStickerFromUrl(rawUrl) {
@@ -481,7 +407,6 @@
         if (url?.trim()) send("tw:upload-inline-photo-url", { url: url.trim() });
       }, "tw-photo-action")
     );
-    styleControls.append(styleLabel, stylePicker, caption, styleHint);
 
     const storeKey = "tw_my_stickers";
     const migrationKey = "tw_my_stickers_pair_scoped_v1";
@@ -512,11 +437,10 @@
       }
       mine.replaceChildren(...saved().map(item => {
         const b = document.createElement("button"), img = document.createElement("img");
-        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; img.dataset.stickerStyle = item.stickerStyle || "circle"; b.append(img);
+        b.type = "button"; b.setAttribute("aria-label", "My photo"); img.alt = ""; b.append(img);
         b.addEventListener("pointerdown", event => event.preventDefault());
         b.addEventListener("click", () => send("tw:inline-photo-uploaded", {
-          pairId: activePairId, mediaId: item.mediaId, width: 96,
-          stickerStyle: item.stickerStyle, stickerCaption: item.stickerCaption || ""
+          pairId: activePairId, mediaId: item.mediaId, width: 96
         }));
         send("tw:load-inline-photo", { image: img, mediaId: item.mediaId });
         return b;
@@ -525,12 +449,7 @@
     document.addEventListener("tw:inline-photo-uploaded", event => {
       if (event.detail?.width !== 96 || !activePairId ||
           (event.detail?.pairId && event.detail.pairId !== activePairId)) return;
-      const item = {
-        pairId: activePairId,
-        mediaId: event.detail.mediaId,
-        stickerStyle: event.detail.stickerStyle || "circle",
-        stickerCaption: typeof event.detail.stickerCaption === "string" ? event.detail.stickerCaption.slice(0, 42) : ""
-      };
+      const item = { pairId: activePairId, mediaId: event.detail.mediaId };
       if (!/^[0-9a-f-]{36}$/i.test(item.mediaId || "")) return;
       try {
         const all = JSON.parse(localStorage.getItem(storeKey)) || [];
@@ -551,9 +470,8 @@
       mine.replaceChildren();
     });
     tray.closest("details").addEventListener("toggle", event => { if (event.target.open) paintMine(); });
-    // Keep the photo actions and sticker-shape controls in separate UI regions.
-    // The shape selector updates photo stickers only; it never styles an action button.
-    tray.prepend(row, styleControls, mine);
+    // Photo capture actions stay together; emoji decorations live in the diary shelf.
+    tray.prepend(row, mine);
     paintLabels();
   }
 })();

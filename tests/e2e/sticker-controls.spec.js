@@ -28,7 +28,7 @@ async function openApp(page) {
     route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAuthStub }));
   await page.goto("/");
   await page.waitForFunction(() =>
-    window.__testAuthListenerReady && Boolean(document.querySelector(".tw-sticker-controls .tw-sticker-style")));
+    window.__testAuthListenerReady && Boolean(document.querySelector(".emoji-category-tabs .emoji-category-tab")));
   // Open the real diary cover first; it intentionally blocks dashboard clicks until opened.
   const diaryCover = page.locator("#tw-cover .tw-front");
   if (await diaryCover.count()) {
@@ -70,59 +70,19 @@ async function openApp(page) {
   ` });
 }
 
-test("shape selector changes a selected photo sticker and leaves action buttons unchanged", async ({ page }) => {
+test("emoji categories add balloons and flowers without a photo shape dropdown", async ({ page }) => {
   await openApp(page);
-  const selfie = page.locator("#activePair .tw-make > .tw-photo-action").nth(0);
-  const shapePicker = page.locator("#activePair .tw-sticker-controls > .tw-sticker-style");
-  const actionButtons = page.locator("#activePair .tw-make > .tw-photo-action");
-  const initialRadius = await selfie.evaluate(node => getComputedStyle(node).borderRadius);
-  const initialButtonMetrics = await actionButtons.evaluateAll(nodes => nodes.map(node => ({
-    radius: getComputedStyle(node).borderRadius,
-    fontSize: getComputedStyle(node).fontSize,
-    color: getComputedStyle(node).color,
-    labelColor: getComputedStyle(node.querySelectorAll("span")[1]).webkitTextFillColor
-  })));
-
-  await page.evaluate(() => {
-    document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", {
-      detail: {
-        mediaId: "123e4567-e89b-42d3-a456-426614174123",
-        width: 96,
-        stickerStyle: "circle"
-      }
-    }));
-    const image = document.querySelector(".letter-canvas .deletable-inline-photo img");
-    image.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Crect width='20' height='20' fill='%23f3a6c7'/%3E%3C/svg%3E";
-  });
-
-  const sticker = page.locator(".letter-canvas .deletable-inline-photo").first();
-  await sticker.locator("img").click();
-  await expect(shapePicker).toHaveValue("circle");
-  expect(await shapePicker.evaluate(node => node.closest(".tw-make"))).toBeNull();
-  expect(await actionButtons.count()).toBe(3);
-  expect(initialRadius).toBe("99px");
-  for (const shape of ["heart", "star", "polaroid", "washi"]) {
-    await shapePicker.selectOption(shape);
-    await expect(sticker).toHaveAttribute("data-sticker-style", shape);
-    expect(await actionButtons.evaluateAll(nodes => nodes.map(node => ({
-      radius: getComputedStyle(node).borderRadius,
-      fontSize: getComputedStyle(node).fontSize,
-      color: getComputedStyle(node).color,
-      labelColor: getComputedStyle(node.querySelectorAll("span")[1]).webkitTextFillColor
-    })))).toEqual(initialButtonMetrics);
-  }
-  expect(initialButtonMetrics.every(metrics => metrics.radius === "99px")).toBe(true);
-  expect(initialButtonMetrics.every(metrics => metrics.fontSize === "16px")).toBe(true);
-  expect(initialButtonMetrics.every(metrics => metrics.color === "rgb(255, 255, 255)")).toBe(true);
-  expect(initialButtonMetrics.every(metrics => metrics.labelColor === "rgb(255, 255, 255)")).toBe(true);
-  await shapePicker.selectOption("polaroid");
-  await expect(sticker).toHaveAttribute("data-sticker-style", "polaroid");
-  const caption = page.getByRole("textbox", { name: "Polaroid caption" });
-  await caption.fill("Our first photo");
-  await expect(sticker).toHaveAttribute("data-sticker-caption", "Our first photo");
-  await expect(page.locator("#recordBody")).toHaveValue(/polaroid,Our%20first%20photo/);
+  await expect(page.locator(".tw-sticker-controls,.tw-sticker-style")).toHaveCount(0);
+  const celebrations = page.getByRole("button", { name: "Celebrations & Christmas" });
+  await celebrations.click();
+  await expect(celebrations).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Insert 🎈 emoji" }).click();
+  await expect(page.locator("#recordBody")).toHaveValue(/🎈/);
+  const flowers = page.getByRole("button", { name: "Flowers & Nature" });
+  await flowers.click();
+  await page.getByRole("button", { name: "Insert 🌷 emoji" }).click();
+  await expect(page.locator("#recordBody")).toHaveValue(/🎈[\s\S]*🌷/);
 });
-
 test("Selfie, Photo and Image URL controls run their own actions with readable labels", async ({ page }) => {
   await openApp(page);
   const actionButtons = page.locator("#activePair .tw-make > .tw-photo-action");
@@ -141,7 +101,7 @@ test("Selfie, Photo and Image URL controls run their own actions with readable l
     expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe("99px");
     expect(await button.evaluate(node => getComputedStyle(node).fontSize)).toBe("16px");
   }
-  expect(await page.locator("#activePair .tw-sticker-controls .tw-photo-action").count()).toBe(0);
+  expect(await page.locator("#activePair .tw-sticker-controls,#activePair .tw-sticker-style").count()).toBe(0);
 
   await selfie.click();
   await expect(page.locator("body > .tw-camera")).toBeVisible();
@@ -168,12 +128,10 @@ test("four small photo stickers flow across the writing page instead of taking f
     canvas.replaceChildren();
     for (let index = 0; index < 4; index++) {
       const wrapper = document.createElement("span");
-      wrapper.className = "deletable-inline-photo is-photo-sticker";
+      wrapper.className = "deletable-inline-photo";
       wrapper.dataset.width = "96";
-      wrapper.dataset.stickerStyle = "circle";
       const image = document.createElement("img");
-      image.className = "inline-photo photo-sticker";
-      image.dataset.stickerStyle = "circle";
+      image.className = "inline-photo";
       image.alt = "Test photo " + (index + 1);
       image.style.width = "96px";
       image.style.maxWidth = "100%";
@@ -202,4 +160,31 @@ test("selfie camera opens in a centred page-level modal", async ({ page }) => {
   expect(await camera.evaluate(node => getComputedStyle(node).zIndex)).toBe("10000");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(camera).toBeHidden();
+});
+
+
+test("photos preserve rectangular contain framing without heart or star clipping", async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    document.dispatchEvent(new CustomEvent("tw:inline-photo-uploaded", {
+      detail: { mediaId: "123e4567-e89b-42d3-a456-426614174123", width: 96 }
+    }));
+  });
+  const image = page.locator(".letter-canvas .deletable-inline-photo .inline-photo").first();
+  await expect(image).toHaveCount(1);
+  const style = await image.evaluate(node => {
+    const computed = getComputedStyle(node);
+    return {
+      clipPath: computed.clipPath,
+      objectFit: computed.objectFit,
+      maxHeight: computed.maxHeight,
+      height: computed.height,
+      width: computed.width
+    };
+  });
+  expect(style.clipPath).toBe("none");
+  expect(style.objectFit).toBe("contain");
+  expect(style.maxHeight).toBe("none");
+  expect(style.height).not.toBe(style.width);
+  expect(style.width).toBe("96px");
 });

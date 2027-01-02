@@ -442,9 +442,9 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.ok(book.indexOf("function attachDeleteControl") < book.indexOf("function createPlacementObject"), "photo delete helper must be shared with inline-photo creation");
   assert.match(book, /className: "object-delete-handle"/);
   assert.match(book, /object\.remove\(\)/);
-  assert.match(book, /function createEditablePhoto\(mediaId, width, stickerStyle, stickerCaption = ""\)/);
-  assert.match(book, /node\.classList\?\.toggle\("is-photo-sticker", Boolean\(style\)\)/);
-  assert.match(book, /image\.classList\?\.toggle\("photo-sticker", Boolean\(style\)\)/);
+  assert.match(book, /function createEditablePhoto\(mediaId, width\)/);
+  assert.match(book, /objectFit: "contain"/);
+  assert.match(book, /delete node\.dataset\.stickerStyle/);
   assert.match(book, /className: "deletable-inline-photo"/);
   assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
   assert.match(book, /aria-label", "Inserted private photo"/);
@@ -627,12 +627,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-4'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-5'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=16/);
-  assert.match(html, /src\/social-ui\.js\?v=11/);
+  assert.match(html, /src\/social-ui\.css\?v=17/);
+  assert.match(html, /src\/social-ui\.js\?v=12/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -654,7 +654,7 @@ test("social mobile styles provide a safe-area bottom bar and keep diary writing
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(css, /sticker-picker>summary[^}]*color:#fff!important/);
-  assert.match(css, /inline-photo\.photo-sticker[^}]*border-radius:50%!important/);
+  assert.doesNotMatch(css, /data-sticker-style="heart"|data-sticker-style="star"/);
   assert.match(css, /\.tw-nav\{transition:visibility 0s \.4s\}/);
   assert.doesNotMatch(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{display:none!important\}/);
   assert.match(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{visibility:hidden;transition-delay:0s\}/);
@@ -822,24 +822,24 @@ test("nickname editor remains outside the diary container replaced by the diary-
 
 
 
-test("inline emoji, GIF uploads, and photo sticker styling keep their encrypted source media", async () => {
+test("inline emoji decorations and natural-ratio photos retain their encrypted source media", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
   const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
 
   assert.ok(book.includes("insertNode(document.createTextNode(face))"));
-  assert.ok(book.includes("width:28px;height:28px"));
-  assert.ok(book.includes("function sizePhoto(node, image, width, stickerStyle)"));
-  assert.ok(book.includes("const allowedWidths = [96, 150, 220, 300]"));
-  assert.ok(book.includes("sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle)"));
+  assert.ok(book.includes("function sizePhoto(node, image, width)"));
+  assert.ok(book.includes("const allowedPhotoWidths = new Set([96, 150, 220, 300])"));
+  assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
   assert.ok(book.includes("photoMarker(mediaId, node)"));
-  assert.ok(book.includes("createEditablePhoto(match[3], match[6], match[7], caption)"));
-  assert.ok(book.includes("sizePhoto(wrapper, image, match[6], match[7])"));
-
+  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
+  assert.match(book, /objectFit: "contain"/);
+  assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
+  assert.doesNotMatch(ui, /drawCover\(|ctx\.filter = "blur/);
   assert.match(media, /GIFs are not supported/);
   assert.ok(api.includes('const type = gif ? "image/gif" : png ? "image/png" : webp ? "image/webp" : "image/jpeg"'));
 });
-
 test("GIF uploads are rejected with a clear message", async () => {
   const { preparePhoto } = await import("../src/media.js");
   await assert.rejects(preparePhoto(new Blob([new Uint8Array(10)], { type: "image/gif" })), /GIFs are not supported/);
@@ -887,33 +887,18 @@ test("button labels stay readable in interactive states and in-form actions are 
   assert.match(css, /button:focus-visible.*?outline:3px solid/s);
 });
 
-test("photo sticker shape metadata survives resize, save and record reload", async () => {
+test("legacy heart and star photo markers reopen as rectangular full photos", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
-  const media = await readFile(new URL("../src/media.js", import.meta.url), "utf8");
-  const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
-  assert.match(book, /PHOTO_STICKER_STYLES = new Set\(\["circle", "heart", "star", "polaroid", "washi"\]\)/);
-  assert.match(book, /sizePhoto\(wrapper, image, next, wrapper\.dataset\.stickerStyle\)/);
-  assert.ok(book.includes('const width = node.dataset.width || (style ? "96" : "")'));
-  assert.match(book, /createEditablePhoto\(match\[3\], match\[6\], match\[7\], caption\)/);
-  assert.match(ui, /stickerStyle: selectedStyle/);
-  assert.match(ui, /stickerCaption: selectedStyle === "polaroid"/);
-  assert.match(ui, /"heart"/);
-  assert.match(ui, /"star"/);
-  assert.match(ui, /"polaroid"/);
-  assert.match(ui, /"washi"/);
-  assert.match(ui, /new File\(\[blob\], "tw-sticker\.jpg"/);
-  assert.match(ui, /sticker: true/);
-  assert.doesNotMatch(ui, /preserveAlpha: true/);
-  assert.match(ui, /stickerStyle: selectedStyle/);
-  assert.match(css, /photo-sticker\[data-sticker-style="circle"\]/);
-  assert.match(css, /tw-polaroid-caption/);
-  assert.match(media, /preserveAlpha = false/);
-  assert.match(media, /image\/webp/);
-  assert.match(api, /bytes\[8\] === 0x57[\s\S]*?bytes\[11\] === 0x50/);
+  assert.match(book, /circle\|heart\|star\|polaroid\|washi/);
+  assert.match(book, /delete node\.dataset\.stickerStyle/);
+  assert.match(book, /delete image\.dataset\.stickerStyle/);
+  assert.match(book, /objectFit: "contain"/);
+  assert.match(book, /maxHeight: "none"/);
+  assert.doesNotMatch(book, /PHOTO_STICKER_STYLES/);
+  assert.doesNotMatch(css, /inline-photo\[data-sticker-style="heart"\]/);
+  assert.doesNotMatch(css, /inline-photo\[data-sticker-style="star"\]/);
 });
-
 test("selfie sticker opens a live front camera, supports photo fallback and stops tracks", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -965,31 +950,27 @@ test("explicit sign-out clears the opened-cover flag and rebuilds the closed dia
 });
 
 
-test("photo shape picker changes the selected sticker, never the action buttons", async () => {
+test("photo actions are separate from categorized diary emoji decorations", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
-  assert.match(ui, /stylePicker\.addEventListener\("change"/);
-  assert.match(ui, /tw:photo-sticker-style-change/);
-  assert.match(ui, /tw:photo-sticker-selected/);
-  assert.match(book, /function selectPhotoSticker\(wrapper\)/);
-  assert.match(book, /document\.addEventListener\("tw:photo-sticker-style-change"/);
-  assert.match(book, /sizePhoto\(selectedPhotoSticker, image/);
-  assert.match(book, /encodeURIComponent\(node\.dataset\.stickerCaption/);
-  assert.match(book, /document\.addEventListener\("tw:photo-sticker-caption-change"/);
-  assert.match(book, /match\[8\] \? decodeURIComponent/);
-  assert.match(ui, /styleControls\.className = "tw-sticker-controls"/);
-  assert.match(ui, /tray\.prepend\(row, styleControls, mine\)/);
+  assert.doesNotMatch(ui, /tw-sticker-controls|tw-sticker-style|Photo sticker shape|photo-sticker-style-change/);
+  assert.match(ui, /tray\.prepend\(row, mine\)/);
   assert.match(ui, /button\("selfie",[\s\S]*?"tw-photo-action"/);
   assert.match(ui, /button\("gallery",[\s\S]*?"tw-photo-action"/);
   assert.match(ui, /button\("imageUrl",[\s\S]*?"tw-photo-action"/);
-  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?border-radius:99px/);
-  assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?font:700 16px/);
-  assert.match(css, /#activePair \.tw-sticker-controls>\.tw-sticker-style/);
-  assert.match(css, /data-sticker-style="heart"/);
-  assert.match(css, /data-sticker-style="star"/);
+  assert.match(book, /const EMOJI_CATEGORIES = \[/);
+  for (const category of ["Love & Kisses","Faces & Feelings","Flowers & Nature","Cute Animals","Celebrations & Christmas","Food & Dates","Travel & Adventures","Music & Hobbies","Little Symbols"]) {
+    assert.ok(book.includes('name: "' + category + '"'), "Missing emoji category: " + category);
+  }
+  for (const face of ["🎈","🎁","💋","🎄","❄️","🧸","🍓","✈️","🎵"]) {
+    assert.ok(book.includes(face), "Missing diary decoration: " + face);
+  }
+  assert.match(book, /emoji-category-tabs/);
+  assert.match(book, /emojiChoices\.replaceChildren\(\)/);
+  assert.match(book, /category\.emojis\.forEach/);
+  assert.match(css, /\.tw-make>\.tw-photo-action[\s\S]*?border-radius:99px/);
 });
-
 test("photo action buttons keep separate handlers and pair-scoped sticker shelves", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -1028,20 +1009,19 @@ test("photo gallery uses cursor pagination and its own revision polling", async 
 });
 
 
-test("uploaded photo stickers preserve the full photo and flow side by side", async () => {
+test("uploaded photos stay rectangular, full-ratio and inline", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
-  assert.match(ui, /ctx\.filter = "blur\(24px\)"/);
-  assert.match(ui, /const scale = Math\.min\(size \/ bitmap\.width, size \/ bitmap\.height\)/);
-  assert.match(ui, /ctx\.drawImage\(bitmap, \(size - w\) \/ 2, \(size - h\) \/ 2, w, h\)/);
-  assert.match(book, /circle: \[\.13,\.13,\.13,\.13\]/);
-  assert.match(book, /image\.style\.padding = inset/);
+  assert.match(ui, /send\("tw:upload-inline-photo", \{ file, sticker: true \}\)/);
+  assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
+  assert.match(book, /objectFit: "contain"/);
+  assert.match(book, /maxHeight: "none"/);
   assert.match(css, /\.letter-canvas \.deletable-inline-photo[\s\S]*?display:inline-block!important/);
   assert.match(css, /\.record-card \.deletable-inline-photo/);
-  assert.match(css, /max-width:100%!important;[\s\S]*?vertical-align:middle/);
+  assert.doesNotMatch(css, /clip-path:polygon/);
+  assert.doesNotMatch(ui, /tw-sticker-style|stylePicker/);
 });
-
 test("selfie camera is mounted as a centred page-level modal", async () => {
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
@@ -1050,4 +1030,16 @@ test("selfie camera is mounted as a centred page-level modal", async () => {
   assert.match(ui, /event\.key === "Escape" && !cameraPanel\.hidden/);
   assert.match(css, /body>\.tw-camera\{[\s\S]*?position:fixed;z-index:10000/);
   assert.match(css, /translate\(-50%,-50%\)/);
+});
+
+
+test("emoji categories keep all old emoji and add practical diary decorations", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /const EMOJI_CATEGORIES = \[/);
+  assert.match(book, /const EMOJI = \[\.\.\.new Set\(EMOJI_CATEGORIES\.flatMap/);
+  for (const face of ["💗","💌","🦋","🧸","🍎","🍉","🍇","🍕","🍔","🍟","🍜","🎮","🎬","📚","🚗","🏠","🌊","🔥","💯","👀","👏","🙏","🤝","👑","💍"]) {
+    assert.ok(book.includes(face), "Existing emoji missing: " + face);
+  }
+  assert.match(book, /name: "Celebrations & Christmas"/);
+  assert.match(book, /emojiCategoryTabs/);
 });
