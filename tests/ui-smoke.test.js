@@ -23,7 +23,7 @@ test("pairing, recovery, export and deletion controls are present", () => {
     "acceptInvitePanel", "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
     "acceptInvite", "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
     "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
-    "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
+    "recoveryDetails", "recoveryFile", "recoveryPassphrase", "restoreAccountKey", "restoreKey", "recoveryStatus",
     "exportSpace", "deleteSpaceStatus", "deleteSpaceNow",
     "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus"
   ]) {
@@ -90,6 +90,19 @@ test("a captured invitation remains visible during periodic private-space refres
   assert.match(bootstrap, /if \(await showInviteAcceptance\(\)\) return;/);
 });
 
+test("missing local keys show account recovery instead of PIN setup", async () => {
+  assert.match(html, /await hasPairSecret\(pair\.pair_id\)/);
+  assert.match(html, /dataset\.privacyLocked = "key-missing"/);
+  assert.match(html, /tw:privacy-key-missing/);
+  assert.match(html, /id="restoreAccountKey"/);
+  assert.match(html, /getPrivateSpaceKeyBackup\(currentUser, pairId\)/);
+  assert.match(html, /No encrypted key backup is saved to this account yet/);
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /tw:privacy-key-missing/);
+  assert.match(book, /pair\.dataset\.privacyLocked === "key-missing"/);
+  assert.match(html, /savePrivateSpaceKeyBackup\(currentUser, recoveryPairId, backupText\)/);
+});
+
 test("all recovery passphrase fields have accessible show/hide controls", () => {
   for (const id of [
     "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
@@ -109,7 +122,8 @@ test("the page's imported API surface exists and is callable", () => {
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
     "requestPairDeletion", "cancelPairDeletion", "declinePairDeletion",
-    "confirmPairDeletion", "restorePrivateSpaceKey", "updatePrivateSpaceRecord",
+    "confirmPairDeletion", "restorePrivateSpaceKey", "getPrivateSpaceKeyBackup",
+    "savePrivateSpaceKeyBackup", "updatePrivateSpaceRecord",
     "savePrivateSpaceProfile"
   ]) {
     assert.equal(typeof api[name], "function", name + " must be exported");
