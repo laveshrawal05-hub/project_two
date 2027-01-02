@@ -25,15 +25,18 @@ test("pairing, recovery, export and deletion controls are present", () => {
     "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
     "recoveryDetails", "recoveryFile", "recoveryPassphrase", "restoreAccountKey", "restoreKey", "recoveryStatus",
     "exportSpace", "deleteSpaceStatus", "deleteSpaceNow",
-    "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus"
+    "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus",
+    "additionalRecoveryPassphrase", "additionalRecoveryConfirm"
   ]) {
     assert.match(html, new RegExp('\\bid="' + id + '"'));
   }
   assert.doesNotMatch(html, /localStorage/);
   assert.doesNotMatch(html, /window\.prompt/);
-  assert.match(html, /Optional: protect a backup for a new device/);
-  assert.match(html, /<summary>Advanced: restore on a new device<\/summary>/);
-  assert.match(html, /Without a backup, clearing this browser's data or losing this device can permanently remove access/);
+  assert.match(html, /Optional: set up encrypted account recovery/);
+  assert.match(html, /<summary>Restore this diary on a new device<\/summary>/);
+  assert.match(html, /this browser remains the only copy of the key/);
+  assert.match(html, /Your encrypted key backup is saved to your account/);
+  assert.match(html, /This is an encrypted diary data export, not a key backup/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
   assert.match(html, /createPrivateSpaceInvite\(\s*currentUser,\s*globalThis\.location\.href,\s*recoveryPassphrase \|\| null/);
@@ -96,7 +99,7 @@ test("missing local keys show account recovery instead of PIN setup", async () =
   assert.match(html, /tw:privacy-key-missing/);
   assert.match(html, /id="restoreAccountKey"/);
   assert.match(html, /getPrivateSpaceKeyBackup\(currentUser, pairId\)/);
-  assert.match(html, /No encrypted key backup is saved to this account yet/);
+  assert.match(html, /No encrypted key backup is saved to this account/);
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /tw:privacy-key-missing/);
   assert.match(book, /pair\.dataset\.privacyLocked === "key-missing"/);
@@ -107,7 +110,7 @@ test("all recovery passphrase fields have accessible show/hide controls", () => 
   for (const id of [
     "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
     "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
-    "recoveryPassphrase"
+    "additionalRecoveryPassphrase", "additionalRecoveryConfirm", "recoveryPassphrase"
   ]) {
     assert.match(html, new RegExp('data-password-toggle="' + id + '"'));
     assert.match(html, new RegExp('id="' + id + '"[^>]*type="password"'));
