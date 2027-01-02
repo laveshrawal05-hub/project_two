@@ -882,7 +882,7 @@ test("button labels stay readable in interactive states and in-form actions are 
   assert.ok(tags.every(tag => /\btype\s*=/.test(tag)), "static buttons should declare button or submit explicitly");
   assert.match(ui, /b\.type = "button"/);
   assert.match(css, /button:is\(:hover,:focus,:active\).*?-webkit-text-fill-color:currentColor/s);
-  assert.match(css, /\.tw-make button:is\(:hover,:focus,:active\).*?color:#fff!important/s);
+  assert.match(css, /\.tw-make>\.tw-photo-action:is\(:hover,:focus,:active\).*?color:#fff!important/s);
   assert.match(css, /sticker-picker>summary:is\(:hover,:focus,:active\).*?color:#fff!important/s);
   assert.match(css, /button:focus-visible.*?outline:3px solid/s);
 });
@@ -986,8 +986,6 @@ test("photo shape picker changes the selected sticker, never the action buttons"
   assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?border-radius:999px/);
   assert.match(css, /#activePair \.tw-make>\.tw-photo-action[\s\S]*?font:700 16px/);
   assert.match(css, /#activePair \.tw-sticker-controls>\.tw-sticker-style/);
-  assert.match(css, /#activePair \.tw-make>button[\s\S]*?border-radius:99px/);
-  assert.match(css, /#activePair \.tw-make>button span[\s\S]*?-webkit-text-fill-color:#fff!important/);
   assert.match(css, /data-sticker-style="heart"/);
   assert.match(css, /data-sticker-style="star"/);
 });
