@@ -180,7 +180,7 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 /* v15: hard-separate photo action buttons from the photo sticker shape selector. */
 #activePair .tw-make>.tw-photo-action{
   flex:1 1 125px;min-width:118px;min-height:52px;padding:11px 14px;
-  border:0;border-radius:999px;background:var(--grad)!important;
+  border:0;border-radius:99px;background:var(--grad)!important;
   color:#fff!important;-webkit-text-fill-color:#fff!important;
   font:700 16px/1.2 Mukta,system-ui,sans-serif!important;
   text-shadow:0 1px 1px #57243d55;white-space:nowrap;
