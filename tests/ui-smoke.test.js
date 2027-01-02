@@ -45,7 +45,7 @@ test("both members can see and edit their encrypted shared display names", () =>
     assert.ok(html.includes('id="' + id + '"'));
   }
   assert.ok(html.includes("Your name in this private space"));
-  assert.ok(html.includes("savePrivateSpaceProfile(currentUser, activePair.pair_id, name)"));
+  assert.ok(html.includes("savePrivateSpaceProfile(profileUser, profilePairId, name)"));
   assert.ok(html.includes("refreshPairProfiles(items)"));
 });
 
@@ -343,7 +343,7 @@ test("the diary editor supports draggable, resizable stickers and emoji objects"
 test("a forgotten device PIN can be reset only through the participant's encrypted key backup", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(html, /tw:privacy-recovery-request/);
-  assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, activePair\.pair_id\)/);
+  assert.match(html, /restorePrivateSpaceKey\(backupText, passphrase, recoveryPairId\)/);
   assert.match(html, /Set a new device PIN below to open your diary/);
   assert.match(book, /Forgot PIN\? Restore with my recovery backup/);
 });
@@ -627,12 +627,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-2'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-3'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=12/);
-  assert.match(html, /src\/social-ui\.js\?v=8/);
+  assert.match(html, /src\/social-ui\.css\?v=14/);
+  assert.match(html, /src\/social-ui\.js\?v=9/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -860,7 +860,7 @@ test("direct image URLs become encrypted photo stickers instead of diary URL tex
   assert.match(ui, /tw:upload-inline-photo/);
   assert.match(ui, /image host blocks direct access \(CORS\)/);
   assert.match(book, /photoMarker\(mediaId, node\)/);
-  assert.match(html, /uploadPrivateSpacePhoto\(currentUser, activePair\.pair_id, file\)/);
+  assert.match(html, /uploadPrivateSpacePhoto\(photoUser, photoPairId, file\)/);
 });
 
 test("phone reading pages remain visible below the writing page", async () => {
@@ -1005,7 +1005,7 @@ test("space changes clear the composer and guard late saves, photo loads and upl
   assert.match(html, /activeSpaceEpoch !== saveEpoch/);
   assert.match(html, /activeSpaceEpoch !== uploadEpoch/);
   assert.match(html, /activeSpaceEpoch !== loadEpoch/);
-  assert.match(book, /event\.detail\?\.pairId !== pair\.dataset\.pairId/);
+  assert.match(book, /event\.detail\?\.pairId && event\.detail\.pairId !== pair\.dataset\.pairId/);
 });
 
 test("photo gallery uses cursor pagination and its own revision polling", async () => {
