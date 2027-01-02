@@ -467,10 +467,10 @@ test("clearing search restores the reading page that was active before the searc
 test("the sticker shelf offers our own stickers and still renders old Noto entries", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const ANIMATED_ITEMS = \[/);
-  assert.match(book, /fonts\.gstatic\.com\/s\/e\/notoemoji\/latest\/1f970\/512\.gif/);
+  assert.doesNotMatch(book, /fonts\.gstatic\.com/);
   assert.doesNotMatch(book, /Animated emoji GIFs · Noto/);
   assert.match(book, /name: "us-miss"/);
-  assert.match(book, /Animated Noto Emoji by Google · CC BY 4\.0/);
+  assert.match(book, /className: \"placed-emoji\", textContent: old\.emoji/);
   assert.doesNotMatch(book, /googlefonts\.github\.io\/noto-emoji-animation/);
   assert.match(book, /\[\.\.\.STICKER_ITEMS, \.\.\.ANIMATED_ITEMS\]/);
   assert.match(book, /function createStickerImage\(name, className = "", alt = ""\)/);
@@ -622,12 +622,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=us-1'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-1'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=6/);
-  assert.match(html, /src\/social-ui\.js\?v=4/);
+  assert.match(html, /src\/social-ui\.css\?v=7/);
+  assert.match(html, /src\/social-ui\.js\?v=5/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -813,29 +813,19 @@ test("inline emoji, GIF uploads, and photo resizing keep their source media", as
   assert.ok(book.includes("insertNode(document.createTextNode(face))"));
   assert.ok(book.includes("width:28px;height:28px"));
   assert.ok(book.includes("function sizePhoto(node, image, width)"));
-  assert.ok(book.includes("const allowedWidths = [150, 220, 300]"));
+  assert.ok(book.includes("const allowedWidths = [96, 150, 220, 300]"));
   assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
   assert.ok(book.includes('node.dataset.width ? "@0,0," + node.dataset.width : ""'));
   assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
   assert.ok(book.includes("sizePhoto(image, image, match[6])"));
 
-  const gifBranch = media.indexOf('file.type.toLowerCase() === "image/gif"');
-  const bitmapBranch = media.indexOf("createImageBitmap(file)");
-  assert.ok(gifBranch >= 0 && bitmapBranch > gifBranch, "GIFs should bypass canvas re-encoding");
-  assert.ok(media.includes("Choose a GIF under 1 MB"));
-  assert.ok(media.includes("return new Uint8Array(await file.arrayBuffer())"));
+  assert.match(media, /GIFs are not supported/);
   assert.ok(api.includes('type: gif ? "image/gif" : "image/jpeg"'));
 });
 
-test("small GIF uploads preserve their original bytes and oversized GIFs are rejected", async () => {
+test("GIF uploads are rejected with a clear message", async () => {
   const { preparePhoto } = await import("../src/media.js");
-  const original = Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x00]);
-  const gif = new Blob([original], { type: "image/gif" });
-  const prepared = await preparePhoto(gif);
-  assert.deepEqual(prepared, original);
-
-  const oversized = new Blob([new Uint8Array(1_000_001)], { type: "image/gif" });
-  await assert.rejects(() => preparePhoto(oversized), /Choose a GIF under 1 MB/);
+  await assert.rejects(preparePhoto(new Blob([new Uint8Array(10)], { type: "image/gif" })), /GIFs are not supported/);
 });
 
 test("phone reading pages remain visible below the writing page", async () => {
