@@ -583,3 +583,109 @@ test("either member can delete only the selected private space", async () => {
     assert.deepEqual(statements[5].values, [pairId, uid, uid]);
   }
 });
+
+
+test("photo listing supports a bounded cursor and a compact sync revision", async () => {
+  const rows = Array.from({ length: 41 }, (_, index) => ({
+    media_id: `123e4567-e89b-42d3-a456-${String(index + 1).padStart(12, "0")}`,
+    author_uid: "sender-uid",
+    created_at: 1000 - index,
+    byte_length: 128
+  }));
+  const queries = [];
+  const DB = {
+    prepare(sql) {
+      if (sql.includes("FROM pairs")) {
+        return { bind: (...values) => ({
+          first: async () => {
+            assert.deepEqual(values, [pairId, "sender-uid", "sender-uid"]);
+            return { pair_id: pairId };
+          }
+        }) };
+      }
+      if (sql.includes("COUNT(*) AS count")) {
+        return { bind: (...values) => ({
+          first: async () => {
+            assert.deepEqual(values, [pairId]);
+            return { count: 41, latest: 1000 };
+          }
+        }) };
+      }
+      assert.match(sql, /FROM media/);
+      return { bind: (...values) => ({
+        all: async () => {
+          queries.push({ sql, values });
+          return { results: sql.includes("created_at <")
+            ? [rows[40]]
+            : rows };
+        }
+      }) };
+    }
+  };
+
+  const summary = await runAs("sender-uid",
+    "https://project-two-api.twoworlds.dev/v1/pairs/" + pairId + "/media?summary=1",
+    {}, DB, "GET");
+  assert.equal(summary.status, 200);
+  assert.deepEqual(summary.body, { revision: "41:1000" });
+
+  const first = await runAs("sender-uid",
+    "https://project-two-api.twoworlds.dev/v1/pairs/" + pairId + "/media",
+    {}, DB, "GET");
+  assert.equal(first.status, 200);
+  assert.equal(first.body.photos.length, 40);
+  assert.equal(first.body.nextCursor, "961:" + rows[39].media_id);
+
+  const second = await runAs("sender-uid",
+    "https://project-two-api.twoworlds.dev/v1/pairs/" + pairId + "/media?before=" +
+      encodeURIComponent(first.body.nextCursor),
+    {}, DB, "GET");
+  assert.equal(second.status, 200);
+  assert.deepEqual(second.body.photos, [rows[40]]);
+  assert.equal(second.body.nextCursor, null);
+  assert.match(queries[2].sql, /created_at < \? OR \(created_at = \? AND media_id < \?\)/);
+});
+
+test("photo and diary write endpoints enforce per-user hourly limits", async () => {
+  const envelope = {
+    version: 1,
+    salt: "A".repeat(22),
+    iv: "B".repeat(16),
+    ciphertext: "C".repeat(64)
+  };
+  for (const scenario of [
+    { path: "/media", action: "media_upload", count: 41, body: envelope,
+      message: "Photo upload limit reached. Try again later." },
+    { path: "/entries", action: "entry_create", count: 121, body: envelope,
+      message: "Diary save limit reached. Try again later." }
+  ]) {
+    const DB = {
+      prepare(sql) {
+        assert.match(sql, /FROM pairs/);
+        return { bind: (...values) => ({
+          first: async () => {
+            assert.deepEqual(values, [pairId, "sender-uid", "sender-uid"]);
+            return { pair_id: pairId };
+          }
+        }) };
+      },
+      async batch(statements) {
+        assert.ok(statements.length >= 2);
+        assert.match(statements[0].sql, /INSERT INTO rate_limits/);
+        assert.ok(statements[0].params.includes(scenario.action));
+        const insert = statements.find(statement => /INSERT INTO (media|entries)/.test(statement.sql));
+        assert.ok(insert);
+        return [
+          { results: [{ count: scenario.count }] },
+          { meta: { changes: 0 } },
+          { meta: { changes: 0 } }
+        ].slice(0, statements.length);
+      }
+    };
+    const result = await runAs("sender-uid",
+      "https://project-two-api.twoworlds.dev/v1/pairs/" + pairId + scenario.path,
+      scenario.body, DB);
+    assert.equal(result.status, 429);
+    assert.equal(result.body.error, scenario.message);
+  }
+});
