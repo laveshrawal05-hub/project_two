@@ -627,12 +627,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-3'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-4'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=15/);
-  assert.match(html, /src\/social-ui\.js\?v=10/);
+  assert.match(html, /src\/social-ui\.css\?v=16/);
+  assert.match(html, /src\/social-ui\.js\?v=11/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
@@ -1025,4 +1025,29 @@ test("photo gallery uses cursor pagination and its own revision polling", async 
   assert.match(worker, /Invalid photo cursor/);
   assert.match(html, /function refreshSharedPhotosIfChanged\(\)/);
   assert.match(html, /else refreshSharedPhotosIfChanged\(\)/);
+});
+
+
+test("uploaded photo stickers preserve the full photo and flow side by side", async () => {
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  assert.match(ui, /ctx\.filter = "blur\(24px\)"/);
+  assert.match(ui, /const scale = Math\.min\(size \/ bitmap\.width, size \/ bitmap\.height\)/);
+  assert.match(ui, /ctx\.drawImage\(bitmap, \(size - w\) \/ 2, \(size - h\) \/ 2, w, h\)/);
+  assert.match(book, /circle: \[\.13,\.13,\.13,\.13\]/);
+  assert.match(book, /image\.style\.padding = inset/);
+  assert.match(css, /\.letter-canvas \.deletable-inline-photo[\s\S]*?display:inline-block!important/);
+  assert.match(css, /\.record-card \.deletable-inline-photo/);
+  assert.match(css, /max-width:100%!important;[\s\S]*?vertical-align:middle/);
+});
+
+test("selfie camera is mounted as a centred page-level modal", async () => {
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  assert.match(ui, /document\.body\.append\(cameraPanel\)/);
+  assert.match(ui, /cameraPanel\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(ui, /event\.key === "Escape" && !cameraPanel\.hidden/);
+  assert.match(css, /body>\.tw-camera\{[\s\S]*?position:fixed;z-index:10000/);
+  assert.match(css, /translate\(-50%,-50%\)/);
 });

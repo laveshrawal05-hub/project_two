@@ -220,3 +220,24 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 @media(max-width:420px){
   #activePair .tw-make>.tw-photo-action{flex:1 1 100%;width:100%;min-height:50px;font-size:16px!important}
 }
+
+
+/* Photo stickers stay inline so multiple small photos can share a line and wrap naturally. */
+.letter-canvas .deletable-inline-photo,
+.record-card .deletable-inline-photo{
+  display:inline-block!important;width:auto!important;max-width:100%!important;
+  vertical-align:middle;margin:8px 6px!important;
+}
+.letter-canvas .deletable-inline-photo .inline-photo,
+.record-card .deletable-inline-photo .inline-photo{
+  display:block;max-width:100%!important;height:auto!important;
+}
+
+/* Keep the selfie camera visible above the diary, with a dimmed modal backdrop. */
+body>.tw-camera{
+  position:fixed;z-index:10000;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:min(92vw,420px);
+  max-height:92vh;overflow-y:auto;margin:0;
+  box-shadow:0 0 0 100vmax #241a2a99,0 18px 45px #3b1f4740;
+}
+body:has(>.tw-camera:not([hidden])){overflow:hidden}

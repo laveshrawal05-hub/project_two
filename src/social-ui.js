@@ -302,7 +302,14 @@
         canvas.width = canvas.height = size;
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Could not prepare this sticker.");
+        // Use a blurred cover as the background, then fit the complete photo over it.
+        // This keeps portrait and landscape photos intact inside square sticker artwork.
+        ctx.filter = "blur(24px)";
         drawCover(ctx, bitmap, 0, 0, size, size);
+        ctx.filter = "none";
+        const scale = Math.min(size / bitmap.width, size / bitmap.height);
+        const w = bitmap.width * scale, h = bitmap.height * scale;
+        ctx.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
         if (!blob) throw new Error("Could not prepare this sticker.");
         send("tw:upload-inline-photo", {
@@ -383,7 +390,8 @@
     cancelCameraButton.type = "button"; cancelCameraButton.className = "tw-camera-cancel"; cancelCameraButton.textContent = "Cancel";
     cameraActions.append(captureButton, photoFallbackButton, cancelCameraButton);
     cameraPanel.append(cameraTitle, video, cameraMessage, cameraActions, fallbackInput);
-    pair.append(cameraPanel);
+    cameraPanel.tabIndex = -1;
+    document.body.append(cameraPanel);
 
     let cameraStream = null, cameraRequest = 0;
     function stopCamera() {
@@ -398,6 +406,7 @@
       stopCamera();
       const requestId = cameraRequest;
       cameraPanel.hidden = false;
+      cameraPanel.focus({ preventScroll: true });
       video.hidden = false;
       cameraMessage.textContent = "";
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -451,6 +460,9 @@
       if (file) makeSticker(file);
     });
     cancelCameraButton.addEventListener("click", stopCamera);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !cameraPanel.hidden) stopCamera();
+    });
     document.addEventListener("tw:auth-signed-out", stopCamera);
     window.addEventListener("pagehide", stopCamera);
 
