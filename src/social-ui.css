@@ -110,3 +110,40 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 @keyframes tw-dip{25%,55%{transform:translate(24px,-22px)}40%{transform:translate(24px,-6px)}}
 @keyframes tw-write{from{transform:rotate(-7deg)}to{transform:rotate(7deg) translateX(2px)}}
 .tw-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;width:max-content;max-width:90vw;padding:10px 16px;border-radius:12px;background:#3b3560;color:#fff}
+
+/* Button labels keep their intended contrast during hover, focus and press. */
+#activePair button:is(:hover,:focus,:active),#auth button:is(:hover,:focus,:active){-webkit-text-fill-color:currentColor}
+#activePair :is(.sticker-choice,.emoji-choice,.writing-prompt-category,.writing-prompt-chip,.writing-prompt-surprise,.mobile-page-nav button,.record-tabs button):is(:hover,:focus,:active){color:#3b1f47!important;-webkit-text-fill-color:#3b1f47;background-color:#fff3f7}
+#activePair .tw-make button:is(:hover,:focus,:active){color:#fff!important;-webkit-text-fill-color:#fff;background:var(--grad)!important}
+#activePair .tw-nav button:is(:hover,:focus,:active){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)}
+#activePair .tw-nav button[aria-current="page"]:is(:hover,:focus,:active){color:var(--rose)!important;-webkit-text-fill-color:var(--rose);background:#fce7f1}
+#activePair .tw-mood button:is(:hover,:focus,:active){color:#3b1f47!important;-webkit-text-fill-color:#3b1f47}
+#activePair .tw-mood button[aria-pressed="true"],#activePair .tw-mood button[aria-pressed="true"]:is(:hover,:focus,:active){color:#8b3d5e!important;-webkit-text-fill-color:#8b3d5e}
+#activePair .sticker-picker>summary:is(:hover,:focus,:active){color:#fff!important;-webkit-text-fill-color:#fff;background:var(--grad)}
+#activePair .primary:is(:hover,:focus,:active),#auth .primary:is(:hover,:focus,:active){color:#fff!important;-webkit-text-fill-color:#fff}
+#activePair .secondary:is(:hover,:focus,:active),#auth .secondary:is(:hover,:focus,:active),#activePair .tw-link:is(:hover,:focus,:active),#auth .switch:is(:hover,:focus,:active){color:var(--rose)!important;-webkit-text-fill-color:var(--rose)}
+#auth .google:is(:hover,:focus,:active){color:#493743!important;-webkit-text-fill-color:#493743}
+#activePair button:focus-visible,#auth button:focus-visible{outline:3px solid #c72f6c;outline-offset:2px}
+
+/* Camera preview, sticker style picker and transparent finished artwork. */
+[hidden]{display:none!important}
+.tw-make{align-items:center;flex-wrap:wrap}
+.tw-make .tw-sticker-style,.tw-make .tw-polaroid-caption{min-height:42px;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:13px Mukta,system-ui,sans-serif}
+.tw-make .tw-sticker-style{flex:1 1 105px}
+.tw-make .tw-polaroid-caption{flex:1 1 120px;min-width:0}
+.tw-camera{display:grid;gap:10px;margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff8fb;box-shadow:0 8px 24px #3b1f4715}
+.tw-camera>strong{color:#853e60;font:20px "Baloo 2",system-ui,sans-serif}
+.tw-camera video{display:block;width:min(100%,360px);max-height:55vh;margin:auto;border-radius:14px;background:#241a2a;object-fit:cover;transform:scaleX(-1)}
+.tw-camera-message{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.tw-camera-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tw-camera-actions button{flex:1 1 100px;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--ink);font-weight:700}
+.tw-camera-actions .tw-camera-capture{border:0;background:var(--grad);color:#fff}
+.tw-camera-actions button:is(:hover,:focus,:active){-webkit-text-fill-color:currentColor}
+.tw-camera-actions .tw-camera-capture:is(:hover,:focus,:active){color:#fff;-webkit-text-fill-color:#fff;background:var(--grad)}
+.tw-mine img[data-sticker-style="circle"]{border-radius:50%;object-fit:cover}
+.tw-mine img[data-sticker-style]:not([data-sticker-style="circle"]){border-radius:0;object-fit:contain}
+
+/* Circle keeps the legacy round-photo look; other shapes are already baked into PNG/WebP. */
+#activePair .inline-photo.photo-sticker[data-sticker-style="circle"]{border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40;object-fit:cover}
+#activePair .inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent;object-fit:contain!important}
+#activePair .letter-canvas img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]),#activePair .record-card img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){max-height:none!important}
