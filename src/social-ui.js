@@ -515,7 +515,7 @@
     function paintMine() {
       mine.replaceChildren(...saved().map(item => {
         const b = document.createElement("button"), img = document.createElement("img");
-        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; b.append(img);
+        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; img.dataset.stickerStyle = item.stickerStyle || "circle"; b.append(img);
         b.addEventListener("pointerdown", event => event.preventDefault());
         b.addEventListener("click", () => send("tw:inline-photo-uploaded", {
           mediaId: item.mediaId, width: 96, stickerStyle: item.stickerStyle
