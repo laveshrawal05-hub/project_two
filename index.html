@@ -147,7 +147,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         </div>
 </details>
 <p class="line">Sign in with Google. Your private memories are encrypted on this device.</p>
-<details class="fold"><summary>Need help?</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google sign-in didn’t open? Allow pop-ups and tap again.</p><p>New device? Open Settings → Advanced recovery, if you made an encrypted backup.</p></details>
+<details class="fold"><summary>Need help?</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google sign-in didn’t open? Allow pop-ups and tap again.</p><p>New device? Sign in with Google and enter the recovery phrase you created for that diary.</p></details>
       </div>
       <div id="diary" class="welcome">
         <img class="stk" src="assets/stickers/duo.svg" alt="">
@@ -231,7 +231,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
             <ol class="guide-steps">
               <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
-              <li><strong>They open the link and sign in with their own Google account.</strong> They can optionally create and download their own encrypted recovery backup.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They set their own recovery phrase; an encrypted backup is saved privately to their account.</li>
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The link expires after 24 hours and can be used once. Anyone you share it with can join using their own Google account. Share it privately with exactly one person.</div>
@@ -497,7 +497,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const explanation = document.createElement("p");
     explanation.textContent = syncedToAccount
       ? "Your encrypted key backup is saved to your account. On a new device, sign in and enter this same recovery passphrase. Keep a downloaded copy too."
-      : "Keep this encrypted file and its passphrase separately. Both are needed to restore on a new device.";
+      : "Your account backup could not be saved. Download this encrypted key file now and keep it with your recovery phrase; both are needed on a new device.";
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
