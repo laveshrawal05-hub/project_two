@@ -144,9 +144,9 @@ test("Selfie, Photo and Image URL controls run their own actions with readable l
   expect(await page.locator("#activePair .tw-sticker-controls .tw-photo-action").count()).toBe(0);
 
   await selfie.click();
-  await expect(page.locator("#activePair .tw-camera")).toBeVisible();
+  await expect(page.locator("body > .tw-camera")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.locator("#activePair .tw-camera")).toBeHidden();
+  await expect(page.locator("body > .tw-camera")).toBeHidden();
 
   const chooser = page.waitForEvent("filechooser");
   await gallery.click();
@@ -159,4 +159,47 @@ test("Selfie, Photo and Image URL controls run their own actions with readable l
   });
   await imageUrl.click();
   expect(promptSeen).toBe(true);
+});
+
+
+test("four small photo stickers flow across the writing page instead of taking full-width rows", async ({ page }) => {
+  await openApp(page);
+  await page.locator(".letter-canvas").evaluate(canvas => {
+    canvas.replaceChildren();
+    for (let index = 0; index < 4; index++) {
+      const wrapper = document.createElement("span");
+      wrapper.className = "deletable-inline-photo is-photo-sticker";
+      wrapper.dataset.width = "96";
+      wrapper.dataset.stickerStyle = "circle";
+      const image = document.createElement("img");
+      image.className = "inline-photo photo-sticker";
+      image.dataset.stickerStyle = "circle";
+      image.alt = "Test photo " + (index + 1);
+      image.style.width = "96px";
+      image.style.maxWidth = "100%";
+      image.style.height = "auto";
+      wrapper.append(image);
+      canvas.append(wrapper);
+    }
+  });
+  const positions = await page.locator(".letter-canvas .deletable-inline-photo").evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top };
+    }));
+  expect(positions).toHaveLength(4);
+  const firstRow = positions.filter(position => Math.abs(position.top - positions[0].top) < 4);
+  expect(firstRow.length).toBeGreaterThanOrEqual(3);
+  expect(positions[1].left).toBeGreaterThan(positions[0].left);
+});
+
+test("selfie camera opens in a centred page-level modal", async ({ page }) => {
+  await openApp(page);
+  await page.locator("#activePair .tw-make > .tw-photo-action").nth(0).click();
+  const camera = page.locator("body > .tw-camera");
+  await expect(camera).toBeVisible();
+  expect(await camera.evaluate(node => getComputedStyle(node).position)).toBe("fixed");
+  expect(await camera.evaluate(node => getComputedStyle(node).zIndex)).toBe("10000");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(camera).toBeHidden();
 });

@@ -994,6 +994,17 @@
     }
     node.classList?.toggle("is-photo-sticker", Boolean(style));
     image.classList?.toggle("photo-sticker", Boolean(style));
+    // Inset the full photo into the safe interior of each silhouette before clipping.
+    const inset = {
+      circle: [.13,.13,.13,.13],
+      heart: [.16,.20,.22,.20],
+      star: [.20,.20,.20,.20]
+    }[style];
+    image.style.padding = inset
+      ? inset.map(value => Math.round(value * selectedWidth) + "px").join(" ")
+      : "";
+    image.style.boxSizing = "border-box";
+    image.style.background = inset ? "#fbd3e4" : "";
     Object.assign(image.style, {
       width: selectedWidth + "px",
       maxWidth: "100%",
