@@ -134,7 +134,16 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
       (pair.owner_uid === user.uid || pair.partner_uid === user.uid)
     );
     if (active) {
-      return { pairId: prepared.pairId, ownerUid: active.owner_uid, keyBackup };
+      let keyBackupSynced = false;
+      if (keyBackup) {
+        try {
+          await savePrivateSpaceKeyBackup(user, prepared.pairId, keyBackup);
+          keyBackupSynced = true;
+        } catch {
+          // The invitation committed; keep the available local backup if sync is offline.
+        }
+      }
+      return { pairId: prepared.pairId, ownerUid: active.owner_uid, keyBackup, keyBackupSynced };
     }
     if (spaces) await removePairSecret(prepared.pairId).catch(() => {});
     throw error;
