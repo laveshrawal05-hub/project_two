@@ -2168,6 +2168,19 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
   $("deleteSpaceNow").addEventListener("click", deleteCurrentSpace);
 
+  $("recoveryFile").addEventListener("change", () => {
+    const file = $("recoveryFile").files?.[0];
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (name.endsWith("-encrypted-export.json")) {
+      setText("recoveryStatus", "This file is an encrypted diary data export, not a private key backup. It cannot unlock another device.");
+    } else if (name.endsWith("-key-backup.json")) {
+      setText("recoveryStatus", "Encrypted key backup selected. Enter its recovery passphrase, then tap “Restore from file”.");
+    } else {
+      setText("recoveryStatus", "File selected. Only a valid -key-backup.json file can restore the private key.");
+    }
+  });
+
   $("restoreAccountKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
     const pairId = activePair.pair_id;
@@ -2216,8 +2229,15 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const recoveryEpoch = activeSpaceEpoch;
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
-    if (!file || !passphrase) {
-      setText("recoveryStatus", "Choose the encrypted recovery file and enter its passphrase.");
+    if (!file) {
+      setText("recoveryStatus", "Choose an encrypted key-backup file first.");
+      return;
+    }
+    if (!passphrase) {
+      setText("recoveryStatus", file.name.toLowerCase().endsWith("-encrypted-export.json")
+        ? "This is an encrypted diary data export, not a key backup. It cannot unlock the diary."
+        : "Enter the recovery passphrase for this encrypted key backup.");
+      $("recoveryPassphrase").focus();
       return;
     }
     $("restoreKey").disabled = true;
