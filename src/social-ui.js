@@ -124,4 +124,54 @@
   pair.addEventListener("click", event => {
     if (event.target.closest(".settings-screen-head button")) markActive("write");
   });
+
+  // v6: write anywhere, mood chips, hearts
+  const editor = pair.querySelector(".letter-canvas");
+  if (editor) {
+    let filler = null, added = "";
+    const sync = () => editor.dispatchEvent(new Event("input", { bubbles: true }));
+    const dropFiller = () => { if (filler?.isConnected && filler.data === added) { filler.remove(); sync(); } filler = null; };
+    editor.addEventListener("click", e => {
+      if (e.target !== editor || !e.detail) return;
+      dropFiller();
+      const box = editor.getBoundingClientRect(), css = getComputedStyle(editor);
+      const all = document.createRange(); all.selectNodeContents(editor);
+      const has = editor.textContent.length > 0;
+      const bottom = has ? all.getBoundingClientRect().bottom : box.top + parseFloat(css.paddingTop);
+      if (e.clientY <= bottom + 4) return;
+      const ctx = document.createElement("canvas").getContext("2d"); ctx.font = css.font;
+      const lines = Math.floor((e.clientY - bottom) / (parseFloat(css.lineHeight) || 32)) + (has ? 1 : 0);
+      const spaces = Math.max(0, Math.floor((e.clientX - box.left - parseFloat(css.paddingLeft)) / ctx.measureText(" ").width) - 1);
+      // Zero-width spaces survive trim() and give the new line its height.
+      added = (has ? "" : "\u200B") + "\n".repeat(lines) + " ".repeat(spaces) + "\u200B";
+      filler = document.createTextNode(added); editor.append(filler);
+      getSelection().collapse(filler, added.length); sync();
+    });
+    pair.addEventListener("submit", dropFiller, true);
+  }
+  const mood = document.createElement("div");
+  mood.className = "tw-mood";
+  for (const face of ["🥰", "😊", "🥺", "😴", "😤", "🤗"]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = face; b.setAttribute("aria-label", "Mood " + face);
+    b.addEventListener("click", () => { const t = $("recordTitle"); if (!t.value || t.value.startsWith("Mood ")) t.value = "Mood " + face; });
+    mood.append(b);
+  }
+  $("recordForm")?.prepend(mood);
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  document.addEventListener("click", e => {
+    if (still || !e.target.closest?.(".tw-mood button,.sticker-choice,.emoji-choice,#saveRecord")) return;
+    for (let i = 0; i < 6; i++) {
+      const s = document.createElement("span");
+      s.textContent = "💗"; s.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:99;pointer-events:none`;
+      document.body.append(s);
+      s.animate([{ opacity: 1 }, { opacity: 0, transform: `translate(${(i - 2.5) * 22}px,${-60 - (i % 3) * 22}px) scale(1.4)` }], { duration: 800 }).onfinish = () => s.remove();
+    }
+  }, true);
+  if (!still) ["💗","✨","🌸","💌","🎀","💕","⭐","🦋"].forEach((face, i) => {
+    const s = document.createElement("span");
+    s.className = "tw-float"; s.textContent = face; s.setAttribute("aria-hidden", "true");
+    s.style.left = 4 + i * 12 + "%"; s.style.animationDelay = -i * 1.7 + "s";
+    $("auth")?.append(s);
+  });
 })();
