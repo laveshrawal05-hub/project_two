@@ -143,10 +143,8 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 .tw-mine img[data-sticker-style="circle"]{border-radius:50%;object-fit:cover}
 .tw-mine img[data-sticker-style]:not([data-sticker-style="circle"]){border-radius:0;object-fit:contain}
 
-/* Circle keeps the legacy round-photo look; other shapes are already baked into PNG/WebP. */
+/* Sticker shapes are rendered from original encrypted photo data and saved metadata. */
 #activePair .inline-photo.photo-sticker[data-sticker-style="circle"]{border-radius:50%!important;border:4px solid #fff;box-shadow:0 0 0 2px var(--pink),0 4px 12px #c72f6c40;object-fit:cover}
-#activePair .inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent;object-fit:contain!important}
-#activePair .letter-canvas img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]),#activePair .record-card img.inline-photo.photo-sticker[data-sticker-style]:not([data-sticker-style="circle"]){max-height:none!important}
 
 
 /* Sticker controls: the selector changes photo metadata only; action buttons keep
@@ -181,3 +179,9 @@ html body summary{min-height:44px;padding-block:10px;line-height:24px}
 #activePair .tw-mine img[data-sticker-style="star"]{clip-path:polygon(50% 0%,61% 34%,98% 36%,69% 58%,79% 95%,50% 73%,21% 95%,31% 58%,2% 36%,39% 34%);border-radius:0}
 #activePair .tw-mine img[data-sticker-style="polaroid"]{border-radius:0;border:5px solid #fff;border-bottom-width:14px;box-shadow:0 2px 8px #57364a35}
 #activePair .tw-mine img[data-sticker-style="washi"]{border-radius:0;border:5px solid #fff;box-shadow:0 2px 8px #57364a35}
+
+#activePair .deletable-inline-photo[data-sticker-style="polaroid"]::after{
+  content:attr(data-sticker-caption);display:block;min-height:16px;margin:4px 2px -18px;
+  color:#69475b;text-align:center;font:12px/1.2 Kalam,cursive;overflow-wrap:anywhere
+}
+#activePair .saved-photo-sticker[data-sticker-style="polaroid"]{padding:7px 7px 23px;background:#fff;box-shadow:0 3px 12px #57364a35}
