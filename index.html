@@ -1612,8 +1612,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
   document.addEventListener("tw:privacy-unlock-request", async event => {
     if (!currentUser || !activePair || !privacyPinConfigured) return;
+    const unlockPairId = activePair.pair_id;
+    const unlockUserId = currentUser.uid;
+    const unlockEpoch = activeSpaceEpoch;
     try {
-      const matched = await verifyPrivacyPin(activePair.pair_id, event.detail?.pin);
+      const matched = await verifyPrivacyPin(unlockPairId, event.detail?.pin);
+      if (activeSpaceEpoch !== unlockEpoch || currentUser?.uid !== unlockUserId ||
+          activePair?.pair_id !== unlockPairId) return;
       if (!matched) {
         document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", {
           detail: { ok: false, message: "That PIN did not match. Try again." }
@@ -1627,23 +1632,33 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       if (activeTab === "photos") await renderPhotos();
       else await renderRecords();
     } catch (error) {
-      document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", {
-        detail: { ok: false, message: error.message || "Could not verify the local privacy PIN." }
-      }));
+      if (activeSpaceEpoch === unlockEpoch && currentUser?.uid === unlockUserId &&
+          activePair?.pair_id === unlockPairId) {
+        document.dispatchEvent(new CustomEvent("tw:privacy-unlock-result", {
+          detail: { ok: false, message: error.message || "Could not verify the local privacy PIN." }
+        }));
+      }
     }
   });
 
   document.addEventListener("tw:privacy-pin-remove", async event => {
     if (!currentUser || !activePair || !privacyPinConfigured || privacyLocked) return;
+    const removePairId = activePair.pair_id;
+    const removeUserId = currentUser.uid;
+    const removeEpoch = activeSpaceEpoch;
     try {
-      const matched = await verifyPrivacyPin(activePair.pair_id, event.detail?.pin);
+      const matched = await verifyPrivacyPin(removePairId, event.detail?.pin);
+      if (activeSpaceEpoch !== removeEpoch || currentUser?.uid !== removeUserId ||
+          activePair?.pair_id !== removePairId) return;
       if (!matched) {
         document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
           detail: { action: "remove", ok: false, message: "The current PIN did not match." }
         }));
         return;
       }
-      await clearPrivacyPin(activePair.pair_id);
+      await clearPrivacyPin(removePairId);
+      if (activeSpaceEpoch !== removeEpoch || currentUser?.uid !== removeUserId ||
+          activePair?.pair_id !== removePairId) return;
       privacyPinConfigured = false;
       privacyLocked = false;
       clearPrivacyIdleLock();
@@ -1655,9 +1670,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
       setStatus("Set a new device PIN before opening your memories.");
     } catch (error) {
-      document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
-        detail: { action: "remove", ok: false, message: error.message || "Could not remove the local privacy PIN." }
-      }));
+      if (activeSpaceEpoch === removeEpoch && currentUser?.uid === removeUserId &&
+          activePair?.pair_id === removePairId) {
+        document.dispatchEvent(new CustomEvent("tw:privacy-pin-result", {
+          detail: { action: "remove", ok: false, message: error.message || "Could not remove the local privacy PIN." }
+        }));
+      }
     }
   });
 
