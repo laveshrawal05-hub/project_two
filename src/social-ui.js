@@ -229,9 +229,19 @@
     const row = document.createElement("div"), mine = document.createElement("div");
     row.className = "tw-make"; mine.className = "tw-mine";
     const send = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
+    const styleControls = document.createElement("div");
+    styleControls.className = "tw-sticker-controls";
+    const styleLabel = document.createElement("label");
+    styleLabel.className = "tw-sticker-style-label";
     const stylePicker = document.createElement("select");
+    stylePicker.id = "twStickerStyle";
     stylePicker.className = "tw-sticker-style";
-    stylePicker.setAttribute("aria-label", "Photo sticker style");
+    styleLabel.htmlFor = stylePicker.id;
+    styleLabel.textContent = "Photo sticker shape";
+    stylePicker.setAttribute("aria-label", "Photo sticker shape");
+    const styleHint = document.createElement("small");
+    styleHint.className = "tw-sticker-style-hint";
+    styleHint.textContent = "Select a photo in your diary to reshape it. New photos use this shape.";
     const styles = [
       ["circle", "Circle"],
       ["heart", "Heart"],
@@ -450,12 +460,16 @@
       const file = galleryInput.files?.[0]; galleryInput.value = "";
       if (file) makeSticker(file);
     });
-    row.append(button("selfie", "📸", openCamera), button("gallery", "🖼️", () => galleryInput.click()), galleryInput);
-    row.append(stylePicker, caption);
-    row.append(button("imageUrl", "🔗", () => {
-      const url = window.prompt("Paste a direct image URL (JPG, PNG or WebP):");
-      if (url?.trim()) send("tw:upload-inline-photo-url", { url: url.trim() });
-    }));
+    row.append(
+      button("selfie", "📸", openCamera, "tw-photo-action"),
+      button("gallery", "🖼️", () => galleryInput.click(), "tw-photo-action"),
+      galleryInput,
+      button("imageUrl", "🔗", () => {
+        const url = window.prompt("Paste a direct image URL (JPG, PNG or WebP):");
+        if (url?.trim()) send("tw:upload-inline-photo-url", { url: url.trim() });
+      }, "tw-photo-action")
+    );
+    styleControls.append(styleLabel, stylePicker, caption, styleHint);
 
     const storeKey = "tw_my_stickers";
     const migrationKey = "tw_my_stickers_pair_scoped_v1";
@@ -525,7 +539,9 @@
       mine.replaceChildren();
     });
     tray.closest("details").addEventListener("toggle", event => { if (event.target.open) paintMine(); });
-    tray.prepend(row, mine);
+    // Keep the photo actions and sticker-shape controls in separate UI regions.
+    // The shape selector updates photo stickers only; it never styles an action button.
+    tray.prepend(row, styleControls, mine);
     paintLabels();
   }
 })();
