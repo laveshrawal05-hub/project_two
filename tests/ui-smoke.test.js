@@ -627,12 +627,12 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-1'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-2'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
-  assert.match(html, /src\/social-ui\.css\?v=9/);
-  assert.match(html, /src\/social-ui\.js\?v=5/);
+  assert.match(html, /src\/social-ui\.css\?v=10/);
+  assert.match(html, /src\/social-ui\.js\?v=6/);
   assert.ok(html.includes('id="diaryTab"'));
   assert.ok(html.includes('id="photosTab"'));
   assert.ok(html.includes('id="pairIdentityPanel"'));
