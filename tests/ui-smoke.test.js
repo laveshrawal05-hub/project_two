@@ -32,10 +32,12 @@ test("pairing, recovery, export and deletion controls are present", () => {
   }
   assert.doesNotMatch(html, /localStorage/);
   assert.doesNotMatch(html, /window\.prompt/);
-  assert.match(html, /Optional: set up encrypted account recovery/);
+  assert.match(html, /Secure your diary for a new device \(required\)/);
   assert.match(html, /<summary>Restore this diary on a new device<\/summary>/);
-  assert.match(html, /this browser remains the only copy of the key/);
+  assert.match(html, /recovery phrase of at least 12 characters/);
   assert.match(html, /Your encrypted key backup is saved to your account/);
+  assert.match(html, /Set a recovery phrase of at least 12 characters/);
+  assert.match(html, /if \(passphrase\.length < 12 \|\| passphrase\.length > 256\)/);
   assert.match(html, /This is an encrypted diary data export, not a key backup/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
