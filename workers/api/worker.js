@@ -776,11 +776,13 @@ async function pairDeletion(request, env, uid, pairId, action) {
         .bind(pairId, pairId, uid, uid),
       env.DB.prepare("DELETE FROM pair_deletions WHERE pair_id = ? AND " + memberScope)
         .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM pair_key_backups WHERE pair_id = ? AND " + memberScope)
+        .bind(pairId, pairId, uid, uid),
       env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
         AND (owner_uid = ? OR partner_uid = ?)`)
         .bind(pairId, uid, uid)
     ]);
-    if ((results[5]?.meta?.changes || 0) !== 1) {
+    if ((results[6]?.meta?.changes || 0) !== 1) {
       return json({ error: "This private space has already ended or is no longer available." }, 409, origin);
     }
     return json({ deleted: true }, 200, origin);
