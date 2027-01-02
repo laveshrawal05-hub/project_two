@@ -643,7 +643,7 @@ test("photo listing supports a bounded cursor and a compact sync revision", asyn
   assert.equal(second.status, 200);
   assert.deepEqual(second.body.photos, [rows[40]]);
   assert.equal(second.body.nextCursor, null);
-  assert.match(queries[2].sql, /created_at < \? OR \(created_at = \? AND media_id < \?\)/);
+  assert.match(queries[1].sql, /created_at < \? OR \(created_at = \? AND media_id < \?\)/);
 });
 
 test("photo and diary write endpoints enforce per-user hourly limits", async () => {
@@ -672,7 +672,7 @@ test("photo and diary write endpoints enforce per-user hourly limits", async () 
       async batch(statements) {
         assert.ok(statements.length >= 2);
         assert.match(statements[0].sql, /INSERT INTO rate_limits/);
-        assert.ok(statements[0].params.includes(scenario.action));
+        assert.ok(statements[0].values.includes(scenario.action));
         const insert = statements.find(statement => /INSERT INTO (media|entries)/.test(statement.sql));
         assert.ok(insert);
         return [
