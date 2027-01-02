@@ -480,6 +480,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 
   function offerKeyBackup(pairId, backupText, syncedToAccount = false) {
     if (typeof backupText !== "string" || !backupText) return;
+    const syncMarker = currentUser ? "tw_key_backup_synced_" + currentUser.uid + "_" + pairId : null;
+    if (syncedToAccount && syncMarker) {
+      try { sessionStorage.setItem(syncMarker, "yes"); } catch {}
+    }
     try { sessionStorage.setItem("tw_key_backup_" + pairId, backupText); } catch {
       // The download link below still works when session storage is unavailable.
     }
@@ -522,7 +526,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     if (!saved) return;
     offerKeyBackup(pairId, saved);
-    const syncMarker = "tw_key_backup_synced_" + pairId;
+    const syncMarker = currentUser ? "tw_key_backup_synced_" + currentUser.uid + "_" + pairId : null;
     let alreadySynced = false;
     try { alreadySynced = sessionStorage.getItem(syncMarker) === "yes"; } catch {}
     if (!alreadySynced && currentUser) {
