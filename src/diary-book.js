@@ -1115,8 +1115,15 @@
   editor.addEventListener("focus", rememberCaret);
   editor.addEventListener("blur", rememberCaret);
   editor.addEventListener("paste", event => {
-    event.preventDefault();
     const plain = event.clipboardData?.getData("text/plain") || "";
+    const pastedUrl = plain.trim();
+    if (/^https?:\\/\\/[^\\s]+$/i.test(pastedUrl)) {
+      event.preventDefault();
+      rememberCaret();
+      document.dispatchEvent(new CustomEvent("tw:upload-inline-photo-url", { detail: { url: pastedUrl } }));
+      return;
+    }
+    event.preventDefault();
     if (plain) insertNode(document.createTextNode(plain));
   });
   form.addEventListener("submit", syncEditor, true);
