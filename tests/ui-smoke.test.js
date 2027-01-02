@@ -941,3 +941,17 @@ test("transparent sticker bytes retain their image format in encrypted media dow
   assert.match(media, /canvasBlob\(canvas, quality, "image\/png"\)/);
 });
 
+test("Add a little magic photo action buttons force visible high-contrast labels", async () => {
+  const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
+  const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(css, /sticker-picker \.tw-make>button,[\s\S]*?color:#fff!important;[\s\S]*?-webkit-text-fill-color:#fff!important/);
+  assert.match(css, /sticker-picker \.tw-make>button span/);
+  assert.match(css, /sticker-picker \.tw-make>button:is\(:hover,:focus,:active\)/);
+  assert.match(css, /sticker-picker>summary,[\s\S]*?color:#fff!important/);
+  assert.match(ui, /row\.append\(button\("selfie"/);
+  assert.match(ui, /button\("gallery"/);
+  assert.match(ui, /button\("imageUrl"/);
+  assert.match(html, /src\/social-ui\.css\?v=13/);
+});
+
