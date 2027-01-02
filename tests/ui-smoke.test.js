@@ -990,7 +990,7 @@ test("photo action buttons keep separate handlers and pair-scoped sticker shelve
   assert.match(ui, /button\("selfie", "📸", openCamera\)/);
   assert.match(ui, /button\("gallery", "🖼️", \(\) => galleryInput\.click\(\)\)/);
   assert.match(ui, /button\("imageUrl", "🔗", \(\) =>/);
-  assert.match(ui, /activePairId = event\.detail\?\.pairId/);
+  assert.match(ui, /activePairId = typeof event\.detail\?\.pairId === "string"/);
   assert.match(ui, /entry\.pairId !== activePairId/);
   assert.match(ui, /pairId: activePairId/);
   assert.match(html, /tw:active-pair-changed/);
