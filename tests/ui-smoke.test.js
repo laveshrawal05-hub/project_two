@@ -649,6 +649,7 @@ test("social mobile styles provide a safe-area bottom bar and keep diary writing
   const css = await readFile(new URL("../src/social-ui.css", import.meta.url), "utf8");
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(css, /\.tw-nav\{transition:visibility 0s \.4s\}/);
+  assert.doesNotMatch(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{display:none!important\}/);
   assert.match(css, /body:has\(:is\(textarea,input,\[contenteditable="true"\]\):focus\) \.tw-nav\{visibility:hidden;transition-delay:0s\}/);
   const ui = await readFile(new URL("../src/social-ui.js", import.meta.url), "utf8");
   assert.match(ui, /b\.addEventListener\("pointerdown", event => event\.preventDefault\(\)\)/);
