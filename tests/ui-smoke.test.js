@@ -378,7 +378,7 @@ test("Our Story pagination uses one locally dated page with stacked message bloc
   assert.match(book, /\.record-entry-body\{position:relative/);
   assert.match(book, /const placementRoot = object\.closest\("\.letter-canvas,\.record-entry-body"\)/);
   assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
-  assert.match(html, /className = "record-day"/);
+  assert.match(html, /day\.className = "record-card record-day"/);
   assert.match(html, /className = "record-message"/);
   assert.match(html, /time\.className = "record-message-time"/);
   assert.match(html, /body\.dataset\.entryContent = String\(item\.id\)/);
