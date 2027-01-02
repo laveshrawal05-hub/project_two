@@ -174,4 +174,52 @@
     s.style.left = 4 + i * 12 + "%"; s.style.animationDelay = -i * 1.7 + "s";
     $("auth")?.append(s);
   });
+
+  // v7: make a sticker from your own picture
+  const tray = pair.querySelector(".sticker-tray");
+  if (tray) {
+    translations.selfie = ["Selfie sticker", "सेल्फ़ी स्टिकर"];
+    translations.gallery = ["Photo sticker", "फ़ोटो स्टिकर"];
+    const row = document.createElement("div"), mine = document.createElement("div");
+    row.className = "tw-make"; mine.className = "tw-mine";
+    const send = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
+    async function makeSticker(source) {
+      try {
+        const bitmap = await createImageBitmap(source);
+        const side = Math.min(bitmap.width, bitmap.height), canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 480;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 480, 480);
+        ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 480, 480);
+        bitmap.close();
+        canvas.toBlob(blob => blob && send("tw:upload-inline-photo",
+          { file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }) }), "image/jpeg", 0.85);
+      } catch { $("appStatus").textContent = "Could not read this photo."; }
+    }
+    for (const [key, icon, capture] of [["selfie", "📸", true], ["gallery", "🖼️", false]]) {
+      const input = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
+      if (capture) input.setAttribute("capture", "user");
+      input.addEventListener("change", () => { const file = input.files?.[0]; input.value = ""; if (file) makeSticker(file); });
+      row.append(button(key, icon, () => input.click()), input);
+    }
+    const storeKey = "tw_my_stickers";
+    const saved = () => { try { return JSON.parse(localStorage.getItem(storeKey)) || []; } catch { return []; } };
+    function paintMine() {
+      mine.replaceChildren(...saved().map(mediaId => {
+        const b = document.createElement("button"), img = document.createElement("img");
+        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; b.append(img);
+        b.addEventListener("click", () => send("tw:inline-photo-uploaded", { mediaId, width: 96 }));
+        send("tw:load-inline-photo", { image: img, mediaId });
+        return b;
+      }));
+    }
+    document.addEventListener("tw:inline-photo-uploaded", event => {
+      if (event.detail?.width !== 96) return;
+      try { localStorage.setItem(storeKey, JSON.stringify([...new Set([event.detail.mediaId, ...saved()])].slice(0, 8))); } catch {}
+      paintMine();
+    });
+    tray.closest("details").addEventListener("toggle", event => { if (event.target.open) paintMine(); });
+    tray.prepend(row, mine);
+    paintLabels();
+  }
 })();
