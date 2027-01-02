@@ -38,6 +38,12 @@ test("pairing, recovery, export and deletion controls are present", () => {
   assert.match(html, /Your encrypted key backup is saved to your account/);
   assert.match(html, /Set a recovery phrase of at least 12 characters/);
   assert.match(html, /if \(passphrase\.length < 12 \|\| passphrase\.length > 256\)/);
+  assert.match(html, /tw_key_backup_" \+ currentUser\.uid \+ "_"/);
+  assert.match(html, /tw_key_backup_synced_" \+ currentUser\.uid \+ "_"/);
+  for (const id of ["inviteRecoveryPassphrase", "inviteRecoveryConfirm", "createRecoveryPassphrase",
+    "confirmCreateRecoveryPassphrase", "additionalRecoveryPassphrase", "additionalRecoveryConfirm"]) {
+    assert.match(html, new RegExp('id="' + id + '"[^>]*required'));
+  }
   assert.match(html, /This is an encrypted diary data export, not a key backup/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
