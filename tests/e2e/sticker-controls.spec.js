@@ -28,7 +28,7 @@ async function openApp(page) {
     route.fulfill({ status: 200, headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" }, body: firebaseAuthStub }));
   await page.goto("/");
   await page.waitForFunction(() =>
-    window.__testAuthListenerReady && Boolean(document.querySelector(".tw-make .tw-sticker-style")));
+    window.__testAuthListenerReady && Boolean(document.querySelector(".tw-sticker-controls .tw-sticker-style")));
   // Open the real diary cover first; it intentionally blocks dashboard clicks until opened.
   const diaryCover = page.locator("#tw-cover .tw-front");
   if (await diaryCover.count()) {
@@ -72,8 +72,8 @@ async function openApp(page) {
 
 test("shape selector changes a selected photo sticker and leaves action buttons unchanged", async ({ page }) => {
   await openApp(page);
-  const selfie = page.locator("#activePair .tw-make > button").nth(0);
-  const shapePicker = page.locator("#activePair .tw-make > .tw-sticker-style");
+  const selfie = page.locator("#activePair .tw-make > .tw-photo-action").nth(0);
+  const shapePicker = page.locator("#activePair .tw-sticker-controls > .tw-sticker-style");
   const initialRadius = await selfie.evaluate(node => getComputedStyle(node).borderRadius);
   const initialLabelColor = await selfie.locator("span").nth(1).evaluate(node =>
     getComputedStyle(node).webkitTextFillColor);
@@ -99,10 +99,14 @@ test("shape selector changes a selected photo sticker and leaves action buttons 
 
   expect(await selfie.evaluate(node => getComputedStyle(node).borderRadius)).toBe(initialRadius);
   expect(initialRadius).toBe("99px");
+  expect(await selfie.evaluate(node => getComputedStyle(node).fontSize)).toBe("16px");
   expect(await selfie.evaluate(node => getComputedStyle(node).color)).toBe("rgb(255, 255, 255)");
   expect(await selfie.locator("span").nth(1).evaluate(node =>
     getComputedStyle(node).webkitTextFillColor)).toBe(initialLabelColor);
   expect(initialLabelColor).toBe("rgb(255, 255, 255)");
+  expect(await selfie.evaluate(node => getComputedStyle(node).fontSize)).toBe("16px");
+  expect(await shapePicker.evaluate(node => node.closest(".tw-make"))).toBeNull();
+  expect(await page.locator("#activePair .tw-make > .tw-photo-action").count()).toBe(3);
 
   await shapePicker.selectOption("polaroid");
   const caption = page.getByRole("textbox", { name: "Polaroid caption" });
@@ -113,7 +117,7 @@ test("shape selector changes a selected photo sticker and leaves action buttons 
 
 test("Selfie, Photo and Image URL controls run their own actions with readable labels", async ({ page }) => {
   await openApp(page);
-  const actionButtons = page.locator("#activePair .tw-make > button");
+  const actionButtons = page.locator("#activePair .tw-make > .tw-photo-action");
   const selfie = actionButtons.nth(0);
   const gallery = actionButtons.nth(1);
   const imageUrl = actionButtons.nth(2);
@@ -127,7 +131,9 @@ test("Selfie, Photo and Image URL controls run their own actions with readable l
     expect(await button.locator("span").nth(1).evaluate(node =>
       getComputedStyle(node).webkitTextFillColor)).toBe("rgb(255, 255, 255)");
     expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe("99px");
+    expect(await button.evaluate(node => getComputedStyle(node).fontSize)).toBe("16px");
   }
+  expect(await page.locator("#activePair .tw-sticker-controls .tw-photo-action").count()).toBe(0);
 
   await selfie.click();
   await expect(page.locator("#activePair .tw-camera")).toBeVisible();
