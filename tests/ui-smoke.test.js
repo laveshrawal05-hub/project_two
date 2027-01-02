@@ -605,7 +605,7 @@ test("first use requires a local privacy PIN before diary records can open", asy
   const flow = html.slice(start, end);
   assert.match(flow, /privacyPinConfigured \? String\(privacyLocked\) : "pin-required"/);
   assert.match(flow, /if \(!privacyPinConfigured\)[\s\S]*?tw:privacy-pin-required[\s\S]*?return;/);
-  assert.match(html, /detail: \{ action: "set", ok: true, message: "Your device PIN was created successfully/);
+  assert.match(html, /showPinResult\(true, "Your device PIN was created successfully/);
   assert.match(html, /tw:privacy-lock-state", \{ detail: \{ locked: false \} \}\)/);
   assert.match(html, /new Event\("tw:open-diary-book"\)/);
   assert.match(html, /Open or join a private space before setting its device PIN/);
