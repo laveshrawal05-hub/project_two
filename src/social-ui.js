@@ -255,43 +255,19 @@
         caption: caption.value.trim().slice(0, 42)
       });
     });
+    caption.addEventListener("input", () => {
+      if (stylePicker.value === "polaroid") {
+        send("tw:photo-sticker-caption-change", { caption: caption.value.trim().slice(0, 42) });
+      }
+    });
     document.addEventListener("tw:photo-sticker-selected", event => {
       const style = event.detail?.style;
       if (!styles.some(([value]) => value === style)) return;
       stylePicker.value = style;
+      caption.value = event.detail?.caption || "";
       caption.hidden = style !== "polaroid";
     });
 
-    function roundedRect(ctx, x, y, width, height, radius) {
-      const r = Math.min(radius, width / 2, height / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + r, y); ctx.lineTo(x + width - r, y);
-      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-      ctx.lineTo(x + width, y + height - r);
-      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-      ctx.lineTo(x + r, y + height);
-      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-      ctx.closePath();
-    }
-    function shapePath(ctx, shape, c, r) {
-      ctx.beginPath();
-      if (shape === "heart") {
-        ctx.moveTo(c, c + r * 0.9);
-        ctx.bezierCurveTo(c - r * 1.6, c - r * 0.1, c - r * 0.7, c - r * 1.3, c, c - r * 0.45);
-        ctx.bezierCurveTo(c + r * 0.7, c - r * 1.3, c + r * 1.6, c - r * 0.1, c, c + r * 0.9);
-      } else if (shape === "star") {
-        for (let i = 0; i < 10; i++) {
-          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-          const distance = i % 2 ? r * 0.6 : r;
-          const x = c + distance * Math.cos(angle), y = c + distance * Math.sin(angle);
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-      } else {
-        ctx.arc(c, c, r, 0, Math.PI * 2);
-      }
-      ctx.closePath();
-    }
     function drawCover(ctx, bitmap, x, y, width, height) {
       const scale = Math.max(width / bitmap.width, height / bitmap.height);
       const sourceWidth = width / scale, sourceHeight = height / scale;
@@ -322,7 +298,8 @@
         send("tw:upload-inline-photo", {
           file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }),
           sticker: true,
-          stickerStyle: selectedStyle
+          stickerStyle: selectedStyle,
+          stickerCaption: selectedStyle === "polaroid" ? caption.value.trim().slice(0, 42) : ""
         });
       } catch (error) {
         $("appStatus").textContent = error.message || "Could not read this photo.";
@@ -512,7 +489,8 @@
         b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; img.dataset.stickerStyle = item.stickerStyle || "circle"; b.append(img);
         b.addEventListener("pointerdown", event => event.preventDefault());
         b.addEventListener("click", () => send("tw:inline-photo-uploaded", {
-          pairId: activePairId, mediaId: item.mediaId, width: 96, stickerStyle: item.stickerStyle
+          pairId: activePairId, mediaId: item.mediaId, width: 96,
+          stickerStyle: item.stickerStyle, stickerCaption: item.stickerCaption || ""
         }));
         send("tw:load-inline-photo", { image: img, mediaId: item.mediaId });
         return b;
@@ -524,7 +502,8 @@
       const item = {
         pairId: activePairId,
         mediaId: event.detail.mediaId,
-        stickerStyle: event.detail.stickerStyle || "circle"
+        stickerStyle: event.detail.stickerStyle || "circle",
+        stickerCaption: typeof event.detail.stickerCaption === "string" ? event.detail.stickerCaption.slice(0, 42) : ""
       };
       if (!/^[0-9a-f-]{36}$/i.test(item.mediaId || "")) return;
       try {
