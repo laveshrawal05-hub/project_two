@@ -18,9 +18,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install project and browser-test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run Firestore, crypto, invitation and recovery tests
+        run: npm run test:rules
+      - name: Run Firebase Storage rules tests
+        run: npm run test:storage
+      - name: Run Firebase Auth emulator tests
+        run: npm run test:auth
       - name: Run UI and privacy tests
         run: npm run test:ui
       - name: Run encrypted record validation tests
         run: node --test tests/record-validation.test.js
-      - name: Run invitation and Worker tests
+      - name: Run invitation and Worker API tests
         run: npm run test:worker
+      - name: Run real-browser end-to-end tests
+        run: npm run test:e2e
