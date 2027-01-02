@@ -455,10 +455,15 @@ test("an owner can revoke an unused pending invitation", async () => {
     },
     async batch(batchStatements) {
       statements.push(...batchStatements);
-      assert.equal(batchStatements.length, 2);
+      assert.equal(batchStatements.length, 3);
       assert.match(batchStatements[0].sql, /DELETE FROM invitations/);
-      assert.match(batchStatements[1].sql, /DELETE FROM pairs/);
-      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      assert.match(batchStatements[1].sql, /DELETE FROM pair_key_backups/);
+      assert.match(batchStatements[2].sql, /DELETE FROM pairs/);
+      return [
+        { meta: { changes: 1 } },
+        { meta: { changes: 0 } },
+        { meta: { changes: 1 } }
+      ];
     }
   };
   const result = await runAs(
@@ -470,7 +475,7 @@ test("an owner can revoke an unused pending invitation", async () => {
   );
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { revoked: true });
-  assert.equal(statements.length, 2);
+  assert.equal(statements.length, 3);
 });
 
 test("an active diary cannot be removed through pending invitation cancellation", async () => {
@@ -553,13 +558,14 @@ test("either member can delete only the selected private space", async () => {
       },
       async batch(statements) {
         batches.push(statements);
-        assert.equal(statements.length, 6);
+        assert.equal(statements.length, 7);
         return [
           { meta: { changes: 0 } },
           { meta: { changes: 2 } },
           { meta: { changes: 1 } },
           { meta: { changes: 1 } },
           { meta: { changes: 0 } },
+          { meta: { changes: 1 } },
           { meta: { changes: 1 } }
         ];
       }
@@ -572,15 +578,15 @@ test("either member can delete only the selected private space", async () => {
     assert.equal(result.status, 200);
     assert.deepEqual(result.body, { deleted: true });
     const statements = batches[0];
-    for (const table of ["pair_deletion_confirmations", "entries", "media", "invitations", "pair_deletions"]) {
+    for (const table of ["pair_deletion_confirmations", "entries", "media", "invitations", "pair_deletions", "pair_key_backups"]) {
       const statement = statements.find(item => item.sql.includes("DELETE FROM " + table));
       assert.ok(statement, "deletion includes " + table);
       assert.ok(statement.sql.includes("pair_id = ?"));
       assert.equal(statement.values[0], pairId);
       assert.match(statement.sql, /owner_uid = \? OR partner_uid = \?/);
     }
-    assert.match(statements[5].sql, /DELETE FROM pairs WHERE pair_id = \?/);
-    assert.deepEqual(statements[5].values, [pairId, uid, uid]);
+    assert.match(statements[6].sql, /DELETE FROM pairs WHERE pair_id = \?/);
+    assert.deepEqual(statements[6].values, [pairId, uid, uid]);
   }
 });
 
