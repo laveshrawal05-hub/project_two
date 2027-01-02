@@ -171,6 +171,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="additionalSpaceSetup" class="guide-note hidden">
             <strong>Create a separate invitation</strong>
             <p>This will not close or replace your current diary. You can cancel here, or return to your current space after the invitation is created.</p>
+            <details class="fold">
+              <summary>Optional: set up encrypted account recovery</summary>
+              <p class="field-hint">A recovery passphrase lets this new space restore on another device without a JSON file. It encrypts the key backup before it is saved to your account. Keep the phrase private.</p>
+              <div class="field"><label for="additionalRecoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="additionalRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="additionalRecoveryConfirm"><span>Confirm recovery passphrase</span></label><div class="password-control"><input id="additionalRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryConfirm" data-password-label="recovery passphrase confirmation" aria-label="Show recovery passphrase confirmation" aria-pressed="false">Show</button></div></div>
+            </details>
             <div class="action-row">
               <button class="primary" id="confirmCreateAdditionalSpace" type="button">Create invitation link</button>
               <button class="secondary" id="cancelCreateAdditionalSpace" type="button">Cancel</button>
@@ -200,8 +206,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">You've been invited ♡</h3>
             <p class="guide-note">This invitation is for <strong id="inviteSignedInEmail"></strong>. Check that this is the Google account the sender selected, then join.</p>
             <details class="fold">
-              <summary>Optional: protect a backup for a new device</summary>
-              <p class="field-hint">You can skip this for the simplest setup. Without a backup, clearing this browser's data or losing this device can permanently remove access to the diary.</p>
+              <summary>Optional: set up encrypted account recovery</summary>
+              <p class="field-hint">When you set a recovery passphrase, the app encrypts your key backup and saves it to your account. On a new device, sign in and enter this phrase once. You can skip it, but then this browser remains the only copy of the key.</p>
               <div class="field"><label for="inviteRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
               <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             </details>
@@ -211,8 +217,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">Invite your person ♡</h3>
             <p>Create a private one-time link and share it with the person you want to connect. Your diary and private messages will open after they accept.</p>
             <details class="fold">
-              <summary>Optional: protect a backup for a new device</summary>
-              <p class="field-hint">Skip this to get started quickly. Without a backup, clearing browser data or losing this device can permanently remove access to the diary.</p>
+              <summary>Optional: set up encrypted account recovery</summary>
+              <p class="field-hint">When you set a recovery passphrase, the app encrypts your key backup and saves it to your account. On a new device, sign in and enter this phrase once. You can skip it, but then this browser remains the only copy of the key.</p>
               <div class="field"><label for="createRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
               <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
             </details>
@@ -1844,21 +1850,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     if (inviteCreationInProgress) return;
 
-    const recoveryPassphrase = allowBackup ? $("createRecoveryPassphrase").value : "";
-    const confirmation = allowBackup ? $("confirmCreateRecoveryPassphrase").value : "";
+    const isAdditionalSpace = buttonId === "confirmCreateAdditionalSpace";
+    const recoveryInput = $(isAdditionalSpace ? "additionalRecoveryPassphrase" : "createRecoveryPassphrase");
+    const recoveryConfirmInput = $(isAdditionalSpace ? "additionalRecoveryConfirm" : "confirmCreateRecoveryPassphrase");
+    const recoveryPassphrase = (allowBackup || isAdditionalSpace) ? recoveryInput.value : "";
+    const confirmation = (allowBackup || isAdditionalSpace) ? recoveryConfirmInput.value : "";
     if ((recoveryPassphrase || confirmation) &&
         (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
-      const message = "Use at least 12 characters for an optional backup passphrase.";
+      const message = "Use at least 12 characters for the recovery passphrase.";
       setText(statusId, message);
       setStatus(message);
-      if (allowBackup) $("createRecoveryPassphrase").focus();
+      if (allowBackup || isAdditionalSpace) recoveryInput.focus();
       return;
     }
     if (recoveryPassphrase !== confirmation) {
       const message = "The two backup passphrases do not match.";
       setText(statusId, message);
       setStatus(message);
-      if (allowBackup) $("confirmCreateRecoveryPassphrase").focus();
+      if (allowBackup || isAdditionalSpace) recoveryConfirmInput.focus();
       return;
     }
 
@@ -1872,9 +1881,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const invite = await createPrivateSpaceInvite(
         currentUser, globalThis.location.href, recoveryPassphrase || null
       );
-      if (allowBackup) {
-        $("createRecoveryPassphrase").value = "";
-        $("confirmCreateRecoveryPassphrase").value = "";
+      if (allowBackup || isAdditionalSpace) {
+        recoveryInput.value = "";
+        recoveryConfirmInput.value = "";
       }
       offerKeyBackup(invite.pairId, invite.keyBackup, invite.keyBackupSynced === true);
       try {
@@ -2176,7 +2185,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     try {
       const backup = await getPrivateSpaceKeyBackup(currentUser, pairId);
       if (!backup) {
-        setText("recoveryStatus", "No encrypted key backup is saved to this account yet. Open the diary on the original device and save a recovery backup first, or choose an existing -key-backup.json file below.");
+        setText("recoveryStatus", "No encrypted key backup is saved to this account. Keep the original browser and its data safe. If you already have a -key-backup.json file, restore it below. Older spaces created without a key backup need a separate secure migration; an encrypted data export cannot replace the key.");
         return;
       }
       await restorePrivateSpaceKey(JSON.stringify(backup), passphrase, pairId);
@@ -2215,6 +2224,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     setText("recoveryStatus", "Checking and restoring your encrypted key…");
     try {
       const backupText = await file.text();
+      let backupPreview = null;
+      try { backupPreview = JSON.parse(backupText); } catch {}
+      if (backupPreview?.format === "project-two-encrypted-export") {
+        setText("recoveryStatus", "This is an encrypted diary data export, not a key backup. It cannot unlock the diary. Choose a -key-backup.json file or restore from your account.");
+        return;
+      }
       await restorePrivateSpaceKey(backupText, passphrase, recoveryPairId);
       if (activeSpaceEpoch !== recoveryEpoch || currentUser?.uid !== recoveryUserId ||
           activePair?.pair_id !== recoveryPairId) return;
