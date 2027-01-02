@@ -180,28 +180,81 @@
   if (tray) {
     translations.selfie = ["Selfie sticker", "सेल्फ़ी स्टिकर"];
     translations.gallery = ["Photo sticker", "फ़ोटो स्टिकर"];
+    translations.imageUrl = ["Image URL", "इमेज URL"];
     const row = document.createElement("div"), mine = document.createElement("div");
     row.className = "tw-make"; mine.className = "tw-mine";
     const send = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
     async function makeSticker(source) {
+      let bitmap;
       try {
-        const bitmap = await createImageBitmap(source);
+        bitmap = await createImageBitmap(source);
         const side = Math.min(bitmap.width, bitmap.height), canvas = document.createElement("canvas");
         canvas.width = canvas.height = 480;
         const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Could not prepare this sticker.");
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 480, 480);
         ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 480, 480);
-        bitmap.close();
-        canvas.toBlob(blob => blob && send("tw:upload-inline-photo",
-          { file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }) }), "image/jpeg", 0.85);
-      } catch { $("appStatus").textContent = "Could not read this photo."; }
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+        if (!blob) throw new Error("Could not prepare this sticker.");
+        send("tw:upload-inline-photo",
+          { file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }) });
+      } catch (error) {
+        $("appStatus").textContent = error.message || "Could not read this photo.";
+      } finally {
+        bitmap?.close?.();
+      }
     }
+
+    async function makeStickerFromUrl(rawUrl) {
+      let url;
+      try { url = new URL(rawUrl); } catch {
+        $("appStatus").textContent = "Paste a valid direct image URL.";
+        return;
+      }
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+        $("appStatus").textContent = "Use a public HTTPS or HTTP image URL.";
+        return;
+      }
+      try {
+        const response = await fetch(url.href, {
+          mode: "cors",
+          credentials: "omit",
+          referrerPolicy: "no-referrer"
+        });
+        if (!response.ok) throw new Error("Could not fetch that image URL.");
+        const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (!contentType.startsWith("image/") || contentType === "image/gif" || contentType === "image/svg+xml") {
+          throw new Error("Use a direct JPG, PNG or WebP image URL (not a webpage or GIF).");
+        }
+        const length = Number(response.headers.get("content-length") || 0);
+        if (length > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
+        const blob = await response.blob();
+        if (blob.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
+        if (!blob.type.toLowerCase().startsWith("image/")) {
+          throw new Error("That link did not return an image. Use a direct image URL.");
+        }
+        await makeSticker(blob);
+      } catch (error) {
+        $("appStatus").textContent = error instanceof TypeError
+          ? "This image host blocks direct access (CORS). Download the image, then use Photo sticker."
+          : (error.message || "Could not load that image URL.");
+      }
+    }
+
+    document.addEventListener("tw:upload-inline-photo-url", event => {
+      const url = typeof event.detail?.url === "string" ? event.detail.url.trim() : "";
+      if (url) makeStickerFromUrl(url);
+    });
     for (const [key, icon, capture] of [["selfie", "📸", true], ["gallery", "🖼️", false]]) {
       const input = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
       if (capture) input.setAttribute("capture", "user");
       input.addEventListener("change", () => { const file = input.files?.[0]; input.value = ""; if (file) makeSticker(file); });
       row.append(button(key, icon, () => input.click()), input);
     }
+    row.append(button("imageUrl", "🔗", () => {
+      const url = window.prompt("Paste a direct image URL (JPG, PNG or WebP):");
+      if (url?.trim()) send("tw:upload-inline-photo-url", { url: url.trim() });
+    }));
     const storeKey = "tw_my_stickers";
     const saved = () => { try { return JSON.parse(localStorage.getItem(storeKey)) || []; } catch { return []; } };
     function paintMine() {
