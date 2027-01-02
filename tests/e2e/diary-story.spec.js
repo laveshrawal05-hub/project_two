@@ -46,10 +46,10 @@ async function openApp(page) {
     "display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}" +
     "#activePair .tw-make{display:flex!important;visibility:visible!important;opacity:1!important}" +
     "#activePair .tw-make>button{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}" +
-    "#activePair .letter-canvas{min-height:180px!important}"
+    "#activePair .letter-canvas{min-height:180px!important}" +
+    "#activePair #records{display:block!important;visibility:visible!important;opacity:1!important}" +
+    "#activePair .book-page .record-card.current-page{display:block!important;visibility:visible!important;opacity:1!important}"
   });
-  const storyButton = page.locator('button[aria-label="Show memory pages"]');
-  if (await storyButton.count()) await storyButton.click();
 }
 
 async function makeFixture(page) {
@@ -92,9 +92,9 @@ async function makeFixture(page) {
     ];
     const groups = groupEntriesByLocalDate(entries);
     const records = document.getElementById("records");
-    records.replaceChildren(...groups.map(group => {
+    records.replaceChildren(...groups.map((group, groupIndex) => {
       const day = document.createElement("article");
-      day.className = "record-card record-day";
+      day.className = "record-card record-day" + (groupIndex === 0 ? " current-page" : "");
       day.dataset.dayKey = group.key;
       const heading = document.createElement("h4");
       heading.className = "record-day-heading";
@@ -160,6 +160,7 @@ test.describe("mobile daily story rendering", () => {
     expect(fixture.groups[0].ids).toEqual(["entry-1", "entry-2", "entry-3", "entry-old"]);
     expect(fixture.groups[1].key).toBe("2027-01-03");
     await expect(page.locator(".record-day")).toHaveCount(2);
+    await expect(page.locator(".record-day").first()).toBeVisible();
     await expect(page.locator(".record-day").first().locator(".record-message")).toHaveCount(4);
     await expect(page.locator('[data-entry-content="entry-old"]')).toContainText("An older plain entry.");
     await expect(page.locator('[data-entry-content="entry-old"] img.inline-sticker')).toHaveCount(1);
