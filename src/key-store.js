@@ -203,7 +203,12 @@ export async function removePairSecret(pairId) {
 export async function hasPairSecret(pairId) {
   const db = await openDatabase();
   const record = await transactionRequest(db, "readonly", store => store.get(pairId));
-  return Boolean(record?.key && record.key.extractable === false);
+  return Boolean(
+    record?.key &&
+    record.key.extractable === false &&
+    record.key.algorithm?.name === "HKDF" &&
+    Array.from(record.key.usages || []).includes("deriveKey")
+  );
 }
 
 

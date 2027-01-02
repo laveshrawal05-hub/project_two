@@ -1,3 +1,5 @@
+import { ENTRY_DOCUMENT_PREFIX, decodeEntryDocument, entryBodyPlainText } from "./diary-entry.js";
+
 const MAX_TEXT_LENGTH = 20_000;
 const ALLOWED_FIELDS = {
   diary: new Set(["title", "body"]),
@@ -17,7 +19,18 @@ export function validatePrivatePayload(type, payload) {
   }
   for (const key of keys) {
     const value = payload[key];
-    if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
+    if (typeof value !== "string") {
+      throw new Error(`Invalid private field: ${key}`);
+    }
+    if (key === "body" && value.startsWith(ENTRY_DOCUMENT_PREFIX)) {
+      const entryDocument = decodeEntryDocument(value);
+      if (entryBodyPlainText(value).length > MAX_TEXT_LENGTH) {
+        throw new Error("This diary entry is too long.");
+      }
+      const containsContent = entryDocument.o.length > 0 ||
+        entryDocument.b.some(block => block.r.length > 0);
+      if (!containsContent) throw new Error("Private field body cannot be empty.");
+    } else if (value.length > MAX_TEXT_LENGTH) {
       throw new Error(`Invalid private field: ${key}`);
     }
     // Diary titles are explicitly optional in the UI; the body remains required.

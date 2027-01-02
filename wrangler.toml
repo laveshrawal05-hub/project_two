@@ -7,6 +7,7 @@ workers_dev = true
 binding = "DB"
 database_name = "project-two-core"
 database_id = "3687a3d1-faa3-416a-80ad-8fdca22b88fd"
+migrations_dir = "workers/api/migrations"
 
 [vars]
 FIREBASE_PROJECT_ID = "project-two-904b3"

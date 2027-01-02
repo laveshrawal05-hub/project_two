@@ -84,6 +84,9 @@
     .guide-steps strong{color:var(--ink)}
     .guide-heading{font:17px Georgia,serif;color:var(--ink);margin:2px 0 8px}
     .field-hint{display:block;color:var(--muted);font-size:11px;line-height:1.55;margin-top:6px}
+    .recovery-setup{border:1px solid #efd3dd;border-radius:13px;padding:13px;margin:12px 0;background:#fff8fa;text-align:left}
+    .recovery-setup>strong{display:block;color:var(--ink);font:600 14px Georgia,serif;margin-bottom:6px}
+    .recovery-setup .field{margin:12px 0 4px}
     .guide-note{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff8fa;color:#795e6e;font-size:11px;line-height:1.65;margin:12px 0}
     .guide-note strong{color:var(--ink)}
     .help-details{margin:12px 0;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff}
@@ -147,7 +150,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         </div>
 </details>
 <p class="line">Sign in with Google. Your private memories are encrypted on this device.</p>
-<details class="fold"><summary>Need help?</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google sign-in didn’t open? Allow pop-ups and tap again.</p><p>New device? Open Settings → Advanced recovery, if you made an encrypted backup.</p></details>
+<details class="fold"><summary>Need help?</summary><img class="stk" src="assets/stickers/oops.svg" alt=""><p>Google sign-in didn’t open? Allow pop-ups and tap again.</p><p>New device? Sign in with Google and enter the recovery phrase you created for that diary.</p></details>
       </div>
       <div id="diary" class="welcome">
         <img class="stk" src="assets/stickers/duo.svg" alt="">
@@ -171,6 +174,12 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
           <div id="additionalSpaceSetup" class="guide-note hidden">
             <strong>Create a separate invitation</strong>
             <p>This will not close or replace your current diary. You can cancel here, or return to your current space after the invitation is created.</p>
+            <div class="recovery-setup">
+              <strong>Set recovery for this diary (required)</strong>
+              <p class="field-hint">Use at least 12 characters. The key is encrypted in your browser before being saved to your account. Keep the phrase in a password manager; it is needed once when restoring this diary on a new device.</p>
+              <div class="field"><label for="additionalRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="additionalRecoveryPassphrase" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="additionalRecoveryConfirm"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="additionalRecoveryConfirm" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="additionalRecoveryConfirm" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <div class="action-row">
               <button class="primary" id="confirmCreateAdditionalSpace" type="button">Create invitation link</button>
               <button class="secondary" id="cancelCreateAdditionalSpace" type="button">Cancel</button>
@@ -196,27 +205,26 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="toast" id="signedInInviteEntryStatus" role="status" aria-live="polite"></div>
           </details>
           <div id="backupNotice" class="space-state" role="status"></div>
-          <div id="exportNotice" class="space-state" role="status"></div>
           <div id="acceptInvitePanel" class="space-panel hidden">
             <h3 class="guide-heading">You've been invited ♡</h3>
             <p class="guide-note">This invitation is for <strong id="inviteSignedInEmail"></strong>. Check that this is the Google account the sender selected, then join.</p>
-            <details class="fold">
-              <summary>Optional: protect a backup for a new device</summary>
-              <p class="field-hint">You can skip this for the simplest setup. Without a backup, clearing this browser's data or losing this device can permanently remove access to the diary.</p>
-              <div class="field"><label for="inviteRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
-              <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm passphrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            </details>
+            <div class="recovery-setup">
+              <strong>Secure your diary for a new device (required)</strong>
+              <p class="field-hint">Choose a recovery phrase of at least 12 characters. Your browser encrypts the key with it before saving the backup to your account. Later, sign in on a new device and enter this phrase once. We never receive the phrase or the unencrypted key. Keep it in a password manager; forgetting it means only devices that already have the key can open the diary.</p>
+              <div class="field"><label for="inviteRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryPassphrase" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="inviteRecoveryConfirm"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="inviteRecoveryConfirm" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="inviteRecoveryConfirm" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <button class="primary" id="acceptInvite" type="button">Join our diary ♡</button>
           </div>
           <div id="noPair" class="space-panel hidden">
             <h3 class="guide-heading">Invite your person ♡</h3>
             <p>Create a private one-time link and share it with the person you want to connect. Your diary and private messages will open after they accept.</p>
-            <details class="fold">
-              <summary>Optional: protect a backup for a new device</summary>
-              <p class="field-hint">Skip this to get started quickly. Without a backup, clearing browser data or losing this device can permanently remove access to the diary.</p>
-              <div class="field"><label for="createRecoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
-              <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm passphrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="passphrase confirmation" aria-label="Show passphrase confirmation" aria-pressed="false">Show</button></div></div>
-            </details>
+            <div class="recovery-setup">
+              <strong>Secure your diary for a new device (required)</strong>
+              <p class="field-hint">Choose a recovery phrase of at least 12 characters. Your browser encrypts the key with it before saving the backup to your account. Later, sign in on a new device and enter this phrase once. We never receive the phrase or the unencrypted key. Keep it in a password manager; forgetting it means only devices that already have the key can open the diary.</p>
+              <div class="field"><label for="createRecoveryPassphrase"><span>Recovery phrase</span></label><div class="password-control"><input id="createRecoveryPassphrase" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="At least 12 characters"><button class="password-toggle" type="button" data-password-toggle="createRecoveryPassphrase" data-password-label="recovery phrase" aria-label="Show recovery phrase" aria-pressed="false">Show</button></div></div>
+              <div class="field"><label for="confirmCreateRecoveryPassphrase"><span>Confirm recovery phrase</span></label><div class="password-control"><input id="confirmCreateRecoveryPassphrase" type="password" minlength="12" maxlength="256" required autocomplete="new-password" placeholder="Enter it again"><button class="password-toggle" type="button" data-password-toggle="confirmCreateRecoveryPassphrase" data-password-label="recovery phrase confirmation" aria-label="Show recovery phrase confirmation" aria-pressed="false">Show</button></div></div>
+            </div>
             <button class="primary" id="createSpace" type="button">Create private invite link ♡</button>
             <div id="createSpaceStatus" class="guide-status" role="status"></div>
           </div>
@@ -226,7 +234,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <h3 class="guide-heading">Step 2 — Invite exactly one person</h3>
             <ol class="guide-steps">
               <li><strong>Copy this invitation link</strong> and send it privately to the person you want to join.</li>
-              <li><strong>They open the link and sign in with their own Google account.</strong> They can optionally create and download their own encrypted recovery backup.</li>
+              <li><strong>They open the link and sign in with their own Google account.</strong> They set their own recovery phrase; an encrypted backup is saved privately to their account.</li>
               <li><strong>Wait for them to accept.</strong> Select “Check connection” to refresh the status. Once accepted, the shared space becomes available to both of you.</li>
             </ol>
             <div class="guide-note"><strong>Keep these private:</strong> Share only the invitation link. Never share your recovery passphrase or your encrypted key backup with the other person. The link expires after 24 hours and can be used once. Anyone you share it with can join using their own Google account. Share it privately with exactly one person.</div>
@@ -301,16 +309,22 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
             <div class="key-note">Your diary and photos are encrypted on this device before upload. The optional PIN only hides the screen on this device.</div>
             <section class="space-panel" aria-labelledby="spaceToolsTitle">
               <div class="space-topline"><strong id="spaceToolsTitle">More options</strong><span>⌁</span></div>
-              <details class="fold">
-                <summary>Advanced: restore on a new device</summary>
-                <p>Normal use only needs Google sign-in. Open this only when moving to a new browser and restoring an encrypted backup.</p>
-                <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
-                <div class="field"><label for="recoveryPassphrase"><span>Backup passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="backup passphrase" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div></div>
-                <button class="secondary" id="restoreKey" type="button">Restore encrypted backup</button>
-                <div class="space-state" id="recoveryStatus" role="status"></div>
+              <details class="fold" id="recoveryDetails">
+                  <summary>Restore this diary on a new device</summary>
+                  <p>After signing in, enter your recovery passphrase and tap “Restore from my account”. No JSON file is needed. Your account stores only an encrypted key backup; only your passphrase can unlock it.</p>
+                  <div class="field"><label for="recoveryPassphrase"><span>Recovery passphrase</span></label><div class="password-control"><input id="recoveryPassphrase" type="password" minlength="12" maxlength="256" autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="recoveryPassphrase" data-password-label="recovery passphrase" aria-label="Show recovery passphrase" aria-pressed="false">Show</button></div></div>
+                  <button class="primary" id="restoreAccountKey" type="button">Restore from my account</button>
+                  <div class="space-state" id="recoveryStatus" role="status" aria-live="polite"></div>
+                  <details class="help-details">
+                    <summary>Have an encrypted key-backup file?</summary>
+                    <p>Choose the file below only if its name ends with <strong>-key-backup.json</strong>. An encrypted data export cannot restore the private key.</p>
+                    <label class="field"><span>Encrypted key backup file</span><input id="recoveryFile" type="file" accept=".json,application/json"></label>
+                    <button class="secondary" id="restoreKey" type="button">Restore from file</button>
+                  </details>
                 <div class="action-row">
-                  <button class="secondary" id="exportSpace" type="button">Export encrypted space data</button>
+                  <button class="secondary" id="exportSpace" type="button">Prepare encrypted export</button>
                 </div>
+                <div id="exportNotice" class="space-state" role="status" aria-live="polite"></div>
               </details>
             </section>
             <section class="space-panel" aria-labelledby="deleteSpaceTitle">
@@ -333,6 +347,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
 <script src="src/i18n.js?v=writing-first-simple-form-1" defer></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { entryBodyPlainText, groupEntriesByLocalDate } from "./src/diary-entry.js";
   import {
     getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
     onAuthStateChanged, signOut
@@ -357,11 +372,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     exportPrivateSpaceArchive,
     deletePrivateSpace,
     restorePrivateSpaceKey,
+    getPrivateSpaceKeyBackup,
+    savePrivateSpaceKeyBackup,
     takeInviteTokenFromUrl,
     clearInviteTokenFromUrl
-  } from "./src/api-client.js?v=photo-alpha-2";
+  } from "./src/api-client.js?v=account-key-recovery-1";
   import {
-    storePendingInvite, getPendingInvite, getPrivacyPinConfig,
+    storePendingInvite, getPendingInvite, getPrivacyPinConfig, hasPairSecret,
     setPrivacyPin, verifyPrivacyPin, clearPrivacyPin
   } from "./src/key-store.js";
 
@@ -464,9 +481,14 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     inviteCaptureError = error.message || "This invitation link is invalid.";
   }
 
-  function offerKeyBackup(pairId, backupText) {
+  function offerKeyBackup(pairId, backupText, syncedToAccount = false) {
     if (typeof backupText !== "string" || !backupText) return;
-    try { sessionStorage.setItem("tw_key_backup_" + pairId, backupText); } catch {
+    const syncMarker = currentUser ? "tw_key_backup_synced_" + currentUser.uid + "_" + pairId : null;
+    if (syncedToAccount && syncMarker) {
+      try { sessionStorage.setItem(syncMarker, "yes"); } catch {}
+    }
+    const backupStorageKey = currentUser ? "tw_key_backup_" + currentUser.uid + "_" + pairId : null;
+    try { if (backupStorageKey) sessionStorage.setItem(backupStorageKey, backupText); } catch {
       // The download link below still works when session storage is unavailable.
     }
     const blob = new Blob([backupText], { type: "application/json" });
@@ -477,7 +499,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const heading = document.createElement("h3");
     heading.textContent = "Save your key file now";
     const explanation = document.createElement("p");
-    explanation.textContent = "Keep this encrypted file and its passphrase separately. Both are needed to restore on a new device.";
+    explanation.textContent = syncedToAccount
+      ? "Your encrypted key backup is saved to your account. On a new device, sign in and enter this same recovery passphrase. Keep a downloaded copy too."
+      : "Your account backup could not be saved. Download this encrypted key file now and keep it with your recovery phrase; both are needed on a new device.";
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "project-two-" + pairId + "-key-backup.json";
@@ -500,11 +524,25 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   function restoreKeyBackupLink(pairId) {
     const existing = $("backupNotice").querySelector("a[data-pair-id]");
     if (existing?.dataset.pairId === pairId) return;
+    if (!currentUser) return;
     let saved = null;
-    try { saved = sessionStorage.getItem("tw_key_backup_" + pairId); } catch {
+    const backupStorageKey = "tw_key_backup_" + currentUser.uid + "_" + pairId;
+    try { saved = sessionStorage.getItem(backupStorageKey); } catch {
       // The backup can be downloaded when first created even if session storage is blocked.
     }
-    if (saved) offerKeyBackup(pairId, saved);
+    if (!saved) return;
+    offerKeyBackup(pairId, saved);
+    const syncMarker = currentUser ? "tw_key_backup_synced_" + currentUser.uid + "_" + pairId : null;
+    let alreadySynced = false;
+    try { alreadySynced = sessionStorage.getItem(syncMarker) === "yes"; } catch {}
+    if (!alreadySynced && currentUser) {
+      savePrivateSpaceKeyBackup(currentUser, pairId, saved).then(() => {
+        try { sessionStorage.setItem(syncMarker, "yes"); } catch {}
+        offerKeyBackup(pairId, saved, true);
+      }).catch(() => {
+        // Keep the local backup available even if account sync is unavailable.
+      });
+    }
   }
   function hideSpacePanels() {
     ["noPair", "acceptInvitePanel", "pendingPair", "activePair", "pairIdentityPanel"].forEach(id => $(id).classList.add("hidden"));
@@ -723,6 +761,26 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     $("pairIdentityPanel").classList.remove("hidden");
     $("activePair").classList.remove("hidden");
     restoreKeyBackupLink(pair.pair_id);
+    const activationEpochForKey = activeSpaceEpoch;
+    const activationUserForKey = currentUser.uid;
+    const localKeyAvailable = await hasPairSecret(pair.pair_id).catch(() => false);
+    if (activeSpaceEpoch !== activationEpochForKey || activePair?.pair_id !== pair.pair_id ||
+        currentUser?.uid !== activationUserForKey) return;
+    if (!localKeyAvailable) {
+      privacyPinConfigured = false;
+      privacyLocked = true;
+      cachedRecords = null;
+      cachedRecordsPairId = null;
+      cachedRecordsRevision = null;
+      cachedRecordsRevisionPairId = null;
+      clearRenderedPrivateMedia();
+      $("activePair").dataset.privacyLocked = "key-missing";
+      $("recoveryDetails").open = true;
+      setText("recoveryStatus", "You are signed in, but this browser does not have this diary’s private key. Restore it from your account backup, or use a key-backup file.");
+      setStatus("Sign-in complete. One secure key-recovery step is needed on this device.");
+      document.dispatchEvent(new Event("tw:privacy-key-missing"));
+      return;
+    }
     const role = pair.owner_uid === currentUser.uid ? "You created this space." : "You joined this space.";
     const browserNotice = pair.same_browser
       ? " Security note: both accounts first joined from this same browser profile. This can mean one person is using two Google accounts, or two people share a browser. It is a clue, not proof."
@@ -791,7 +849,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       try {
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
         sessionStorage.removeItem("tw_invite_" + pairId);
       } catch {
         // Cloud deletion is complete; local cleanup is best-effort.
@@ -852,7 +911,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const { removePairSecret } = await import("./src/key-store.js");
       await removePairSecret(pairId).catch(() => {});
       try {
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
         sessionStorage.removeItem("tw_invite_" + pairId);
       } catch {
         // Local storage is optional.
@@ -1105,41 +1165,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }
 
-  function paginateRecordBody(value, maxLines = 11) {
-    // Keep the reading page visually predictable across phones and desktops.
-    // The stored, encrypted body remains untouched; this only divides its
-    // locally decrypted display into fixed-line pages.
-    const maxChars = globalThis.matchMedia?.("(max-width:760px)").matches ? 32 : 44;
-    const lines = [];
-    for (const paragraph of String(value || "").replace(/\r\n?/g, "\n").split("\n")) {
-      if (!paragraph) {
-        lines.push("");
-        continue;
-      }
-      let line = "";
-      for (const word of (paragraph.trim().match(/\[\[[^\]]+\]\]|\S+/g) || [])) {
-        const parts = /^\[\[[^\]]+\]\]$/.test(word)
-          ? [word]
-          : (word.match(new RegExp(".{1," + maxChars + "}", "gu")) || [word]);
-        for (const part of parts) {
-          if (!line) line = part;
-          else if (line.length + 1 + part.length <= maxChars) line += " " + part;
-          else {
-            lines.push(line);
-            line = part;
-          }
-        }
-      }
-      lines.push(line);
-    }
-    const pages = [];
-    for (let index = 0; index < lines.length; index += maxLines) {
-      pages.push(lines.slice(index, index + maxLines).join("\n"));
-    }
-    return pages.length ? pages : [""];
-  }
-
-  async function renderRecords(useCache = false) {
+    async function renderRecords(useCache = false) {
     if (!currentUser || !activePair || activeTab === "photos" || privacyLocked) return;
     if (recordsLoading) {
       pendingRecordsRender = true;
@@ -1148,7 +1174,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     recordsLoading = true;
     if (!$("records").children.length) {
-      $("records").innerHTML = '<article class="record-card empty-record">Loading encrypted memories…</article>';
+      const loading = document.createElement("article");
+      loading.className = "record-card empty-record";
+      loading.textContent = "Loading encrypted memories…";
+      $("records").replaceChildren(loading);
     }
     const pairId = activePair.pair_id;
     const userId = currentUser.uid;
@@ -1160,8 +1189,6 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         // Older Worker versions remain usable: fall back to the full encrypted list.
       }
       if (privacyLocked || !activePair || activePair.pair_id !== pairId || !currentUser || currentUser.uid !== userId) return;
-      // The small server revision lets a post-save render reuse its local decrypted
-      // list, but only when no partner write happened alongside our own action.
       const canUseCache = useCache && serverRevision !== null &&
         cachedRecordsPairId === pairId && Array.isArray(cachedRecords) &&
         cachedRecordsRevisionPairId === pairId && cachedRecordsRevision === serverRevision;
@@ -1185,40 +1212,98 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         if (item.type !== activeTab) return false;
         if (!query) return true;
         const title = activeTab === "diary" ? item.title || "" : "";
-        return (title + "\n" + (item.body || "")).toLocaleLowerCase().includes(query);
+        return (title + "\n" + entryBodyPlainText(item.body || "")).toLocaleLowerCase().includes(query);
       });
-      const cards = filtered.flatMap(item => {
-        const title = activeTab === "diary" ? item.title : "A private message";
-        const date = item.createdAt ? new Date(item.createdAt).toLocaleString() : "Just now";
-        const authorName = displayNamesByUid.get(item.authorUid) ||
-          (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
-        const authorInitials = authorName.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-          .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase() || "♡";
-        const pages = paginateRecordBody(item.body || "");
-        return pages.map((pageBody, pageIndex) => {
-          const actions = pageIndex === 0 && item.authorUid === currentUser.uid
-            ? '<div class="record-card-actions">' +
-              '<button type="button" data-edit-record="' + escapeHtml(item.id) + '" title="Edit" aria-label="Edit this record">✎</button>' +
-              '<button type="button" data-delete-record="' + escapeHtml(item.id) + '" title="Delete your note" aria-label="Delete your note">🗑</button>' +
-              '</div>'
-            : "";
-          const pageTitle = pageIndex === 0 ? title : title + " · continued";
-          const pageDate = pageIndex === 0 ? date : "Continued on the next page";
-          return '<article class="record-card" data-record-id="' + escapeHtml(item.id) + '" data-record-page="' + (pageIndex + 1) + '">' +
-            '<div class="record-card-top"><div class="record-card-heading"><strong>' + escapeHtml(pageTitle) +
-            '</strong><div class="record-author-line"><span class="record-author-avatar" aria-hidden="true">' + escapeHtml(authorInitials) +
-            '</span><span class="record-author-meta"><span class="record-author-prefix">By</span><span class="record-author-name">' + escapeHtml(authorName) +
-            '</span></span><time class="record-date">' + escapeHtml(pageDate) + '</time></div></div>' + actions + '</div>' +
-            '<p>' + escapeHtml(pageBody) + '</p></article>';
-        });
-      });
-      if (!cards.length) {
-        const emptyText = query
+      const dayGroups = groupEntriesByLocalDate(filtered);
+      const dayCards = [];
+      for (const group of dayGroups) {
+        const day = document.createElement("article");
+        day.className = "record-card record-day";
+        day.dataset.dayKey = group.key;
+        const heading = document.createElement("h4");
+        heading.className = "record-day-heading";
+        heading.textContent = group.label;
+        const messages = document.createElement("div");
+        messages.className = "record-day-messages";
+        for (const item of group.entries) {
+          const message = document.createElement("article");
+          message.className = "record-message";
+          message.dataset.recordId = String(item.id);
+          const title = activeTab === "diary" ? String(item.title || "").trim() : "";
+          if (title) {
+            const titleNode = document.createElement("strong");
+            titleNode.className = "record-message-title";
+            titleNode.textContent = title;
+            message.append(titleNode);
+          }
+          const authorName = displayNamesByUid.get(item.authorUid) ||
+            (item.authorUid === currentUser.uid ? (currentUser.displayName || "You") : "Partner");
+          const metadata = document.createElement("div");
+          metadata.className = "record-message-meta";
+          const author = document.createElement("span");
+          author.className = "record-message-author";
+          author.textContent = authorName;
+          metadata.append(author);
+          const separator = document.createElement("span");
+          separator.setAttribute("aria-hidden", "true");
+          separator.textContent = "·";
+          metadata.append(separator);
+          const time = document.createElement("time");
+          time.className = "record-message-time";
+          let createdDate = null;
+          try {
+            if (item.createdAt && typeof item.createdAt.toDate === "function") createdDate = item.createdAt.toDate();
+            else if (item.createdAt instanceof Date) createdDate = item.createdAt;
+            else if (typeof item.createdAt === "number" || /^\d{10,13}$/.test(String(item.createdAt || ""))) {
+              const numeric = Number(item.createdAt);
+              createdDate = new Date(numeric < 1e12 ? numeric * 1000 : numeric);
+            } else if (item.createdAt) createdDate = new Date(item.createdAt);
+          } catch {}
+          time.dateTime = createdDate && Number.isFinite(createdDate.getTime()) ? createdDate.toISOString() : "";
+          time.textContent = createdDate && Number.isFinite(createdDate.getTime())
+            ? createdDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+            : "Time unavailable";
+          metadata.append(time);
+          message.append(metadata);
+          const body = document.createElement("div");
+          body.className = "record-entry-body";
+          body.dataset.entryContent = String(item.id);
+          message.append(body);
+          if (item.authorUid === currentUser.uid) {
+            const actions = document.createElement("div");
+            actions.className = "record-card-actions";
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.dataset.editRecord = String(item.id);
+            edit.title = "Edit";
+            edit.setAttribute("aria-label", "Edit this record");
+            edit.textContent = "✎";
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.dataset.deleteRecord = String(item.id);
+            remove.title = "Delete your note";
+            remove.setAttribute("aria-label", "Delete your note");
+            remove.textContent = "🗑";
+            actions.append(edit, remove);
+            message.append(actions);
+          }
+          messages.append(message);
+        }
+        day.append(heading, messages);
+        dayCards.push(day);
+      }
+      if (!dayCards.length) {
+        const empty = document.createElement("article");
+        empty.className = "record-card empty-record current-page";
+        empty.textContent = query
           ? "No matching memories or messages."
           : (activeTab === "diary" ? "Your first shared memory will live here. ♡" : "Your private conversation starts here. ♡");
-        cards.push('<article class="record-card empty-record">' + escapeHtml(emptyText) + '</article>');
+        dayCards.push(empty);
       }
-      $("records").innerHTML = cards.join("");
+      $("records").replaceChildren(...dayCards);
+      document.dispatchEvent(new CustomEvent("tw:records-rendered", {
+        detail: { entries: filtered }
+      }));
       if (serverRevision !== null) {
         cachedRecordsRevision = serverRevision;
         cachedRecordsRevisionPairId = pairId;
@@ -1307,7 +1392,10 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
         $("records").replaceChildren(notice);
         setStatus("This device does not have the private key for this diary. Restore it from your encrypted backup in Settings.");
       } else {
-        $("records").innerHTML = '<article class="record-card empty-record">' + escapeHtml(error.message || "Could not decrypt these records.") + '</article>';
+        const notice = document.createElement("article");
+        notice.className = "record-card empty-record";
+        notice.textContent = error.message || "Could not decrypt these records.";
+        $("records").replaceChildren(notice);
         setStatus("Could not load or decrypt the private records. No plaintext fallback was used.");
       }
     } finally {
@@ -1731,12 +1819,13 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     if (!currentUser || !pendingInvite) return;
     const passphrase = $("inviteRecoveryPassphrase").value;
     const confirmation = $("inviteRecoveryConfirm").value;
-    if ((passphrase || confirmation) && (passphrase.length < 12 || passphrase.length > 256)) {
-      setStatus("Use at least 12 characters for an optional backup passphrase.");
+    if (passphrase.length < 12 || passphrase.length > 256) {
+      setStatus("Set a recovery phrase of at least 12 characters before joining.");
+      $("inviteRecoveryPassphrase").focus();
       return;
     }
     if (passphrase !== confirmation) {
-      setStatus("The two backup passphrases do not match.");
+      setStatus("The recovery phrases do not match.");
       return;
     }
     $("acceptInvite").disabled = true;
@@ -1747,7 +1836,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       );
       $("inviteRecoveryPassphrase").value = "";
       $("inviteRecoveryConfirm").value = "";
-      offerKeyBackup(joined.pairId, joined.keyBackup);
+      offerKeyBackup(joined.pairId, joined.keyBackup, joined.keyBackupSynced === true);
       try { sessionStorage.removeItem("tw_pending_invite"); } catch {
         // Acceptance has already succeeded; session cleanup must not undo the joined state.
       }
@@ -1774,21 +1863,24 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
     if (inviteCreationInProgress) return;
 
-    const recoveryPassphrase = allowBackup ? $("createRecoveryPassphrase").value : "";
-    const confirmation = allowBackup ? $("confirmCreateRecoveryPassphrase").value : "";
-    if ((recoveryPassphrase || confirmation) &&
+    const isAdditionalSpace = buttonId === "confirmCreateAdditionalSpace";
+    const recoveryInput = $(isAdditionalSpace ? "additionalRecoveryPassphrase" : "createRecoveryPassphrase");
+    const recoveryConfirmInput = $(isAdditionalSpace ? "additionalRecoveryConfirm" : "confirmCreateRecoveryPassphrase");
+    const recoveryPassphrase = (allowBackup || isAdditionalSpace) ? recoveryInput.value : "";
+    const confirmation = (allowBackup || isAdditionalSpace) ? recoveryConfirmInput.value : "";
+    if ((allowBackup || isAdditionalSpace) &&
         (recoveryPassphrase.length < 12 || recoveryPassphrase.length > 256)) {
-      const message = "Use at least 12 characters for an optional backup passphrase.";
+      const message = "Set a recovery phrase of at least 12 characters.";
       setText(statusId, message);
       setStatus(message);
-      if (allowBackup) $("createRecoveryPassphrase").focus();
+      if (allowBackup || isAdditionalSpace) recoveryInput.focus();
       return;
     }
     if (recoveryPassphrase !== confirmation) {
-      const message = "The two backup passphrases do not match.";
+      const message = "The recovery phrases do not match.";
       setText(statusId, message);
       setStatus(message);
-      if (allowBackup) $("confirmCreateRecoveryPassphrase").focus();
+      if (allowBackup || isAdditionalSpace) recoveryConfirmInput.focus();
       return;
     }
 
@@ -1802,11 +1894,11 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       const invite = await createPrivateSpaceInvite(
         currentUser, globalThis.location.href, recoveryPassphrase || null
       );
-      if (allowBackup) {
-        $("createRecoveryPassphrase").value = "";
-        $("confirmCreateRecoveryPassphrase").value = "";
+      if (allowBackup || isAdditionalSpace) {
+        recoveryInput.value = "";
+        recoveryConfirmInput.value = "";
       }
-      offerKeyBackup(invite.pairId, invite.keyBackup);
+      offerKeyBackup(invite.pairId, invite.keyBackup, invite.keyBackupSynced === true);
       try {
         sessionStorage.setItem("tw_invite_" + invite.pairId, JSON.stringify({
           url: invite.inviteUrl,
@@ -2061,7 +2153,8 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       await revokePrivateSpaceInvite(currentUser, pairId);
       try {
         sessionStorage.removeItem("tw_invite_" + pairId);
-        sessionStorage.removeItem("tw_key_backup_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + currentUser.uid + "_" + pairId);
+        sessionStorage.removeItem("tw_key_backup_" + pairId); // Remove the pre-account-scoped legacy cache.
       } catch {
         // Revocation must not depend on browser session storage being available.
       }
@@ -2089,6 +2182,59 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
   });
   $("deleteSpaceNow").addEventListener("click", deleteCurrentSpace);
 
+  $("recoveryFile").addEventListener("change", () => {
+    const file = $("recoveryFile").files?.[0];
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (name.endsWith("-encrypted-export.json")) {
+      setText("recoveryStatus", "This file is an encrypted diary data export, not a private key backup. It cannot unlock another device.");
+    } else if (name.endsWith("-key-backup.json")) {
+      setText("recoveryStatus", "Encrypted key backup selected. Enter its recovery passphrase, then tap “Restore from file”.");
+    } else {
+      setText("recoveryStatus", "File selected. Only a valid -key-backup.json file can restore the private key.");
+    }
+  });
+
+  $("restoreAccountKey").addEventListener("click", async () => {
+    if (!activePair || !currentUser) return;
+    const pairId = activePair.pair_id;
+    const userId = currentUser.uid;
+    const epoch = activeSpaceEpoch;
+    const passphrase = $("recoveryPassphrase").value;
+    if (!passphrase) {
+      setText("recoveryStatus", "Enter your recovery passphrase to unlock the encrypted account backup.");
+      $("recoveryPassphrase").focus();
+      return;
+    }
+    $("restoreAccountKey").disabled = true;
+    $("restoreKey").disabled = true;
+    setText("recoveryStatus", "Finding your encrypted account backup…");
+    try {
+      const backup = await getPrivateSpaceKeyBackup(currentUser, pairId);
+      if (!backup) {
+        setText("recoveryStatus", "No encrypted key backup is saved to this account. Keep the original browser and its data safe. If you already have a -key-backup.json file, restore it below. Older spaces created without a key backup need a separate secure migration; an encrypted data export cannot replace the key.");
+        return;
+      }
+      await restorePrivateSpaceKey(JSON.stringify(backup), passphrase, pairId);
+      if (activeSpaceEpoch !== epoch || currentUser?.uid !== userId || activePair?.pair_id !== pairId) return;
+      $("recoveryPassphrase").value = "";
+      privacyPinConfigured = false;
+      privacyLocked = false;
+      clearPrivacyIdleLock();
+      $("activePair").dataset.privacyLocked = "pin-required";
+      clearRenderedPrivateMedia();
+      setText("recoveryStatus", "Private key restored from your account. Set a new device PIN below to open your diary.");
+      document.dispatchEvent(new Event("tw:privacy-pin-required"));
+    } catch (error) {
+      if (activeSpaceEpoch === epoch && currentUser?.uid === userId && activePair?.pair_id === pairId) {
+        setText("recoveryStatus", error.message || "Could not restore the encrypted account backup.");
+      }
+    } finally {
+      $("restoreAccountKey").disabled = false;
+      $("restoreKey").disabled = false;
+    }
+  });
+
   $("restoreKey").addEventListener("click", async () => {
     if (!activePair || !currentUser) return;
     const wasPrivacyLocked = privacyLocked;
@@ -2097,17 +2243,37 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     const recoveryEpoch = activeSpaceEpoch;
     const file = $("recoveryFile").files?.[0];
     const passphrase = $("recoveryPassphrase").value;
-    if (!file || !passphrase) {
-      setText("recoveryStatus", "Choose the encrypted recovery file and enter its passphrase.");
+    if (!file) {
+      setText("recoveryStatus", "Choose an encrypted key-backup file first.");
+      return;
+    }
+    if (!passphrase) {
+      setText("recoveryStatus", file.name.toLowerCase().endsWith("-encrypted-export.json")
+        ? "This is an encrypted diary data export, not a key backup. It cannot unlock the diary."
+        : "Enter the recovery passphrase for this encrypted key backup.");
+      $("recoveryPassphrase").focus();
       return;
     }
     $("restoreKey").disabled = true;
     setText("recoveryStatus", "Checking and restoring your encrypted key…");
     try {
       const backupText = await file.text();
+      let backupPreview = null;
+      try { backupPreview = JSON.parse(backupText); } catch {}
+      if (backupPreview?.format === "project-two-encrypted-export") {
+        setText("recoveryStatus", "This is an encrypted diary data export, not a key backup. It cannot unlock the diary. Choose a -key-backup.json file or restore from your account.");
+        return;
+      }
       await restorePrivateSpaceKey(backupText, passphrase, recoveryPairId);
       if (activeSpaceEpoch !== recoveryEpoch || currentUser?.uid !== recoveryUserId ||
           activePair?.pair_id !== recoveryPairId) return;
+      let accountBackupSaved = false;
+      try {
+        await savePrivateSpaceKeyBackup(currentUser, recoveryPairId, backupText);
+        accountBackupSaved = true;
+      } catch {
+        // The local restore still succeeds; account sync can be retried later.
+      }
       $("recoveryPassphrase").value = "";
       $("recoveryFile").value = "";
       privacyPinConfigured = false;
@@ -2115,7 +2281,9 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
       clearPrivacyIdleLock();
       $("activePair").dataset.privacyLocked = "pin-required";
       clearRenderedPrivateMedia();
-      setText("recoveryStatus", "Private key restored. Set a new device PIN below to open your diary.");
+      setText("recoveryStatus", accountBackupSaved
+        ? "Private key restored and your encrypted backup is now saved to your account. Set a new device PIN below."
+        : "Private key restored. Set a new device PIN below. Account backup sync was unavailable, so keep your encrypted key-backup file safe.");
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
     } catch (error) {
       if (activeSpaceEpoch === recoveryEpoch && currentUser?.uid === recoveryUserId &&
@@ -2473,7 +2641,7 @@ h1,h2,h3,.brand,.tape b,.line{font-family:Kalam,cursive}
     }
   }, 4_000);
 </script>
-<script src="src/diary-book.js?v=pic-5" defer></script>
+<script type="module" src="src/diary-book.js?v=pic-6"></script>
 <script src="src/social-ui.js?v=12" defer></script>
 <script src="src/diary-cover.js?v=1" defer></script>
 </body>

@@ -1,4 +1,5 @@
 // Dear Diary: a compact two-page letter book.
+import { ENTRY_STYLE_OPTIONS, encodeEntryDocument, decodeEntryDocument } from "./diary-entry.js";
 // The original encrypted form, API and key handling remain the source of truth.
 (() => {
   const $ = id => document.getElementById(id);
@@ -284,7 +285,27 @@
     ".writing-prompt-chip{min-height:38px;padding:8px 10px;border:1px solid #ecd4dd;border-radius:10px;background:#fff;color:#995775;font:12px/1.35 Kalam,cursive;text-align:left;white-space:normal;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}",
     ".writing-prompt-chip:hover{background:#fcebf1;border-color:#d9a9bc;transform:translateY(-1px)}",
     ".writing-prompt-surprise:focus-visible,.writing-prompt-category:focus-visible,.writing-prompt-chip:focus-visible{outline:2px solid #cc7b9a;outline-offset:2px}",
-    "@media(max-width:520px){.writing-prompt-head{align-items:flex-start}.writing-prompt-options{grid-template-columns:1fr}.writing-prompt-category{padding:7px 9px;font-size:10px}}"
+    "@media(max-width:520px){.writing-prompt-head{align-items:flex-start}.writing-prompt-options{grid-template-columns:1fr}.writing-prompt-category{padding:7px 9px;font-size:10px}}",
+    ".entry-format-toolbar{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin:8px 0;padding:8px;border:1px solid #ead4dc;border-radius:11px;background:#fff9f8}",
+    ".entry-format-toolbar label{display:grid;gap:3px;min-width:76px;color:#987181;font:10px Georgia,serif}",
+    ".entry-format-toolbar select{max-width:140px;min-width:0;height:34px;padding:4px 7px;border:1px solid #e7cbd5;border-radius:8px;background:#fff;color:#67495a;font:12px system-ui}",
+    ".entry-format-toolbar button{min-width:34px;height:34px;padding:4px 8px;border:1px solid #e7cbd5;border-radius:8px;background:#fff;color:#8c4c68;font:600 12px Georgia,serif}",
+    ".entry-format-toolbar button[aria-pressed=\"true\"]{background:#fceaf1;border-color:#cf91aa}",
+    ".entry-format-toolbar .format-separator{width:1px;height:26px;background:#ead4dc;margin:0 2px}",
+    ".entry-format-toolbar .format-align{min-width:32px;padding:4px}",
+    ".book-page .record-day{display:block;min-width:0;flex:0 0 auto;height:auto;min-height:0;padding:8px 3px 12px;overflow:visible;border:0;border-bottom:1px dashed #d9c6cc;border-radius:0;background:transparent}",
+    ".record-day-heading{margin:0 0 10px;color:#9e6f82;font:600 12px Georgia,serif;letter-spacing:.2px}",
+    ".record-day-messages{display:flex;flex-direction:column;gap:12px}",
+    ".record-message{position:relative;min-width:0;padding:8px 3px 12px;border-bottom:1px dashed #e4d2d8;background:transparent}",
+    ".record-message:last-child{border-bottom:0}",
+    ".record-message-title{display:block;margin:0 0 3px;color:#6d4055;font:15px/1.3 Georgia,serif;overflow-wrap:anywhere}",
+    ".record-message-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:#a58c98;font:10px/1.4 Georgia,serif}",
+    ".record-message-author{color:#a14d70;font-weight:700}",
+    ".record-entry-body{position:relative;min-width:0;min-height:1.5em;margin:7px 0 0;color:#574252;white-space:normal;overflow:visible;overflow-wrap:anywhere}",
+    ".entry-text-block{min-height:1.35em;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}",
+    ".entry-text-block:empty{min-height:1.35em}",
+    ".record-entry-body .placed-object{position:absolute}",
+    ".entry-format-toolbar+.letter-canvas{margin-top:6px}",
   ].join("\n");
   document.head.append(el("style", { textContent: css }));
 
@@ -334,39 +355,15 @@
   let previousRecordSearch = "";
   let searchReturnPageIndex = null;
   function updateRecordPages(reset = false) {
-    const cards = [...records.querySelectorAll(".record-card")];
+    const days = [...records.querySelectorAll(".record-day")];
     if (reset) recordPageIndex = 0;
-    // Measure the real rendered height of each card so a page fills naturally
-    // before the next messages move to the following page.
-    const availableHeight = records.clientHeight;
-    if (!availableHeight || !records.clientWidth) {
-      records.dataset.pageLayoutPending = "true";
-      return;
-    }
-    records.classList.add("measuring-cards");
-    const cardHeights = cards.map(card => Math.max(1, card.getBoundingClientRect().height));
-    records.classList.remove("measuring-cards");
-    const styles = getComputedStyle(records);
-    const gap = Number.parseFloat(styles.rowGap || styles.gap) || 0;
-    recordPageGroups = [];
-    let group = [];
-    let usedHeight = 0;
-    cardHeights.forEach((height, index) => {
-      const nextHeight = usedHeight + (group.length ? gap : 0) + height;
-      if (group.length && nextHeight > availableHeight) {
-        recordPageGroups.push(group);
-        group = [];
-        usedHeight = 0;
-      }
-      usedHeight += (group.length ? gap : 0) + height;
-      group.push(index);
-    });
-    if (group.length) recordPageGroups.push(group);
+    // One story page represents one local calendar date, regardless of message height.
+    recordPageGroups = days.map((_, index) => [index]);
     if (!recordPageGroups.length) recordPageGroups.push([]);
     recordPageIndex = Math.max(0, Math.min(recordPageIndex, recordPageGroups.length - 1));
-    const visible = new Set(recordPageGroups[recordPageIndex]);
-    cards.forEach((card, index) => card.classList.toggle("current-page", visible.has(index)));
-    recordPageLabel.textContent = "Page " + (cards.length ? recordPageIndex + 1 : 0) + " of " + recordPageGroups.length;
+    const visible = new Set(recordPageGroups[recordPageIndex] || []);
+    days.forEach((day, index) => day.classList.toggle("current-page", visible.has(index)));
+    recordPageLabel.textContent = "Page " + (days.length ? recordPageIndex + 1 : 0) + " of " + recordPageGroups.length;
     previousRecordPage.disabled = recordPageGroups.length < 2 || recordPageIndex === 0;
     nextRecordPage.disabled = recordPageGroups.length < 2 || recordPageIndex >= recordPageGroups.length - 1;
     recordPager.hidden = recordPageGroups.length < 2;
@@ -794,7 +791,47 @@
   const bodyLabel = bodyField.querySelector("span");
   const editorField = el("div", { className: bodyField.className });
   bodyField.replaceWith(editorField);
-  editorField.append(bodyLabel, bodyInput, editor, tray);
+  const formattingToolbar = el("div", {
+    className: "entry-format-toolbar",
+    role: "toolbar",
+    "aria-label": "Diary text formatting"
+  });
+  function makeFormatSelect(label, options, onChange) {
+    const wrapper = el("label");
+    wrapper.append(el("span", { textContent: label }));
+    const select = el("select");
+    options.forEach(option => select.append(el("option", { value: option.value, textContent: option.label })));
+    select.addEventListener("pointerdown", rememberCaret);
+    select.addEventListener("change", () => onChange(select.value));
+    wrapper.append(select);
+    formattingToolbar.append(wrapper);
+    return select;
+  }
+  makeFormatSelect("Font", ENTRY_STYLE_OPTIONS.fonts.map(value => ({ value, label: value })), value => applyTextStyle("f", value));
+  makeFormatSelect("Size", ENTRY_STYLE_OPTIONS.sizes.map(value => ({ value: String(value), label: value + " px" })), value => applyTextStyle("z", Number(value)));
+  makeFormatSelect("Text colour", ENTRY_STYLE_OPTIONS.colors.map(value => ({ value, label: value.toUpperCase() })), value => applyTextStyle("c", value));
+  makeFormatSelect("Highlight", ENTRY_STYLE_OPTIONS.highlights.map(value => ({ value, label: value ? value.toUpperCase() : "None" })), value => applyTextStyle("h", value));
+  function formatButton(label, value, onClick, extraClass = "") {
+    const button = el("button", { type: "button", className: extraClass, textContent: value });
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.addEventListener("pointerdown", event => event.preventDefault());
+    button.addEventListener("click", onClick);
+    formattingToolbar.append(button);
+    return button;
+  }
+  formattingToolbar.append(el("span", { className: "format-separator", "aria-hidden": "true" }));
+  formatButton("Bold", "B", () => toggleTextStyle("b"), "format-emphasis");
+  formatButton("Italic", "I", () => toggleTextStyle("i"), "format-emphasis");
+  formatButton("Underline", "U", () => toggleTextStyle("u"), "format-emphasis");
+  formattingToolbar.append(el("span", { className: "format-separator", "aria-hidden": "true" }));
+  [
+    ["left", "≡", "Align left"],
+    ["center", "☷", "Align centre"],
+    ["right", "≡", "Align right"],
+    ["justify", "☰", "Justify"]
+  ].forEach(([align, glyph, label]) => formatButton(label, glyph, () => applyBlockAlignment(align), "format-align"));
+  editorField.append(bodyLabel, bodyInput, formattingToolbar, editor, tray);
   bodyField = editorField;
   bodyInput.classList.add("native-record-body");
   bodyInput.required = false;
@@ -803,58 +840,184 @@
   let selectedPhotoSticker = null;
   let activePlacement = null;
   let placementPointer = null;
+  function styleForElement(node) {
+    const style = {};
+    if (node.dataset.entryFont) style.f = node.dataset.entryFont;
+    if (node.dataset.entrySize) style.z = Number(node.dataset.entrySize);
+    if (node.dataset.entryColor) style.c = node.dataset.entryColor;
+    if (node.dataset.entryHighlight) style.h = node.dataset.entryHighlight;
+    if (node.dataset.entryBold === "true") style.b = true;
+    if (node.dataset.entryItalic === "true") style.i = true;
+    if (node.dataset.entryUnderline === "true") style.u = true;
+    return style;
+  }
+  function collectInheritedStyle(node) {
+    const chain = [];
+    for (let current = node; current && current !== editor; current = current.parentElement) chain.unshift(current);
+    return chain.reduce((style, current) => ({ ...style, ...styleForElement(current) }), {});
+  }
+  function applyTextStyleToSpan(span, style) {
+    const allowed = {};
+    for (const [key, value] of Object.entries(style || {})) {
+      if (key === "f" && ENTRY_STYLE_OPTIONS.fonts.includes(value)) allowed.f = value;
+      else if (key === "z" && ENTRY_STYLE_OPTIONS.sizes.includes(Number(value))) allowed.z = Number(value);
+      else if (key === "c" && ENTRY_STYLE_OPTIONS.colors.includes(value)) allowed.c = value;
+      else if (key === "h" && ENTRY_STYLE_OPTIONS.highlights.includes(value) && value) allowed.h = value;
+      else if (["b", "i", "u"].includes(key) && value === true) allowed[key] = true;
+    }
+    if (allowed.f) { span.dataset.entryFont = allowed.f; span.style.fontFamily = allowed.f; }
+    if (allowed.z) { span.dataset.entrySize = String(allowed.z); span.style.fontSize = allowed.z + "px"; }
+    if (allowed.c) { span.dataset.entryColor = allowed.c; span.style.color = allowed.c; }
+    if (allowed.h) { span.dataset.entryHighlight = allowed.h; span.style.backgroundColor = allowed.h; }
+    if (allowed.b) { span.dataset.entryBold = "true"; span.style.fontWeight = "700"; }
+    if (allowed.i) { span.dataset.entryItalic = "true"; span.style.fontStyle = "italic"; }
+    if (allowed.u) { span.dataset.entryUnderline = "true"; span.style.textDecoration = "underline"; }
+  }
+  function currentRange() {
+    const selection = window.getSelection();
+    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) return savedRange.cloneRange();
+    if (selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+      return selection.getRangeAt(0).cloneRange();
+    }
+    return null;
+  }
+  function wrapSelectedText(styleKey, value) {
+    const range = currentRange();
+    if (!range || range.collapsed) {
+      document.dispatchEvent(new CustomEvent("tw:diary-format-status", { detail: { message: "Select some text first to apply formatting." } }));
+      return;
+    }
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.length || node.parentElement?.closest(".placed-object,.deletable-inline-photo")) continue;
+      try { if (range.intersectsNode(node)) textNodes.push(node); } catch {}
+    }
+    const parts = textNodes.map(textNode => ({
+      textNode,
+      start: textNode === range.startContainer ? range.startOffset : 0,
+      end: textNode === range.endContainer ? range.endOffset : textNode.length
+    })).filter(part => part.end > part.start);
+    let first = null, last = null;
+    for (const part of parts.reverse()) {
+      const selected = part.textNode.splitText(part.start);
+      selected.splitText(part.end - part.start);
+      const nextStyle = collectInheritedStyle(selected.parentElement);
+      if (value === "" && styleKey === "h") delete nextStyle.h;
+      else if (["b", "i", "u"].includes(styleKey)) {
+        if (value === false) delete nextStyle[styleKey];
+        else nextStyle[styleKey] = true;
+      } else nextStyle[styleKey] = value;
+      const wrapper = el("span");
+      applyTextStyleToSpan(wrapper, nextStyle);
+      selected.parentNode.insertBefore(wrapper, selected);
+      wrapper.append(selected);
+      first = selected;
+      if (!last) last = selected;
+    }
+    if (parts.length) {
+      const nextRange = document.createRange();
+      nextRange.setStartBefore(first);
+      nextRange.setEndAfter(last);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(nextRange);
+      savedRange = nextRange.cloneRange();
+      syncEditor();
+    }
+  }
+  function applyTextStyle(key, value) { wrapSelectedText(key, value); }
+  function toggleTextStyle(key) {
+    const range = currentRange();
+    const textNode = range?.startContainer?.nodeType === Node.TEXT_NODE ? range.startContainer : null;
+    const ancestors = textNode ? collectInheritedStyle(textNode.parentElement) : {};
+    wrapSelectedText(key, ancestors[key] ? false : true);
+  }
+  function applyBlockAlignment(value) {
+    if (!ENTRY_STYLE_OPTIONS.alignments.includes(value)) return;
+    const range = currentRange();
+    let block = range?.startContainer?.nodeType === Node.ELEMENT_NODE
+      ? range.startContainer : range?.startContainer?.parentElement;
+    while (block && block !== editor && !["P", "DIV"].includes(block.tagName)) block = block.parentElement;
+    block = block && block !== editor ? block : editor;
+    block.dataset.entryAlign = value;
+    block.style.textAlign = value;
+    syncEditor();
+  }
   function serializeEditor() {
-    let value = "";
-    const photoMarker = (mediaId, node) => {
-      const width = Number(node.dataset.width);
-      return "[[photo:" + mediaId + (allowedPhotoWidths.has(width) ? "@0,0," + width : "") + "]]";
+    const blocks = [];
+    const objects = [];
+    const pushRun = (runs, run) => {
+      if (run.t === "text" && !run.v) return;
+      const previous = runs[runs.length - 1];
+      if (run.t === "text" && previous?.t === "text" &&
+          JSON.stringify(previous.s || {}) === JSON.stringify(run.s || {})) previous.v += run.v;
+      else runs.push(run);
     };
-    function visit(node) {
+    function visitInline(node, inheritedStyle, runs) {
       if (node.nodeType === Node.TEXT_NODE) {
-        value += node.nodeValue || "";
+        const text = (node.nodeValue || "").replace(/\u200B/g, "").replace(/\u00a0/g, " ");
+        if (text) {
+          const style = { ...inheritedStyle };
+          pushRun(runs, Object.keys(style).length ? { t: "text", v: text, s: style } : { t: "text", v: text });
+        }
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.classList?.contains("deletable-inline-photo")) {
-        const mediaId = node.dataset.photoId || "";
-        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += photoMarker(mediaId, node);
+        const id = node.dataset.photoId || "";
+        if (/^[0-9a-f-]{36}$/i.test(id)) {
+          const width = Number(node.dataset.width);
+          pushRun(runs, ENTRY_STYLE_OPTIONS.photoWidths.includes(width) ? { t: "photo", id, w: width } : { t: "photo", id });
+        }
         return;
       }
       if (node.classList?.contains("placed-object")) {
         const x = Math.max(0, Math.min(1000, Number(node.dataset.x) || 0));
         const y = Math.max(0, Math.min(10_000, Number(node.dataset.y) || 0));
         const size = Math.max(32, Math.min(180, Number(node.dataset.size) || 58));
-        if (node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
-          value += "[[sticker:" + node.dataset.sticker + "@" + x + "," + y + "," + size + "]]";
-        } else if (node.dataset.emoji && EMOJI.includes(node.dataset.emoji)) {
-          value += "[[emoji:" + encodeURIComponent(node.dataset.emoji) + "@" + x + "," + y + "," + size + "]]";
-        }
+        if (node.dataset.sticker && PICS.includes(node.dataset.sticker)) objects.push({ t: "sticker", n: node.dataset.sticker, x, y, s: size });
+        else if (node.dataset.emoji && EMOJI.includes(node.dataset.emoji)) objects.push({ t: "emoji", v: node.dataset.emoji, x, y, s: size });
         return;
       }
-      if (node.tagName === "IMG" && node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
-        value += "[[sticker:" + node.dataset.sticker + "]]";
+      if (node.dataset.sticker && PICS.includes(node.dataset.sticker)) {
+        pushRun(runs, { t: "sticker", n: node.dataset.sticker });
         return;
       }
-      if (node.tagName === "IMG" && node.dataset.photoId && /^[0-9a-f-]{36}$/i.test(node.dataset.photoId)) {
-        value += photoMarker(node.dataset.photoId, node);
-        return;
-      }
-      if (node.tagName === "BR") {
-        value += "\n";
-        return;
-      }
-      const block = node !== editor && (node.tagName === "DIV" || node.tagName === "P");
-      if (block && value && !value.endsWith("\n")) value += "\n";
-      for (const child of node.childNodes) visit(child);
-      if (block && node.nextSibling && !value.endsWith("\n")) value += "\n";
+      if (node.tagName === "BR") { pushRun(runs, { t: "text", v: "\n" }); return; }
+      const nextStyle = { ...inheritedStyle, ...styleForElement(node) };
+      for (const child of node.childNodes) visitInline(child, nextStyle, runs);
     }
-    visit(editor);
-    // A leading zero-width space stops the save-time trim() from lifting text written lower on the page.
-    const lead = /^\u200B\n/.test(value) ? "\u200B" : "";
-    const text = value.replace(/\u200B/g, "").replace(/\u00a0/g, " ").trimEnd();
-    return text ? lead + text : "";
+    const blockNodes = [...editor.children].filter(node =>
+      ["P", "DIV"].includes(node.tagName) && !node.classList.contains("placed-object"));
+    if (blockNodes.length) {
+      for (const block of blockNodes) {
+        const runs = [];
+        const align = ENTRY_STYLE_OPTIONS.alignments.includes(block.dataset.entryAlign)
+          ? block.dataset.entryAlign : "left";
+        for (const child of block.childNodes) visitInline(child, {}, runs);
+        blocks.push({ a: align, r: runs });
+      }
+      const otherNodes = [...editor.childNodes].filter(node => !blockNodes.includes(node));
+      if (otherNodes.length) {
+        const runs = [];
+        otherNodes.forEach(child => visitInline(child, {}, runs));
+        if (runs.length) blocks.push({
+          a: ENTRY_STYLE_OPTIONS.alignments.includes(editor.dataset.entryAlign) ? editor.dataset.entryAlign : "left",
+          r: runs
+        });
+      }
+    } else {
+      const runs = [];
+      for (const child of editor.childNodes) visitInline(child, {}, runs);
+      blocks.push({
+        a: ENTRY_STYLE_OPTIONS.alignments.includes(editor.dataset.entryAlign) ? editor.dataset.entryAlign : "left",
+        r: runs
+      });
+    }
+    return encodeEntryDocument({ v: 1, b: blocks, o: objects });
   }
-
   function syncEditor() {
     bodyInput.value = serializeEditor();
   }
@@ -897,9 +1060,9 @@
     object.style.top = y + "px";
     object.style.width = size + "px";
     object.style.height = size + "px";
-    const editableCanvas = object.closest(".letter-canvas");
-    if (editableCanvas && !object.classList.contains("saved-placement")) {
-      editableCanvas.style.minHeight = Math.max(360, y + size + 24) + "px";
+    const placementRoot = object.closest(".letter-canvas,.record-entry-body");
+    if (placementRoot && !object.classList.contains("saved-placement")) {
+      placementRoot.style.minHeight = Math.max(360, y + size + 24) + "px";
     }
     const emoji = object.querySelector(".placed-emoji");
     if (emoji) emoji.style.fontSize = Math.round(size * 0.78) + "px";
@@ -1076,45 +1239,140 @@
     loadEditablePhoto(photo);
   }
 
-  function loadEditorContent(value) {
-    selectedPhotoSticker = null;
-    const raw = typeof value === "string" ? value : "";
+  function parseLegacyEntry(rawValue) {
+    const raw = typeof rawValue === "string" ? rawValue : "";
+    const oldSingleSticker = /^::st\|([^|]+)\|(pl|pr)\|\d{1,3}\|\d{1,5}$/.exec(raw);
+    if (oldSingleSticker) {
+      const name = oldSingleSticker[1];
+      const runs = PICS.includes(name) ? [{ t: "sticker", n: name }]
+        : EMOJI.includes(name) ? [{ t: "text", v: name }]
+          : [{ t: "text", v: raw }];
+      return { v: 1, b: [{ a: oldSingleSticker[2] === "pr" ? "right" : "left", r: runs }], o: [] };
+    }
+    const documentValue = { v: 1, b: [], o: [] };
+    let runs = [];
+    const pushText = text => {
+      const paragraphs = String(text).split("\n");
+      paragraphs.forEach((part, index) => {
+        if (part) runs.push({ t: "text", v: part });
+        if (index < paragraphs.length - 1) {
+          documentValue.b.push({ a: "left", r: runs });
+          runs = [];
+        }
+      });
+    };
     const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3})(?:,(circle|heart|star|polaroid|washi)(?:,([A-Za-z0-9%._~-]{1,512}))?)?)?\]\]/gi;
-    const fragment = document.createDocumentFragment();
-    const photosToLoad = [];
     let start = 0, match;
     while ((match = token.exec(raw))) {
-      if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
-      const position = match[4] === undefined ? placementAtCaret() : {
+      pushText(raw.slice(start, match.index));
+      const positioned = match[4] !== undefined;
+      const position = {
         x: Math.max(0, Math.min(1000, Number(match[4]) || 0)),
         y: Math.max(0, Math.min(10_000, Number(match[5]) || 0)),
-        size: Math.max(32, Math.min(180, Number(match[6]) || 58))
+        s: Math.max(32, Math.min(180, Number(match[6]) || 58))
       };
       if (match[1] && PICS.includes(match[1])) {
-        const object = createPlacementObject("sticker", match[1], position, false);
-        if (object) fragment.append(object);
+        if (positioned) documentValue.o.push({ t: "sticker", n: match[1], ...position });
+        else runs.push({ t: "sticker", n: match[1] });
       } else if (match[2]) {
         let face = "";
         try { face = decodeURIComponent(match[2]); } catch {}
-        if (EMOJI.includes(face)) {
-          const object = createPlacementObject("emoji", face, position, false);
-          if (object) fragment.append(object);
-        }
+        if (face && !positioned) runs.push({ t: "text", v: face });
+        else if (face && positioned) documentValue.o.push({ t: "emoji", v: face, ...position });
+        else pushText(match[0]);
       } else if (match[3]) {
-        let caption = "";
-        try { caption = match[8] ? decodeURIComponent(match[8]) : ""; } catch {}
-        const photo = createEditablePhoto(match[3], match[6]);
-        if (photo) {
-          fragment.append(photo.wrapper);
-          photosToLoad.push(photo);
-        }
-      }
+        const width = Number(match[6]);
+        runs.push(ENTRY_STYLE_OPTIONS.photoWidths.includes(width)
+          ? { t: "photo", id: match[3], w: width }
+          : { t: "photo", id: match[3] });
+      } else pushText(match[0]);
       start = match.index + match[0].length;
     }
-    if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
-    editor.replaceChildren(fragment);
-    photosToLoad.forEach(loadEditablePhoto);
-    bodyInput.value = raw;
+    pushText(raw.slice(start));
+    documentValue.b.push({ a: "left", r: runs });
+    return documentValue;
+  }
+  function applyBlockStyle(block, alignment) {
+    const safeAlignment = ENTRY_STYLE_OPTIONS.alignments.includes(alignment) ? alignment : "left";
+    block.dataset.entryAlign = safeAlignment;
+    block.style.textAlign = safeAlignment;
+  }
+  function createEntryPhoto(run, editable) {
+    if (editable) {
+      const photo = createEditablePhoto(run.id, run.w);
+      if (photo) loadEditablePhoto(photo);
+      return photo?.wrapper || null;
+    }
+    const wrapper = el("span", { className: "deletable-inline-photo saved-photo-sticker" });
+    wrapper.dataset.photoId = run.id;
+    wrapper.setAttribute("role", "img");
+    wrapper.setAttribute("aria-label", "Private photo");
+    wrapper.setAttribute("contenteditable", "false");
+    const image = el("img", { alt: "Private photo", className: "inline-photo" });
+    image.draggable = false;
+    sizePhoto(wrapper, image, run.w);
+    wrapper.append(image);
+    document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: run.id } }));
+    return wrapper;
+  }
+  function renderEntry(container, body, options = {}) {
+    const editable = options.editable === true;
+    const documentValue = decodeEntryDocument(body) || parseLegacyEntry(body);
+    container.replaceChildren();
+    container.classList.add("entry-render-root");
+    container.dataset.entryRendered = "true";
+    container.style.position = "relative";
+    for (const blockValue of documentValue.b) {
+      const block = el("p", { className: "entry-text-block" });
+      applyBlockStyle(block, blockValue.a);
+      for (const run of blockValue.r) {
+        if (run.t === "text") {
+          if (run.s && Object.keys(run.s).length) {
+            const span = el("span");
+            applyTextStyleToSpan(span, run.s);
+            span.textContent = run.v;
+            block.append(span);
+          } else block.append(document.createTextNode(run.v));
+        } else if (run.t === "sticker" && PICS.includes(run.n)) {
+          const sticker = createStickerImage(run.n, "inline-sticker", run.n + " sticker");
+          sticker.dataset.sticker = run.n;
+          block.append(sticker);
+        } else if (run.t === "photo" && /^[0-9a-f-]{36}$/i.test(run.id || "")) {
+          const photo = createEntryPhoto(run, editable);
+          if (photo) block.append(photo);
+        }
+      }
+      container.append(block);
+    }
+    if (!documentValue.b.length) container.append(el("p", { className: "entry-text-block" }));
+    let maxPlacementBottom = 0;
+    for (const position of documentValue.o) {
+      const kind = position.t;
+      const value = kind === "sticker" ? position.n : position.v;
+      const object = createPlacementObject(kind, value, {
+        x: position.x, y: position.y, size: position.s
+      }, !editable);
+      if (object) {
+        container.append(object);
+        maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.s + 24);
+      }
+    }
+    container.style.minHeight = maxPlacementBottom
+      ? Math.max(editable ? 360 : 0, maxPlacementBottom) + "px"
+      : editable ? "360px" : "";
+    if (editable) {
+      const first = container.querySelector(".entry-text-block");
+      if (first && !first.firstChild) first.append(document.createTextNode("\u200B"));
+      bodyInput.value = typeof body === "string" ? body : "";
+      savedRange = null;
+      editor.style.minHeight = Math.max(360, maxPlacementBottom) + "px";
+    }
+    return container;
+  }
+  function loadEditorContent(value) {
+    selectedPhotoSticker = null;
+    renderEntry(editor, value, { editable: true });
+    bodyInput.value = typeof value === "string" ? value : "";
     savedRange = null;
   }
 
@@ -1131,6 +1389,14 @@
     bodyInput.value = "";
     if ($("recordTitle")) $("recordTitle").value = "";
     savedRange = null;
+  });
+  document.addEventListener("tw:records-rendered", event => {
+    const entries = Array.isArray(event.detail?.entries) ? event.detail.entries : [];
+    const byId = new Map(entries.map(item => [String(item.id), item]));
+    records.querySelectorAll("[data-entry-content]").forEach(container => {
+      const entry = byId.get(container.dataset.entryContent);
+      if (entry) renderEntry(container, entry.body || "", { editable: false });
+    });
   });
 
   editor.addEventListener("pointerdown", event => {
@@ -1218,83 +1484,6 @@
     });
   });
 
-  function decorateRecords() {
-    for (const card of records.querySelectorAll(".record-card")) {
-      const paragraph = card.querySelector("p");
-      if (!paragraph || paragraph.dataset.bookDecorated) continue;
-      paragraph.dataset.bookDecorated = "1";
-      const raw = paragraph.textContent || "";
-      const legacy = /^::st\|([^|]+)\|(pl|pr)\|\d{1,3}\|\d{1,5}$/.exec(raw);
-      if (legacy) {
-        if (PICS.includes(legacy[1])) {
-          const image = createStickerImage(legacy[1], "inline-sticker", legacy[1] + " sticker");
-          paragraph.replaceChildren(image);
-        } else if (EMOJI.includes(legacy[1])) {
-          paragraph.textContent = legacy[1];
-          paragraph.style.fontSize = "30px";
-        }
-        continue;
-      }
-      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3})(?:,(circle|heart|star|polaroid|washi)(?:,([A-Za-z0-9%._~-]{1,512}))?)?)?\]\]/gi;
-      const fragment = document.createDocumentFragment();
-      let start = 0, match, maxPlacementBottom = 0;
-      while ((match = token.exec(raw))) {
-        if (match.index > start) fragment.append(document.createTextNode(raw.slice(start, match.index)));
-        const positioned = match[4] !== undefined;
-        const position = {
-          x: Math.max(0, Math.min(1000, Number(match[4]) || 0)),
-          y: Math.max(0, Math.min(10_000, Number(match[5]) || 0)),
-          size: Math.max(32, Math.min(180, Number(match[6]) || 58))
-        };
-        if (match[1] && PICS.includes(match[1])) {
-          if (positioned) {
-            const object = createPlacementObject("sticker", match[1], position, true);
-            if (object) fragment.append(object);
-            maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.size + 18);
-          } else {
-            fragment.append(createStickerImage(match[1], "inline-sticker", match[1] + " sticker"));
-          }
-        } else if (match[2]) {
-          let face = "";
-          try { face = decodeURIComponent(match[2]); } catch {}
-          if (EMOJI.includes(face)) {
-            if (positioned) {
-              const object = createPlacementObject("emoji", face, position, true);
-              if (object) fragment.append(object);
-              maxPlacementBottom = Math.max(maxPlacementBottom, position.y + position.size + 18);
-            } else {
-              fragment.append(document.createTextNode(face));
-            }
-          } else {
-            fragment.append(document.createTextNode(match[0]));
-          }
-        } else if (match[3]) {
-          const wrapper = el("span", { className: "deletable-inline-photo saved-photo-sticker" });
-          wrapper.dataset.photoId = match[3];
-          let caption = "";
-          try { caption = match[8] ? decodeURIComponent(match[8]) : ""; } catch {}
-          wrapper.setAttribute("contenteditable", "false");
-          const image = el("img", { alt: "Private photo", className: "inline-photo" });
-          sizePhoto(wrapper, image, match[6]);
-          wrapper.append(image);
-          fragment.append(wrapper);
-          document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[3] } }));
-        } else {
-          fragment.append(document.createTextNode(match[0]));
-        }
-        start = match.index + match[0].length;
-      }
-      if (maxPlacementBottom) {
-        paragraph.style.position = "relative";
-        paragraph.style.minHeight = maxPlacementBottom + "px";
-      }
-      if (start < raw.length) fragment.append(document.createTextNode(raw.slice(start)));
-      if (fragment.childNodes.length) paragraph.replaceChildren(fragment);
-    }
-  }
-  new MutationObserver(decorateRecords).observe(records, { childList: true, subtree: true });
-  decorateRecords();
-
   function updatePageLabels() {
     const active = tabs.querySelector(".active")?.id;
     if (active === "chatTab") {
@@ -1373,6 +1562,18 @@
     backButton.hidden = true;
     pinStatus.textContent = "Set your device PIN first. Your private memories will stay hidden until setup is complete.";
   });
+  document.addEventListener("tw:privacy-key-missing", () => {
+    heading.classList.add("hidden");
+    bookScreen.classList.add("hidden");
+    lockScreen.classList.add("hidden");
+    settingsScreen.classList.remove("hidden");
+    pinGuide.classList.add("hidden");
+    pinSetupForm.classList.add("hidden");
+    removePinForm.classList.add("hidden");
+    backButton.hidden = true;
+    pinStatus.textContent = "Restore the private key first. A device PIN can be set after recovery.";
+    $("recoveryDetails")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   document.addEventListener("tw:privacy-lock-show", () => {
     pair.dataset.privacyLocked = "true";
     heading.classList.add("hidden");
@@ -1442,6 +1643,10 @@
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
       return;
     }
+    if (pair.dataset.privacyLocked === "key-missing") {
+      document.dispatchEvent(new Event("tw:privacy-key-missing"));
+      return;
+    }
     // Do not reveal the book until the local privacy state has been checked.
     if (pair.dataset.privacyLocked !== "false") return;
     lockScreen.classList.add("hidden");
@@ -1473,6 +1678,8 @@
       showDiaryBook();
     } else if (pair.dataset.privacyLocked === "pin-required") {
       document.dispatchEvent(new Event("tw:privacy-pin-required"));
+    } else if (pair.dataset.privacyLocked === "key-missing") {
+      document.dispatchEvent(new Event("tw:privacy-key-missing"));
     } else {
       heading.classList.add("hidden");
       bookScreen.classList.add("hidden");

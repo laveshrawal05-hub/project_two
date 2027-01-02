@@ -23,20 +23,36 @@ test("pairing, recovery, export and deletion controls are present", () => {
     "acceptInvitePanel", "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
     "acceptInvite", "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
     "createSpaceStatus", "createSpace", "inviteLink", "revokeInvite", "activePair", "recordForm",
-    "recoveryFile", "recoveryPassphrase", "restoreKey", "recoveryStatus",
+    "recoveryDetails", "recoveryFile", "recoveryPassphrase", "restoreAccountKey", "restoreKey", "recoveryStatus",
     "exportSpace", "deleteSpaceStatus", "deleteSpaceNow",
-    "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus"
+    "spaceSwitcherWrap", "spaceSwitcher", "createAdditionalSpace", "createAdditionalSpaceStatus",
+    "additionalRecoveryPassphrase", "additionalRecoveryConfirm"
   ]) {
     assert.match(html, new RegExp('\\bid="' + id + '"'));
   }
   assert.doesNotMatch(html, /localStorage/);
   assert.doesNotMatch(html, /window\.prompt/);
-  assert.match(html, /Optional: protect a backup for a new device/);
-  assert.match(html, /<summary>Advanced: restore on a new device<\/summary>/);
-  assert.match(html, /Without a backup, clearing this browser's data or losing this device can permanently remove access/);
+  assert.match(html, /Secure your diary for a new device \(required\)/);
+  assert.match(html, /<summary>Restore this diary on a new device<\/summary>/);
+  assert.match(html, /recovery phrase of at least 12 characters/);
+  assert.match(html, /Your encrypted key backup is saved to your account/);
+  assert.match(html, /Set a recovery phrase of at least 12 characters/);
+  assert.match(html, /if \(passphrase\.length < 12 \|\| passphrase\.length > 256\)/);
+  assert.match(html, /tw_key_backup_" \+ currentUser\.uid \+ "_"/);
+  assert.match(html, /tw_key_backup_synced_" \+ currentUser\.uid \+ "_"/);
+  for (const id of ["inviteRecoveryPassphrase", "inviteRecoveryConfirm", "createRecoveryPassphrase",
+    "confirmCreateRecoveryPassphrase", "additionalRecoveryPassphrase", "additionalRecoveryConfirm"]) {
+    assert.match(html, new RegExp('id="' + id + '"[^>]*required'));
+  }
+  assert.match(html, /This is an encrypted diary data export, not a key backup/);
   assert.match(html, /Join our diary/);
   assert.match(html, /redeemPrivateSpaceInvite\(\s*currentUser,\s*pendingInvite\.inviteId,\s*pendingInvite\.inviteToken,\s*passphrase \|\| null/);
   assert.match(html, /createPrivateSpaceInvite\(\s*currentUser,\s*globalThis\.location\.href,\s*recoveryPassphrase \|\| null/);
+  const exportButtonPosition = html.indexOf('id="exportSpace"');
+  const exportDownloadPosition = html.indexOf('id="exportNotice"');
+  assert.ok(exportButtonPosition >= 0 && exportDownloadPosition > exportButtonPosition,
+    "the generated export download option must appear directly below the export control");
+  assert.match(html, /id="exportNotice"[^>]*aria-live="polite"/);
 });
 
 
@@ -51,12 +67,11 @@ test("both members can see and edit their encrypted shared display names", () =>
 
 
 test("shared diary cards identify the author and flag same-browser pairings", async () => {
-  assert.ok(html.includes('class="record-author-line"'));
-  assert.ok(html.includes('class="record-author-meta"'));
-  assert.ok(html.includes('class="record-author-name"'));
-  assert.ok(html.includes('record-author-prefix">By</span>'));
-  assert.ok(html.includes('class="record-date"'));
+  assert.ok(html.includes('className = "record-message-author"'));
+  assert.ok(html.includes('className = "record-message-meta"'));
+  assert.ok(html.includes('className = "record-message-time"'));
   assert.ok(html.includes("displayNamesByUid.get(item.authorUid)"));
+  assert.ok(html.includes("author.textContent = authorName"));
   assert.ok(html.includes("pair.same_browser"));
   assert.ok(html.includes("both accounts first joined from this same browser profile"));
   const apiSource = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
@@ -86,11 +101,24 @@ test("a captured invitation remains visible during periodic private-space refres
   assert.match(bootstrap, /if \(await showInviteAcceptance\(\)\) return;/);
 });
 
+test("missing local keys show account recovery instead of PIN setup", async () => {
+  assert.match(html, /await hasPairSecret\(pair\.pair_id\)/);
+  assert.match(html, /dataset\.privacyLocked = "key-missing"/);
+  assert.match(html, /tw:privacy-key-missing/);
+  assert.match(html, /id="restoreAccountKey"/);
+  assert.match(html, /getPrivateSpaceKeyBackup\(currentUser, pairId\)/);
+  assert.match(html, /No encrypted key backup is saved to this account/);
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  assert.match(book, /tw:privacy-key-missing/);
+  assert.match(book, /pair\.dataset\.privacyLocked === "key-missing"/);
+  assert.match(html, /savePrivateSpaceKeyBackup\(currentUser, recoveryPairId, backupText\)/);
+});
+
 test("all recovery passphrase fields have accessible show/hide controls", () => {
   for (const id of [
     "inviteRecoveryPassphrase", "inviteRecoveryConfirm",
     "createRecoveryPassphrase", "confirmCreateRecoveryPassphrase",
-    "recoveryPassphrase"
+    "additionalRecoveryPassphrase", "additionalRecoveryConfirm", "recoveryPassphrase"
   ]) {
     assert.match(html, new RegExp('data-password-toggle="' + id + '"'));
     assert.match(html, new RegExp('id="' + id + '"[^>]*type="password"'));
@@ -105,7 +133,8 @@ test("the page's imported API surface exists and is callable", () => {
     "listPrivateSpacePhotos", "downloadPrivateSpacePhoto", "deletePrivateSpacePhoto",
     "deletePrivateSpaceRecord", "exportPrivateSpaceArchive", "getPairDeletionRequest",
     "requestPairDeletion", "cancelPairDeletion", "declinePairDeletion",
-    "confirmPairDeletion", "restorePrivateSpaceKey", "updatePrivateSpaceRecord",
+    "confirmPairDeletion", "restorePrivateSpaceKey", "getPrivateSpaceKeyBackup",
+    "savePrivateSpaceKeyBackup", "updatePrivateSpaceRecord",
     "savePrivateSpaceProfile"
   ]) {
     assert.equal(typeof api[name], "function", name + " must be exported");
@@ -171,7 +200,7 @@ test("refreshing a pending space trusts persistent invite storage, not the curre
   const refresh = html.slice(html.indexOf("async function refreshSpaces()"), html.indexOf("async function bootstrapForUser"));
   assert.match(refresh, /await showPendingPair\(chosen\)/);
   assert.doesNotMatch(refresh, /sessionStorage\.getItem\(["']tw_invite_/);
-  assert.match(html, /They can optionally create and download their own encrypted recovery backup/);
+  assert.match(html, /They set their own recovery phrase; an encrypted backup is saved privately to their account/);
 });
 
 test("invitation entry verifies account eligibility before presenting the join action", () => {
@@ -187,6 +216,10 @@ test("invitation entry verifies account eligibility before presenting the join a
 
 test("recipient prepares the encrypted key and backup before one-time redemption", async () => {
   const source = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
+  assert.match(source, /function requireRecoveryPassphrase\(passphrase\)/);
+  assert.equal((source.match(/requireRecoveryPassphrase\(backupPassphrase\)/g) || []).length, 2);
+  assert.match(source, /const keyBackup = await createEncryptedKeyBackup\(pairId, pairSecret, backupPassphrase\)/);
+  assert.match(source, /const keyBackup = await createEncryptedKeyBackup\(prepared\.pairId, pairSecret, backupPassphrase\)/);
   const start = source.indexOf("export async function redeemPrivateSpaceInvite(");
   const end = source.indexOf("\nexport async function listPrivateSpaces(", start);
   assert.notEqual(start, -1);
@@ -231,7 +264,7 @@ test("fixed recovery passphrases exist only in tests and each participant can us
 });
 
 
-test("the signed-in space is a two-page diary with fixed-line memory pagination and inline stickers", async () => {
+test("the signed-in space is a two-page diary with structured entries and legacy inline stickers", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /const pairSummary = \$\("pairSummary"\)/);
   assert.match(book, /if \(pairSummary\) heading\.append\(pairSummary\)/);
@@ -252,8 +285,9 @@ test("the signed-in space is a two-page diary with fixed-line memory pagination 
   assert.match(book, /record-pager/);
   assert.match(book, /function updateRecordPages\(reset = false\)/);
   assert.match(book, /recordPageLabel\.textContent/);
-  assert.match(html, /function paginateRecordBody\(value, maxLines = 11\)/);
-  assert.match(html, /const maxChars = globalThis\.matchMedia/);
+  assert.doesNotMatch(html, /function paginateRecordBody/);
+  assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
+  assert.match(book, /recordPageGroups = days\.map/);
   assert.match(book, /recordPageHead\.append\(recordPageHeadCopy, refreshButton\)/);
   assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
   assert.match(book, /function syncHideButtonPlacement\(\)/);
@@ -261,10 +295,14 @@ test("the signed-in space is a two-page diary with fixed-line memory pagination 
   assert.ok(html.indexOf('id="backupNotice"') < html.indexOf('id="activePair"'));
   assert.match(book, /contenteditable/);
   assert.match(book, /insertSticker/);
-  assert.match(book, /\[\[sticker:/);
-  assert.match(book, /\[\[photo:/);
+  assert.match(book, /function serializeEditor\(\)/);
+  assert.match(book, /return encodeEntryDocument\(\{ v: 1, b: blocks, o: objects \}\)/);
+  assert.match(book, /pushRun\(runs, \{ t: "sticker", n: node\.dataset\.sticker \}\)/);
+  assert.match(book, /ENTRY_STYLE_OPTIONS\.photoWidths\.includes\(width\)/);
+  assert.match(book, /function parseLegacyEntry\(rawValue\)/);
   assert.match(book, /insertPhoto/);
-  assert.match(book, /EMOJI\.includes\(legacy\[1\]\)/);
+  assert.match(book, /function parseLegacyEntry\(rawValue\)/);
+  assert.match(book, /function renderEntry\(container, body, options = \{\}\)/);
   assert.match(book, /tw:upload-inline-photo/);
   assert.match(book, /tw:load-inline-photo/);
   assert.match(book, /form\.addEventListener\("submit", syncEditor, true\)/);
@@ -337,7 +375,8 @@ test("the diary editor supports draggable, resizable stickers and emoji objects"
   assert.match(book, /dataset\.x/);
   assert.match(book, /dataset\.y/);
   assert.match(book, /dataset\.size/);
-  assert.match(book, /\[\[emoji:/);
+  assert.match(book, /objects\.push\(\{ t: "emoji", v: node\.dataset\.emoji, x, y, s: size \}\)/);
+  assert.match(book, /objects\.push\(\{ t: "sticker", n: node\.dataset\.sticker, x, y, s: size \}\)/);
   assert.match(book, /bear-bunny-hug/);
 });
 test("a forgotten device PIN can be reset only through the participant's encrypted key backup", async () => {
@@ -364,26 +403,25 @@ test("diary navigation, page actions, local search and hide controls are connect
   assert.match(book, /function syncHideButtonPlacement\(\)/);
 });
 
-test("reading pages fill by rendered message height in the writing-first layout", async () => {
+test("Our Story pagination uses one locally dated page with stacked message blocks", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  assert.match(book, /const availableHeight = records\.clientHeight/);
-  assert.match(book, /records\.classList\.add\("measuring-cards"\)/);
-  assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
-  assert.match(book, /if \(group\.length && nextHeight > availableHeight\)/);
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(book, /recordPageGroups = days\.map/);
+  assert.match(book, /\.record-day-messages\{display:flex;flex-direction:column;gap:12px\}/);
+  assert.match(book, /\.record-message\{position:relative/);
+  assert.match(book, /\.record-entry-body\{position:relative/);
+  assert.match(book, /const placementRoot = object\.closest\("\.letter-canvas,\.record-entry-body"\)/);
+  assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
+  assert.match(html, /day\.className = "record-card record-day"/);
+  assert.match(html, /className = "record-message"/);
+  assert.match(html, /time\.className = "record-message-time"/);
+  assert.match(html, /body\.dataset\.entryContent = String\(item\.id\)/);
+  assert.doesNotMatch(html, /paginateRecordBody/);
   assert.match(book, /ResizeObserver/);
-  assert.match(book, /requestAnimationFrame\(\(\) => updateRecordPages\(\)\)/);
   assert.match(book, /\.book-page \.record-list\{display:flex;flex-direction:column;gap:4px/);
   assert.match(book, /overflow-y:auto;margin:8px 0 6px/);
   assert.match(book, /textContent: "Take a look inside"/);
-  assert.match(book, /justify-content:flex-end;gap:10px/);
   assert.match(book, /textContent = "Hide diary 🔒"/);
-  assert.match(book, /\.book-toolbar #hideMessages/);
-  assert.match(book, /\.book-spread\{display:flex;flex-direction:column/);
-  assert.match(book, /recordFormActions\.append\(saveRecordButton, cancelEditButton\)/);
-  assert.match(book, /function syncHideButtonPlacement\(\)/);
-  assert.match(book, /body\.open-book #hello[^{]*\{[^}]*margin:0 0 4px clamp\(16px,2\.5vw,28px\)/);
-  assert.match(book, /body\.open-book \.welcome>\.sub[^{]*\{[^}]*margin:0 0 14px clamp\(16px,2\.5vw,28px\)/);
-  assert.match(book, /body\.open-book \.welcome \.space-state[^{]*\{[^}]*margin-left:clamp\(16px,2\.5vw,28px\)/);
 });
 
 test("the inline application module parses as JavaScript", async () => {
@@ -449,7 +487,8 @@ test("emoji, stickers and inline photos have explicit remove controls in the edi
   assert.match(book, /setAttribute\("role", readOnly \? "img" : "group"\)/);
   assert.match(book, /aria-label", "Inserted private photo"/);
   assert.match(book, /node\.classList\?\.contains\("deletable-inline-photo"\)/);
-  assert.match(book, /photosToLoad\.forEach\(loadEditablePhoto\)/);
+  assert.match(book, /function createEntryPhoto\(run, editable\)/);
+  assert.match(book, /if \(photo\) loadEditablePhoto\(photo\)/);
   assert.match(book, /Remove this " \+ label/);
 });
 
@@ -627,7 +666,7 @@ test("private diary auto-locks when hidden and after two minutes without activit
 });
 
 test("diary script cache key refreshes the writing-title prompt handler", () => {
-  assert.ok(html.includes('src/diary-book.js?v=pic-5'));
+  assert.ok(html.includes('src/diary-book.js?v=pic-6'));
 });
 
 test("social mobile UI loads after the diary book and preserves existing navigation controls", async () => {
@@ -683,9 +722,9 @@ test("signed-in dashboard card avoids notebook binding stripes and keeps a clean
 });
 
 test("diary writing inspirations include all six categories and 36 tappable prompts", async () => {
-  assert.match(html, /record-author-avatar/);
-  assert.match(html, /record-author-meta/);
-  assert.match(html, /record-author-name/);
+  assert.match(html, /className = "record-message-author"/);
+  assert.match(html, /className = "record-message-meta"/);
+  assert.match(html, /className = "record-message-time"/);
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
   assert.match(book, /record-author-line/);
   assert.match(book, /writing-prompt-block/);
@@ -720,18 +759,38 @@ test("diary writing inspirations include all six categories and 36 tappable prom
 });
 
 
-test("diary reading cards use a compact vertical rhythm without shrinking message text", async () => {
+test("daily story pages stack message blocks and size positioned decorations inside each message", async () => {
   const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
-  assert.match(book, /\.book-page \.record-list\{gap:2px;margin-top:6px\}/);
-  assert.match(book, /\.book-page \.record-card\{padding:3px 3px 4px\}/);
-  assert.match(book, /\.book-page \.record-card-top\{padding-bottom:4px\}/);
-  assert.match(book, /\.book-page \.record-author-avatar\{flex-basis:19px;width:19px;height:19px/);
-  assert.match(book, /\.book-page \.record-date\{padding:2px 6px;font-size:8px\}/);
-  assert.match(book, /\.book-page \.record-card p\{margin:4px 0 0;padding-left:7px;font-size:13px;line-height:1\.38\}/);
-  assert.match(book, /const availableHeight = records\.clientHeight/);
-  assert.match(book, /card\.getBoundingClientRect\(\)\.height/);
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(book, /\.record-day-messages\{display:flex;flex-direction:column;gap:12px\}/);
+  assert.match(book, /\.record-message\{position:relative/);
+  assert.match(book, /\.record-entry-body\{position:relative/);
+  assert.match(book, /const placementRoot = object\.closest\("\.letter-canvas,\.record-entry-body"\)/);
+  assert.match(book, /container\.style\.minHeight = maxPlacementBottom/);
+  assert.match(html, /groupEntriesByLocalDate\(filtered\)/);
+  assert.match(html, /className = "record-card record-day"/);
+  assert.match(html, /body\.dataset\.entryContent = String\(item\.id\)/);
+  assert.doesNotMatch(html, /paginateRecordBody/);
 });
 
+
+
+test("rich diary entry styles are versioned, allowlisted and shared by editor and story renderer", async () => {
+  const book = await readFile(new URL("../src/diary-book.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const helper = await readFile(new URL("../src/diary-entry.js", import.meta.url), "utf8");
+  assert.match(book, /entry-format-toolbar/);
+  assert.match(book, /function applyTextStyleToSpan/);
+  assert.match(book, /function applyBlockAlignment/);
+  assert.match(book, /function renderEntry\(container, body, options = \{\}\)/);
+  assert.match(book, /document\.addEventListener\("tw:records-rendered"/);
+  const renderer = book.slice(book.indexOf("function renderEntry("), book.indexOf("function loadEditorContent("));
+  assert.match(renderer, /span\.textContent = run\.v/);
+  assert.doesNotMatch(renderer, /innerHTML/);
+  assert.match(helper, /ENTRY_DOCUMENT_PREFIX/);
+  assert.match(helper, /normalizeEntryDocument/);
+  assert.match(html, /import \{ entryBodyPlainText, groupEntriesByLocalDate \}/);
+});
 
 test("shared diary saves optimistically and syncs using compact server revisions", async () => {
   const api = await readFile(new URL("../src/api-client.js", import.meta.url), "utf8");
@@ -743,7 +802,8 @@ test("shared diary saves optimistically and syncs using compact server revisions
   assert.match(html, /async function refreshSharedRecordsIfChanged\(\)/);
   assert.match(html, /const canUseCache = useCache && serverRevision !== null/);
   assert.match(html, /cachedRecordsRevision = previousRevision \+ 1/);
-  assert.match(html, /title="Delete your note" aria-label="Delete your note">🗑/);
+  assert.match(html, /remove\.title = "Delete your note"/);
+  assert.match(html, /remove\.setAttribute\("aria-label", "Delete your note"\)/);
   assert.match(html, /refreshSharedRecordsIfChanged\(\)/);
   assert.match(html, /\}, 4_000\);/);
   assert.doesNotMatch(html, /\}, 15_000\);/);
@@ -832,8 +892,8 @@ test("inline emoji decorations and natural-ratio photos retain their encrypted s
   assert.ok(book.includes("function sizePhoto(node, image, width)"));
   assert.ok(book.includes("const allowedPhotoWidths = new Set([96, 150, 220, 300])"));
   assert.ok(book.includes("sizePhoto(wrapper, image, next)"));
-  assert.ok(book.includes("photoMarker(mediaId, node)"));
-  assert.ok(book.includes("createEditablePhoto(match[3], match[6])"));
+  assert.ok(book.includes("{ t: \"photo\", id, w: width }"));
+  assert.ok(book.includes("createEditablePhoto(run.id, run.w)"));
   assert.match(book, /objectFit: "contain"/);
   assert.match(ui, /context\.drawImage\(source, 0, 0, width, height\)/);
   assert.doesNotMatch(ui, /drawCover\(|ctx\.filter = "blur/);
@@ -859,7 +919,8 @@ test("direct image URLs become encrypted photo stickers instead of diary URL tex
   assert.match(ui, /response\.blob\(\)/);
   assert.match(ui, /tw:upload-inline-photo/);
   assert.match(ui, /image host blocks direct access \(CORS\)/);
-  assert.match(book, /photoMarker\(mediaId, node\)/);
+  assert.match(book, /ENTRY_STYLE_OPTIONS\.photoWidths\.includes\(width\)/);
+  assert.match(book, /createEditablePhoto\(run\.id, run\.w\)/);
   assert.match(html, /uploadPrivateSpacePhoto\(photoUser, photoPairId, file\)/);
 });
 
