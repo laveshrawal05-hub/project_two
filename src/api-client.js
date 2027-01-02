@@ -1,5 +1,5 @@
 import { generatePairSecret, encryptJson, decryptJson, encryptBytes, decryptBytes } from "./crypto.js";
-import { preparePhoto } from "./media.js?v=nogif-1";
+import { preparePhoto } from "./media.js?v=photo-alpha-2";
 import { generateInviteToken, generateInviteId, deriveInviteProof, deriveInviteProofHash, encryptPairSecretForInvite, decryptPairSecretFromInvite } from "./invitations.js";
 import { storePairSecret, getPairSecretKey, ensureKeyStoreAvailable, removePairSecret, getOrCreateDeviceId } from "./key-store.js";
 import { createEncryptedKeyBackup, restoreEncryptedKeyBackup } from "./key-backup.js";
@@ -227,9 +227,9 @@ export function clearInviteTokenFromUrl(urlString = globalThis.location?.href) {
   globalThis.history?.replaceState?.(null, "", url.pathname + url.search);
 }
 
-export async function uploadPrivateSpacePhoto(user, pairId, file) {
+export async function uploadPrivateSpacePhoto(user, pairId, file, options = {}) {
   const key = await getPairSecretKey(pairId);
-  const compressed = await preparePhoto(file);
+  const compressed = await preparePhoto(file, options);
   const envelope = await encryptBytes(compressed, key, pairId);
   const result = await apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/media", {
     method: "POST",
@@ -248,7 +248,11 @@ export async function downloadPrivateSpacePhoto(user, pairId, mediaId) {
     "/v1/pairs/" + encodeURIComponent(pairId) + "/media/" + encodeURIComponent(mediaId));
   const bytes = await decryptBytes(result.photo, key, pairId);
   const gif = bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46;
-  return new Blob([bytes], { type: gif ? "image/gif" : "image/jpeg" });
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const webp = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  const type = gif ? "image/gif" : png ? "image/png" : webp ? "image/webp" : "image/jpeg";
+  return new Blob([bytes], { type });
 }
 
 export async function deletePrivateSpacePhoto(user, pairId, mediaId) {

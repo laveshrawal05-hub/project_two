@@ -220,7 +220,7 @@
     $("auth")?.append(s);
   });
 
-  // v7: make a sticker from your own picture
+  // v8: finished, encrypted photo stickers with live selfie capture
   const tray = pair.querySelector(".sticker-tray");
   if (tray) {
     translations.selfie = ["Selfie sticker", "सेल्फ़ी स्टिकर"];
@@ -229,20 +229,124 @@
     const row = document.createElement("div"), mine = document.createElement("div");
     row.className = "tw-make"; mine.className = "tw-mine";
     const send = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
-    async function makeSticker(source) {
+    const stylePicker = document.createElement("select");
+    stylePicker.className = "tw-sticker-style";
+    stylePicker.setAttribute("aria-label", "Photo sticker style");
+    const styles = [
+      ["circle", "Circle"],
+      ["heart", "Heart"],
+      ["star", "Star"],
+      ["polaroid", "Polaroid"],
+      ["washi", "Washi tape"]
+    ];
+    styles.forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value; option.textContent = label; stylePicker.append(option);
+    });
+    const caption = document.createElement("input");
+    caption.type = "text"; caption.className = "tw-polaroid-caption";
+    caption.maxLength = 42; caption.placeholder = "Polaroid caption";
+    caption.setAttribute("aria-label", "Polaroid caption");
+    caption.hidden = true;
+    stylePicker.addEventListener("change", () => {
+      caption.hidden = stylePicker.value !== "polaroid";
+    });
+
+    function roundedRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + width - r, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      ctx.lineTo(x + r, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+    function shapePath(ctx, shape, c, r) {
+      ctx.beginPath();
+      if (shape === "heart") {
+        ctx.moveTo(c, c + r * 0.9);
+        ctx.bezierCurveTo(c - r * 1.6, c - r * 0.1, c - r * 0.7, c - r * 1.3, c, c - r * 0.45);
+        ctx.bezierCurveTo(c + r * 0.7, c - r * 1.3, c + r * 1.6, c - r * 0.1, c, c + r * 0.9);
+      } else if (shape === "star") {
+        for (let i = 0; i < 10; i++) {
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          const distance = i % 2 ? r * 0.6 : r;
+          const x = c + distance * Math.cos(angle), y = c + distance * Math.sin(angle);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      } else {
+        ctx.arc(c, c, r, 0, Math.PI * 2);
+      }
+      ctx.closePath();
+    }
+    function drawCover(ctx, bitmap, x, y, width, height) {
+      const scale = Math.max(width / bitmap.width, height / bitmap.height);
+      const sourceWidth = width / scale, sourceHeight = height / scale;
+      const sourceX = (bitmap.width - sourceWidth) / 2, sourceY = (bitmap.height - sourceHeight) / 2;
+      ctx.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+    }
+    function addTape(ctx, x, y, angle, color) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      ctx.fillStyle = color; ctx.fillRect(-48, -13, 96, 26);
+      ctx.strokeStyle = "rgba(255,255,255,.42)"; ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(42, 0); ctx.stroke();
+      ctx.restore();
+    }
+    async function makeSticker(source, selectedStyle = stylePicker.value) {
       let bitmap;
       try {
         bitmap = await createImageBitmap(source);
-        const side = Math.min(bitmap.width, bitmap.height), canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 480;
+        const size = 600, center = size / 2, canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Could not prepare this sticker.");
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 480, 480);
-        ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 480, 480);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+        const tilt = (Math.random() * 5 - 2.5) * Math.PI / 180;
+        ctx.save(); ctx.translate(center, center); ctx.rotate(tilt); ctx.translate(-center, -center);
+
+        if (["circle", "heart", "star"].includes(selectedStyle)) {
+          const radius = 205;
+          shapePath(ctx, selectedStyle, center, radius);
+          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.28)"; ctx.shadowBlur = 18;
+          ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+          shapePath(ctx, selectedStyle, center, radius);
+          ctx.save(); ctx.clip();
+          drawCover(ctx, bitmap, center - radius + 10, center - radius + 10, radius * 2 - 20, radius * 2 - 20);
+          ctx.restore();
+          shapePath(ctx, selectedStyle, center, radius);
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 20; ctx.lineJoin = "round";
+          ctx.shadowColor = "rgba(48,24,42,.25)"; ctx.shadowBlur = 12; ctx.stroke();
+        } else if (selectedStyle === "polaroid") {
+          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.28)"; ctx.shadowBlur = 18;
+          roundedRect(ctx, 82, 42, 436, 516, 9); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+          roundedRect(ctx, 112, 72, 376, 370, 2); ctx.save(); ctx.clip();
+          drawCover(ctx, bitmap, 112, 72, 376, 370); ctx.restore();
+          ctx.fillStyle = "#69475b"; ctx.textAlign = "center";
+          ctx.font = "26px Kalam, cursive";
+          const label = caption.value.trim().slice(0, 42) || "a little moment ♡";
+          ctx.fillText(label, 300, 500, 390);
+          ctx.font = "18px Kalam, cursive"; ctx.fillText("Two Worlds", 300, 535);
+        } else {
+          ctx.save(); ctx.shadowColor = "rgba(48,24,42,.25)"; ctx.shadowBlur = 16;
+          roundedRect(ctx, 82, 82, 436, 436, 22); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+          roundedRect(ctx, 98, 98, 404, 404, 14); ctx.save(); ctx.clip();
+          drawCover(ctx, bitmap, 98, 98, 404, 404); ctx.restore();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 12; roundedRect(ctx, 98, 98, 404, 404, 14); ctx.stroke();
+          addTape(ctx, 135, 112, -.28, "rgba(246,190,211,.92)");
+          addTape(ctx, 465, 112, .25, "rgba(231,208,155,.94)");
+          addTape(ctx, 135, 488, .22, "rgba(210,198,237,.94)");
+          addTape(ctx, 465, 488, -.24, "rgba(246,190,211,.92)");
+        }
+        ctx.restore();
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
         if (!blob) throw new Error("Could not prepare this sticker.");
-        send("tw:upload-inline-photo",
-          { file: new File([blob], "tw-sticker.jpg", { type: "image/jpeg" }) });
+        send("tw:upload-inline-photo", {
+          file: new File([blob], "tw-sticker.png", { type: "image/png" }),
+          preserveAlpha: true,
+          stickerStyle: selectedStyle
+        });
       } catch (error) {
         $("appStatus").textContent = error.message || "Could not read this photo.";
       } finally {
@@ -290,32 +394,148 @@
       const url = typeof event.detail?.url === "string" ? event.detail.url.trim() : "";
       if (url) makeStickerFromUrl(url);
     });
-    for (const [key, icon, capture] of [["selfie", "📸", true], ["gallery", "🖼️", false]]) {
-      const input = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
-      if (capture) input.setAttribute("capture", "user");
-      input.addEventListener("change", () => { const file = input.files?.[0]; input.value = ""; if (file) makeSticker(file); });
-      row.append(button(key, icon, () => input.click()), input);
+
+    const cameraPanel = document.createElement("section");
+    cameraPanel.className = "tw-camera";
+    cameraPanel.hidden = true;
+    cameraPanel.setAttribute("role", "dialog");
+    cameraPanel.setAttribute("aria-modal", "true");
+    cameraPanel.setAttribute("aria-label", "Selfie sticker camera");
+    const cameraTitle = document.createElement("strong");
+    cameraTitle.textContent = "Take a selfie sticker";
+    const video = document.createElement("video");
+    video.autoplay = true; video.playsInline = true; video.muted = true;
+    video.setAttribute("aria-label", "Front camera preview");
+    const cameraMessage = document.createElement("p");
+    cameraMessage.className = "tw-camera-message"; cameraMessage.setAttribute("role", "status"); cameraMessage.setAttribute("aria-live", "polite");
+    const cameraActions = document.createElement("div"); cameraActions.className = "tw-camera-actions";
+    const captureButton = document.createElement("button");
+    captureButton.type = "button"; captureButton.className = "tw-camera-capture"; captureButton.textContent = "Capture";
+    const photoFallbackButton = document.createElement("button");
+    photoFallbackButton.type = "button"; photoFallbackButton.className = "tw-camera-fallback"; photoFallbackButton.textContent = "Use a photo instead";
+    const fallbackInput = document.createElement("input");
+    fallbackInput.type = "file"; fallbackInput.accept = "image/*"; fallbackInput.setAttribute("capture", "user"); fallbackInput.hidden = true;
+    const cancelCameraButton = document.createElement("button");
+    cancelCameraButton.type = "button"; cancelCameraButton.className = "tw-camera-cancel"; cancelCameraButton.textContent = "Cancel";
+    cameraActions.append(captureButton, photoFallbackButton, cancelCameraButton);
+    cameraPanel.append(cameraTitle, video, cameraMessage, cameraActions, fallbackInput);
+    pair.append(cameraPanel);
+
+    let cameraStream = null, cameraRequest = 0;
+    function stopCamera() {
+      cameraRequest++;
+      cameraStream?.getTracks().forEach(track => track.stop());
+      cameraStream = null;
+      video.pause();
+      video.srcObject = null;
+      cameraPanel.hidden = true;
     }
+    async function openCamera() {
+      stopCamera();
+      const requestId = cameraRequest;
+      cameraPanel.hidden = false;
+      video.hidden = false;
+      cameraMessage.textContent = "";
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        video.hidden = true;
+        cameraMessage.textContent = "Live camera needs HTTPS or localhost in a supported browser. Choose a photo instead.";
+        return;
+      }
+      cameraMessage.textContent = "Starting your front camera…";
+      try {
+        const nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "user" } },
+          audio: false
+        });
+        if (requestId !== cameraRequest) {
+          nextStream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        cameraStream = nextStream;
+        video.srcObject = nextStream;
+        await video.play();
+        cameraMessage.textContent = "Ready. Capture your moment ♡";
+      } catch (error) {
+        if (requestId === cameraRequest) {
+          video.hidden = true;
+          cameraMessage.textContent = "Camera unavailable (" + (error.name || "error") + "). Choose a photo instead.";
+        }
+      }
+    }
+    captureButton.addEventListener("click", async () => {
+      if (!cameraStream || !video.videoWidth || !video.videoHeight) {
+        cameraMessage.textContent = "The camera is not ready yet. Choose a photo instead.";
+        return;
+      }
+      try {
+        const snapshot = await createImageBitmap(video);
+        stopCamera();
+        await makeSticker(snapshot);
+        snapshot.close?.();
+      } catch (error) {
+        stopCamera();
+        $("appStatus").textContent = error.message || "Could not capture this selfie.";
+      }
+    });
+    photoFallbackButton.addEventListener("click", () => {
+      stopCamera();
+      fallbackInput.click();
+    });
+    fallbackInput.addEventListener("change", () => {
+      const file = fallbackInput.files?.[0];
+      fallbackInput.value = "";
+      if (file) makeSticker(file);
+    });
+    cancelCameraButton.addEventListener("click", stopCamera);
+    document.addEventListener("tw:auth-signed-out", stopCamera);
+    window.addEventListener("pagehide", stopCamera);
+
+    const galleryInput = document.createElement("input");
+    galleryInput.type = "file"; galleryInput.accept = "image/*"; galleryInput.hidden = true;
+    galleryInput.addEventListener("change", () => {
+      const file = galleryInput.files?.[0]; galleryInput.value = "";
+      if (file) makeSticker(file);
+    });
+    row.append(button("selfie", "📸", openCamera), button("gallery", "🖼️", () => galleryInput.click()), galleryInput);
+    row.append(stylePicker, caption);
     row.append(button("imageUrl", "🔗", () => {
       const url = window.prompt("Paste a direct image URL (JPG, PNG or WebP):");
       if (url?.trim()) send("tw:upload-inline-photo-url", { url: url.trim() });
     }));
+
     const storeKey = "tw_my_stickers";
-    const saved = () => { try { return JSON.parse(localStorage.getItem(storeKey)) || []; } catch { return []; } };
+    const saved = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem(storeKey)) || [];
+        return value.map(item => typeof item === "string"
+          ? { mediaId: item, stickerStyle: "circle" }
+          : item).filter(item => item && /^[0-9a-f-]{36}$/i.test(item.mediaId || ""));
+      } catch { return []; }
+    };
     function paintMine() {
-      mine.replaceChildren(...saved().map(mediaId => {
+      mine.replaceChildren(...saved().map(item => {
         const b = document.createElement("button"), img = document.createElement("img");
-        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; b.append(img);
+        b.type = "button"; b.setAttribute("aria-label", "My sticker"); img.alt = ""; img.dataset.stickerStyle = item.stickerStyle || "circle"; b.append(img);
         b.addEventListener("pointerdown", event => event.preventDefault());
-        b.addEventListener("click", () => send("tw:inline-photo-uploaded", { mediaId, width: 96 }));
-        send("tw:load-inline-photo", { image: img, mediaId });
+        b.addEventListener("click", () => send("tw:inline-photo-uploaded", {
+          mediaId: item.mediaId, width: 96, stickerStyle: item.stickerStyle
+        }));
+        send("tw:load-inline-photo", { image: img, mediaId: item.mediaId });
         return b;
       }));
     }
     document.addEventListener("tw:inline-photo-uploaded", event => {
       if (event.detail?.width !== 96) return;
-      try { localStorage.setItem(storeKey, JSON.stringify([...new Set([event.detail.mediaId, ...saved()])].slice(0, 8))); } catch {}
+      const item = { mediaId: event.detail.mediaId, stickerStyle: event.detail.stickerStyle || "circle" };
+      try {
+        const next = [item, ...saved().filter(existing => existing.mediaId !== item.mediaId)].slice(0, 8);
+        localStorage.setItem(storeKey, JSON.stringify(next));
+      } catch {}
       paintMine();
+    });
+    document.addEventListener("tw:auth-signed-out", () => {
+      stopCamera();
+      mine.replaceChildren();
     });
     tray.closest("details").addEventListener("toggle", event => { if (event.target.open) paintMine(); });
     tray.prepend(row, mine);

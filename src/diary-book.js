@@ -2,6 +2,7 @@
 // The original encrypted form, API and key handling remain the source of truth.
 (() => {
   const $ = id => document.getElementById(id);
+  const PHOTO_STICKER_STYLES = new Set(["circle", "heart", "star", "polaroid", "washi"]);
   const STICKER_ITEMS = [
     { name: "us-miss", label: "Miss you" },
     { name: "us-love", label: "Love you" },
@@ -741,7 +742,9 @@
   });
   document.addEventListener("tw:inline-photo-uploaded", event => {
     const mediaId = event.detail?.mediaId;
-    if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) insertPhoto(mediaId, event.detail.width);
+    if (typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId)) {
+      insertPhoto(mediaId, event.detail.width, event.detail.stickerStyle);
+    }
   });
 
   const editor = el("div", { className: "letter-canvas" });
@@ -764,6 +767,11 @@
   let placementPointer = null;
   function serializeEditor() {
     let value = "";
+    const photoMarker = (mediaId, node) => {
+      const style = PHOTO_STICKER_STYLES.has(node.dataset.stickerStyle) ? node.dataset.stickerStyle : "";
+      const width = node.dataset.width || (style ? "96" : "");
+      return "[[photo:" + mediaId + (width ? "@0,0," + width + (style ? "," + style : "") : "") + "]]";
+    };
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) {
         value += node.nodeValue || "";
@@ -772,7 +780,7 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.classList?.contains("deletable-inline-photo")) {
         const mediaId = node.dataset.photoId || "";
-        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += "[[photo:" + mediaId + (node.dataset.width ? "@0,0," + node.dataset.width : "") + "]]";
+        if (/^[0-9a-f-]{36}$/i.test(mediaId)) value += photoMarker(mediaId, node);
         return;
       }
       if (node.classList?.contains("placed-object")) {
@@ -791,7 +799,7 @@
         return;
       }
       if (node.tagName === "IMG" && node.dataset.photoId && /^[0-9a-f-]{36}$/i.test(node.dataset.photoId)) {
-        value += "[[photo:" + node.dataset.photoId + (node.dataset.width ? "@0,0," + node.dataset.width : "") + "]]";
+        value += photoMarker(node.dataset.photoId, node);
         return;
       }
       if (node.tagName === "BR") {
@@ -960,18 +968,35 @@
     insertNode(document.createTextNode(face));
   }
 
-  function sizePhoto(node, image, width) {
+  function sizePhoto(node, image, width, stickerStyle) {
     const allowedWidths = [96, 150, 220, 300];
     const selectedWidth = Number(width);
     if (!allowedWidths.includes(selectedWidth)) return;
+    const style = PHOTO_STICKER_STYLES.has(stickerStyle)
+      ? stickerStyle
+      : PHOTO_STICKER_STYLES.has(node.dataset.stickerStyle)
+        ? node.dataset.stickerStyle
+        : selectedWidth === 96 ? "circle" : "";
     node.dataset.width = String(selectedWidth);
-    const isPhotoSticker = selectedWidth === 96;
-    node.classList?.toggle("is-photo-sticker", isPhotoSticker);
-    image.classList?.toggle("photo-sticker", isPhotoSticker);
-    Object.assign(image.style, { width: selectedWidth + "px", maxWidth: "100%", maxHeight: "none", height: "auto" });
+    if (style) {
+      node.dataset.stickerStyle = style;
+      image.dataset.stickerStyle = style;
+    } else {
+      delete node.dataset.stickerStyle;
+      delete image.dataset.stickerStyle;
+    }
+    node.classList?.toggle("is-photo-sticker", Boolean(style));
+    image.classList?.toggle("photo-sticker", Boolean(style));
+    Object.assign(image.style, {
+      width: selectedWidth + "px",
+      maxWidth: "100%",
+      maxHeight: "none",
+      height: "auto",
+      objectFit: style === "circle" ? "cover" : "contain"
+    });
   }
 
-  function createEditablePhoto(mediaId, width) {
+  function createEditablePhoto(mediaId, width, stickerStyle) {
     if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
     const wrapper = el("span", { className: "deletable-inline-photo" });
     wrapper.dataset.photoId = mediaId;
@@ -981,10 +1006,10 @@
     const image = el("img", { alt: "Private photo", className: "inline-photo" });
     image.draggable = false;
     wrapper.append(image);
-    sizePhoto(wrapper, image, width);
+    sizePhoto(wrapper, image, width, stickerStyle);
     image.addEventListener("click", () => {
-      const next = { 150: 220, 220: 300 }[wrapper.dataset.width || 150] || 150;
-      sizePhoto(wrapper, image, next);
+      const next = { 96: 150, 150: 220, 220: 300, 300: 150 }[wrapper.dataset.width || 150] || 150;
+      sizePhoto(wrapper, image, next, wrapper.dataset.stickerStyle);
       syncEditor();
     });
     attachDeleteControl(wrapper, "photo");
@@ -997,8 +1022,8 @@
     }));
   }
 
-  function insertPhoto(mediaId, width) {
-    const photo = createEditablePhoto(mediaId, width);
+  function insertPhoto(mediaId, width, stickerStyle) {
+    const photo = createEditablePhoto(mediaId, width, stickerStyle);
     if (!photo) return;
     insertNode(photo.wrapper);
     loadEditablePhoto(photo);
@@ -1006,7 +1031,7 @@
 
   function loadEditorContent(value) {
     const raw = typeof value === "string" ? value : "";
-    const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\]\]/gi;
+    const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3})(?:,(circle|heart|star|polaroid|washi))?)?\]\]/gi;
     const fragment = document.createDocumentFragment();
     const photosToLoad = [];
     let start = 0, match;
@@ -1028,7 +1053,7 @@
           if (object) fragment.append(object);
         }
       } else if (match[3]) {
-        const photo = createEditablePhoto(match[3], match[6]);
+        const photo = createEditablePhoto(match[3], match[6], match[7]);
         if (photo) {
           fragment.append(photo.wrapper);
           photosToLoad.push(photo);
@@ -1159,7 +1184,7 @@
         }
         continue;
       }
-      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3}))?\]\]/gi;
+      const token = /\[\[(?:(?:sticker:([a-z0-9-]+))|(?:emoji:([A-Za-z0-9%._~-]+))|(?:photo:([0-9a-f-]{36})))(?:@([0-9]{1,4}),([0-9]{1,5}),([0-9]{1,3})(?:,(circle|heart|star|polaroid|washi))?)?\]\]/gi;
       const fragment = document.createDocumentFragment();
       let start = 0, match, maxPlacementBottom = 0;
       while ((match = token.exec(raw))) {
@@ -1195,7 +1220,7 @@
         } else if (match[3]) {
           const image = el("img", { alt: "Private photo", className: "inline-photo" });
           image.dataset.photoId = match[3];
-          sizePhoto(image, image, match[6]);
+          sizePhoto(image, image, match[6], match[7]);
           fragment.append(image);
           document.dispatchEvent(new CustomEvent("tw:load-inline-photo", { detail: { image, mediaId: match[3] } }));
         } else {
