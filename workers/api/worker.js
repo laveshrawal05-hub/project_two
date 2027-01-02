@@ -136,6 +136,23 @@ function validateRecordEnvelope(value) {
     typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{22,40000}$/.test(value.ciphertext);
 }
 
+// A backup is encrypted by the client using a passphrase. Validate the strict
+// shape before storing it so this endpoint cannot become a generic file store.
+export function validateKeyBackupEnvelope(value, expectedPairId = null) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort().join(",");
+  return keys === "ciphertext,format,iterations,iv,kdf,pairId,salt,version" &&
+    value.format === "project-two-key-backup" &&
+    value.version === 1 &&
+    value.kdf === "PBKDF2-SHA-256" &&
+    value.iterations === 310_000 &&
+    UUID_RE.test(value.pairId || "") &&
+    (!expectedPairId || value.pairId === expectedPairId) &&
+    typeof value.salt === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.salt) &&
+    typeof value.iv === "string" && /^[A-Za-z0-9_-]{16}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" && /^[A-Za-z0-9_-]{64}$/.test(value.ciphertext);
+}
+
 async function sha256Hex(value) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -439,6 +456,51 @@ async function pairMembership(env, pairId, uid) {
     AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`).bind(pairId, uid, uid).first();
 }
 
+// A member may store/retrieve only their own encrypted recovery backup. The
+// owner may prepare it while an invitation is pending; partners can do so only
+// after accepting. The database never receives the passphrase or plaintext key.
+async function pairKeyBackup(request, env, uid, pairId) {
+  const origin = request.headers.get("origin") || "";
+  if (!UUID_RE.test(pairId)) return json({ error: "Invalid private space ID." }, 400, origin);
+  const pair = await env.DB.prepare(`SELECT pair_id, owner_uid, partner_uid, status
+    FROM pairs WHERE pair_id = ? AND (owner_uid = ? OR partner_uid = ?) LIMIT 1`)
+    .bind(pairId, uid, uid).first();
+  if (!pair || (pair.status !== "active" && pair.owner_uid !== uid)) {
+    return json({ error: "Private space not found." }, 404, origin);
+  }
+
+  if (request.method === "GET") {
+    const saved = await env.DB.prepare(`SELECT backup_json, updated_at
+      FROM pair_key_backups WHERE pair_id = ? AND uid = ? LIMIT 1`)
+      .bind(pairId, uid).first();
+    if (!saved) return json({ backup: null }, 200, origin);
+    let backup;
+    try { backup = JSON.parse(saved.backup_json); }
+    catch { throw new Error("Stored encrypted recovery backup is damaged."); }
+    if (!validateKeyBackupEnvelope(backup, pairId)) {
+      throw new Error("Stored encrypted recovery backup is invalid.");
+    }
+    return json({ backup, updatedAt: saved.updated_at }, 200, origin);
+  }
+
+  if (request.method === "PUT") {
+    const backup = await readJson(request, 4096);
+    if (!validateKeyBackupEnvelope(backup, pairId) || JSON.stringify(backup).length > 4096) {
+      return json({ error: "This is not a valid encrypted key backup for this private space." }, 400, origin);
+    }
+    const now = Date.now();
+    await env.DB.prepare(`INSERT INTO pair_key_backups (pair_id, uid, backup_json, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(pair_id, uid) DO UPDATE SET
+        backup_json = excluded.backup_json,
+        updated_at = excluded.updated_at`)
+      .bind(pairId, uid, JSON.stringify(backup), now).run();
+    return json({ saved: true, updatedAt: now }, 200, origin);
+  }
+
+  return json({ error: "Method not allowed." }, 405, origin);
+}
+
 async function revokePendingInvitation(request, env, uid, pairId) {
   const origin = request.headers.get("origin") || "";
   if (!UUID_RE.test(pairId)) return json({ error: "Invalid pair ID" }, 400, origin);
@@ -450,12 +512,13 @@ async function revokePendingInvitation(request, env, uid, pairId) {
   const results = await env.DB.batch([
     env.DB.prepare(`DELETE FROM invitations
       WHERE pair_id = ? AND owner_uid = ? AND consumed_at IS NULL`).bind(pairId, uid),
+    env.DB.prepare("DELETE FROM pair_key_backups WHERE pair_id = ?").bind(pairId),
     env.DB.prepare(`DELETE FROM pairs
       WHERE pair_id = ? AND owner_uid = ? AND status = 'pending' AND partner_uid IS NULL
       AND NOT EXISTS (SELECT 1 FROM invitations WHERE pair_id = ? AND consumed_at IS NOT NULL)`)
       .bind(pairId, uid, pairId)
   ]);
-  if ((results[1]?.meta?.changes || 0) !== 1) {
+  if ((results[2]?.meta?.changes || 0) !== 1) {
     return json({ error: "The invitation was accepted before it could be cancelled." }, 409, origin);
   }
   return json({ revoked: true }, 200, origin);
@@ -789,6 +852,7 @@ async function pairDeletion(request, env, uid, pairId, action) {
         AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
           WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
         .bind(pairId, pairId, uid, uid),
+      env.DB.prepare("DELETE FROM pair_key_backups WHERE pair_id = ?").bind(pairId),
       env.DB.prepare(`DELETE FROM pairs WHERE pair_id = ? AND status = 'active'
         AND EXISTS (SELECT 1 FROM pair_deletion_confirmations
           WHERE pair_id = ? AND confirmed_by_uid = ? AND requester_uid <> ?)`)
@@ -796,7 +860,7 @@ async function pairDeletion(request, env, uid, pairId, action) {
       env.DB.prepare("DELETE FROM pair_deletion_confirmations WHERE pair_id = ? AND confirmed_by_uid = ?")
         .bind(pairId, uid)
     ]);
-    if ((results[1]?.meta?.changes || 0) !== 1 || (results[6]?.meta?.changes || 0) !== 1) {
+    if ((results[1]?.meta?.changes || 0) !== 1 || (results[7]?.meta?.changes || 0) !== 1) {
       return json({ error: "Both participants must agree before the private space can be deleted." }, 409, origin);
     }
     return json({ deleted: true }, 200, origin);
@@ -833,6 +897,10 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/v1/pairs") {
         return await listPairs(request, env, identity);
+      }
+      const keyBackupMatch = /^\/v1\/pairs\/([^/]+)\/key-backup$/.exec(url.pathname);
+      if (keyBackupMatch && (request.method === "GET" || request.method === "PUT")) {
+        return await pairKeyBackup(request, env, uid, keyBackupMatch[1]);
       }
       const invitationRevokeMatch = /^\/v1\/pairs\/([^/]+)\/invitation$/.exec(url.pathname);
       if (invitationRevokeMatch && request.method === "DELETE") {
