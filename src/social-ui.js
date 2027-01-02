@@ -528,8 +528,12 @@
       };
       if (!/^[0-9a-f-]{36}$/i.test(item.mediaId || "")) return;
       try {
+        const all = JSON.parse(localStorage.getItem(storeKey)) || [];
+        const otherSpaces = all.map(entry => typeof entry === "string"
+          ? { mediaId: entry, stickerStyle: "circle", pairId: activePairId }
+          : entry).filter(entry => entry && entry.pairId !== activePairId);
         const next = [item, ...saved().filter(existing => existing.mediaId !== item.mediaId)].slice(0, 8);
-        localStorage.setItem(storeKey, JSON.stringify(next));
+        localStorage.setItem(storeKey, JSON.stringify([...otherSpaces, ...next]));
       } catch {}
       paintMine();
     });
