@@ -42,9 +42,18 @@ export async function createPrivateSpaceInvite(user, pageUrl = globalThis.locati
       method: "POST",
       body: { pairId, inviteId, inviteProofHash, keyEnvelope }
     });
+    let keyBackupSynced = false;
+    if (keyBackup) {
+      try {
+        await savePrivateSpaceKeyBackup(user, pairId, keyBackup);
+        keyBackupSynced = true;
+      } catch {
+        // Keep the local download available if the account backup cannot be saved.
+      }
+    }
     const inviteUrl = new URL(pageUrl);
     inviteUrl.hash = new URLSearchParams({ invite: inviteId, secret: inviteToken }).toString();
-    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt, keyBackup };
+    return { pairId, inviteUrl: inviteUrl.toString(), expiresAt: result.expiresAt, keyBackup, keyBackupSynced };
   } catch (error) {
     // Remove a local key if server-side invitation creation did not complete.
     await removePairSecret(pairId).catch(() => {});
@@ -102,7 +111,16 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
     if (result.pairId !== prepared.pairId) {
       throw new Error("The accepted invitation did not match the prepared private key.");
     }
-    return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup };
+    let keyBackupSynced = false;
+    if (keyBackup) {
+      try {
+        await savePrivateSpaceKeyBackup(user, prepared.pairId, keyBackup);
+        keyBackupSynced = true;
+      } catch {
+        // Keep the local download available if the account backup cannot be saved.
+      }
+    }
+    return { pairId: result.pairId, ownerUid: result.ownerUid, keyBackup, keyBackupSynced };
   } catch (error) {
     // A network failure can happen after the Worker committed the redemption.
     // Confirm membership before deciding whether to keep the prepared local key.
@@ -125,6 +143,29 @@ export async function redeemPrivateSpaceInvite(user, inviteId, inviteToken, back
 
 export async function listPrivateSpaces(user) {
   return (await apiRequest(user, "/v1/pairs")).pairs;
+}
+
+// The Worker stores only the already-encrypted recovery envelope, scoped to the
+// signed-in member. The passphrase is never sent to the API.
+export async function savePrivateSpaceKeyBackup(user, pairId, backupText) {
+  let backup = backupText;
+  if (typeof backupText === "string") {
+    try { backup = JSON.parse(backupText); }
+    catch { throw new Error("The encrypted key backup is not valid JSON."); }
+  }
+  if (!backup || typeof backup !== "object" || backup.pairId !== pairId) {
+    throw new Error("This encrypted key backup belongs to a different private space.");
+  }
+  return apiRequest(user, "/v1/pairs/" + encodeURIComponent(pairId) + "/key-backup", {
+    method: "PUT",
+    body: backup
+  });
+}
+
+export async function getPrivateSpaceKeyBackup(user, pairId) {
+  const result = await apiRequest(user,
+    "/v1/pairs/" + encodeURIComponent(pairId) + "/key-backup");
+  return result.backup || null;
 }
 
 export async function revokePrivateSpaceInvite(user, pairId) {
